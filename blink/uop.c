@@ -94,7 +94,9 @@ MICRO_OP i64 Adcx32(u64 x, u64 y, struct Machine *m) {
   asm("btr\t$0,%1\n\t"
       "adc\t%3,%0\n\t"
       "adc\t$0,%1"
-      : "=&r" (z), "+&g" (m->flags) : "%0" ((u32)x), "g" ((u32)y) : "cc");
+      : "=&r"(z), "+&g"(m->flags)
+      : "%0"((u32)x), "g"((u32)y)
+      : "cc");
   return z;
 }
 MICRO_OP i64 Adcx64(u64 x, u64 y, struct Machine *m) {
@@ -103,7 +105,9 @@ MICRO_OP i64 Adcx64(u64 x, u64 y, struct Machine *m) {
   asm("btr\t$0,%1\n\t"
       "adc\t%3,%0\n\t"
       "adc\t$0,%1"
-      : "=&r" (z), "+&g" (m->flags) : "%0" (x), "g" (y) : "cc");
+      : "=&r"(z), "+&g"(m->flags)
+      : "%0"(x), "g"(y)
+      : "cc");
   return z;
 }
 MICRO_OP i64 Adox32(u64 x, u64 y, struct Machine *m) {
@@ -113,8 +117,8 @@ MICRO_OP i64 Adox32(u64 x, u64 y, struct Machine *m) {
       "sbb\t%2,%2\n\t"
       "and\t%6,%2\n\t"
       "or\t%2,%1"
-      : "=&r" (z), "+&g" (m->flags), "=&r" (t)
-      : "%0" ((u32)x), "g" ((u32)y), "i" (FLAGS_OF), "i" (OF)
+      : "=&r"(z), "+&g"(m->flags), "=&r"(t)
+      : "%0"((u32)x), "g"((u32)y), "i"(FLAGS_OF), "i"(OF)
       : "cc");
   return z;
 }
@@ -126,8 +130,8 @@ MICRO_OP i64 Adox64(u64 x, u64 y, struct Machine *m) {
       "sbb\t%2,%2\n\t"
       "and\t%6,%2\n\t"
       "or\t%2,%1"
-      : "=&r" (z), "+&g" (m->flags), "=&r" (t)
-      : "%0" (x), "g" (y), "i" (FLAGS_OF), "i" (OF)
+      : "=&r"(z), "+&g"(m->flags), "=&r"(t)
+      : "%0"(x), "g"(y), "i"(FLAGS_OF), "i"(OF)
       : "cc");
   return z;
 }
@@ -139,7 +143,9 @@ MICRO_OP i64 Adcx32(u64 x, u64 y, struct Machine *m) {
       "adds\t%1,%1,%1\n\t"
       "adcs\t%w0,%w2,%w3\n\t"
       "adc\t%1,%1,xzr"
-      : "=&r" (z), "+&r" (f) : "%0" (x), "r" (y) : "cc");
+      : "=&r"(z), "+&r"(f)
+      : "%0"(x), "r"(y)
+      : "cc");
   m->flags = f;
   return z;
 }
@@ -150,7 +156,9 @@ MICRO_OP i64 Adcx64(u64 x, u64 y, struct Machine *m) {
       "adds\t%1,%1,%1\n\t"
       "adcs\t%0,%2,%3\n\t"
       "adc\t%1,%1,xzr"
-      : "=&r" (z), "+&r" (f) : "%0" (x), "r" (y) : "cc");
+      : "=&r"(z), "+&r"(f)
+      : "%0"(x), "r"(y)
+      : "cc");
   m->flags = f;
   return z;
 }
@@ -161,8 +169,8 @@ MICRO_OP i64 Adox32(u64 x, u64 y, struct Machine *m) {
       "adcs\t%w0,%w2,%w3\n\t"
       "adc\t%1,%1,xzr\n\t"
       "ror\t%1,%1,%5"
-      : "=&r" (z), "+&r" (f)
-      : "%0" (x), "r" (y), "i" (FLAGS_OF + 1), "i" (64 - FLAGS_OF)
+      : "=&r"(z), "+&r"(f)
+      : "%0"(x), "r"(y), "i"(FLAGS_OF + 1), "i"(64 - FLAGS_OF)
       : "cc");
   m->flags = f;
   return z;
@@ -174,13 +182,13 @@ MICRO_OP i64 Adox64(u64 x, u64 y, struct Machine *m) {
       "adcs\t%0,%2,%3\n\t"
       "adc\t%1,%1,xzr\n\t"
       "ror\t%1,%1,%5"
-      : "=&r" (z), "+&r" (f)
-      : "%0" (x), "r" (y), "i" (FLAGS_OF + 1), "i" (64 - FLAGS_OF)
+      : "=&r"(z), "+&r"(f)
+      : "%0"(x), "r"(y), "i"(FLAGS_OF + 1), "i"(64 - FLAGS_OF)
       : "cc");
   m->flags = f;
   return z;
 }
-#else /* !ARM_INTRINSICS */
+#else                /* !ARM_INTRINSICS */
 MICRO_OP i64 Adcx32(u64 x, u64 y, struct Machine *m) {
   u32 t = x + !!(m->flags & CF);
   u32 z = t + y;
@@ -210,7 +218,7 @@ MICRO_OP i64 Adox64(u64 x, u64 y, struct Machine *m) {
   m->flags = (m->flags & ~OF) | c << FLAGS_OF;
   return z;
 }
-#endif /* !ARM_INTRINSICS */
+#endif               /* !ARM_INTRINSICS */
 
 #endif /* !DISABLE_BMI2 */
 
@@ -743,6 +751,7 @@ MICRO_OP static void PutReg64_13(u64 x, struct Machine *m) {
 }
 MICRO_OP static void PutReg64_14(u64 x, struct Machine *m) {
   Put64(m->weg[14], x);
+  1
 }
 MICRO_OP static void PutReg64_15(u64 x, struct Machine *m) {
   Put64(m->weg[15], x);
@@ -1012,10 +1021,10 @@ const aluop_f kJustBsu32[8] = {
     u32 OldFlags = (M)->flags & ~(OF | SF | ZF | AF | CF);              \
     u64 NewFlags;                                                       \
     asm(OP "\t%3,%0\n\t"                                                \
-        "pushfq\n\t"                                                    \
-        "pop\t%1"                                                       \
-        : "=&r" (Res), "=r" (NewFlags)                                  \
-        : COMMUT "0" ((TYPE)(X)), "g" ((TYPE)(Y))                       \
+           "pushfq\n\t"                                                 \
+           "pop\t%1"                                                    \
+        : "=&r"(Res), "=r"(NewFlags)                                    \
+        : COMMUT "0"((TYPE)(X)), "g"((TYPE)(Y))                         \
         : "cc");                                                        \
     (M)->flags = OldFlags | ((u32)NewFlags & (OF | SF | ZF | AF | CF)); \
     Res;                                                                \
@@ -1025,13 +1034,11 @@ const aluop_f kJustBsu32[8] = {
     TYPE Res;                                                           \
     u32 OldFlags = (M)->flags & ~(OF | SF | ZF | AF);                   \
     u64 NewFlags;                                                       \
-    asm("btr\t%5,%2\n\t"                                                \
-        OP "\t%4,%0\n\t"                                                \
+    asm("btr\t%5,%2\n\t" OP "\t%4,%0\n\t"                               \
         "pushfq\n\t"                                                    \
         "pop\t%1"                                                       \
-        : "=&r" (Res), "=r" (NewFlags), "+&r" (OldFlags)                \
-        : COMMUT "0" ((TYPE)(X)), "g" ((TYPE)(Y)),                      \
-          "i" (FLAGS_CF)                                                \
+        : "=&r"(Res), "=r"(NewFlags), "+&r"(OldFlags)                   \
+        : COMMUT "0"((TYPE)(X)), "g"((TYPE)(Y)), "i"(FLAGS_CF)          \
         : "cc");                                                        \
     (M)->flags = OldFlags | ((u32)NewFlags & (OF | SF | ZF | AF | CF)); \
     Res;                                                                \
@@ -1120,7 +1127,7 @@ MICRO_OP static i64 FastAdc8(struct Machine *m, u64 x, u64 y) {
 MICRO_OP static i64 FastSbb8(struct Machine *m, u64 x, u64 y) {
   return ALU_FAST_CF(m, u8, x, y, "sbb", "");
 }
-#else /* !X86_INTRINSICS */
+#else  /* !X86_INTRINSICS */
 MICRO_OP static i64 FastXor64(struct Machine *m, u64 x, u64 y) {
   u64 z = x ^ y;
   m->flags = (m->flags & ~(CF | ZF)) | !z << FLAGS_ZF;
@@ -1562,7 +1569,7 @@ static long GetInstructionLength(u8 *p) {
   if (UsesStaticMemory(x.op.rde)) return -1;
 #endif /* NDEBUG */
   return x.length;
-#else /* !__x86_64__ */
+#else  /* !__x86_64__ */
   __builtin_unreachable();
 #endif /* !__x86_64__ */
 }
