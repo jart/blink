@@ -24,7 +24,7 @@
 #define COSTLY_STATISTIC(x) (void)0
 #endif
 
-#define AVERAGE(S, x) S.a += ((x)-S.a) / ++S.i
+#define AVERAGE(S, x) S.a += ((x) - S.a) / ++S.i
 
 #ifndef NDEBUG
 #ifdef __GNUC__

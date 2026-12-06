@@ -422,12 +422,12 @@
 #define DF_P1_GROUPPERM_ 0x00000002
 
 #define ELF64_ST_BIND_(val)        (((u8)(val)) >> 4)
-#define ELF64_ST_TYPE_(val)        ((val)&0xf)
-#define ELF64_ST_INFO_(bind, type) (((bind) << 4) + ((type)&0xf))
-#define ELF64_ST_VISIBILITY_(o)    ((o)&0x03)
+#define ELF64_ST_TYPE_(val)        ((val) & 0xf)
+#define ELF64_ST_INFO_(bind, type) (((bind) << 4) + ((type) & 0xf))
+#define ELF64_ST_VISIBILITY_(o)    ((o) & 0x03)
 
 #define ELF64_R_SYM_(i)          ((i) >> 32)
-#define ELF64_R_TYPE_(i)         ((i)&0xffffffff)
+#define ELF64_R_TYPE_(i)         ((i) & 0xffffffff)
 #define ELF64_R_INFO_(sym, type) ((((u64)(sym)) << 32) + (type))
 
 #define ELF64_M_SYM_(info)       ((info) >> 8)

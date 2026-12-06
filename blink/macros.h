@@ -10,8 +10,8 @@
 #endif
 
 #define ROUNDDOWN(X, K) ((X) & -(K))
-#define ROUNDUP(X, K)   (((X) + (K)-1) & -(K))
-#define IS2POW(X)       (!((X) & ((X)-1)))
+#define ROUNDUP(X, K)   (((X) + (K) - 1) & -(K))
+#define IS2POW(X)       (!((X) & ((X) - 1)))
 #define ABS(X)          ((X) >= 0 ? (X) : -(X))
 #define MIN(X, Y)       ((Y) > (X) ? (X) : (Y))
 #define MAX(X, Y)       ((Y) < (X) ? (X) : (Y))

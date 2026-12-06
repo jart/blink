@@ -105,7 +105,7 @@ static const u8 kEnter[] = {
 #ifdef __CYGWIN__            //
     0x48, 0x89, 0313,        // mov  %rcx,%rbx
 #else                        //
-    0x48, 0x89, 0373,        // mov  %rdi,%rbx
+    0x48, 0x89, 0373,  // mov  %rdi,%rbx
 #endif
 };
 static const u8 kLeave[] = {

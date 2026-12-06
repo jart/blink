@@ -17,11 +17,11 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/cga.h"
-#include "blink/bda.h"
 
 #include <stdio.h>
 #include <termios.h>
 
+#include "blink/bda.h"
 #include "blink/blinkenlights.h"
 #include "blink/buffer.h"
 #include "blink/macros.h"

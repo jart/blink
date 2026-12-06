@@ -4,8 +4,8 @@
 
 #include <stdbool.h>
 #include <stdlib.h>
-#include <wchar.h>
 #include <sys/types.h>
+#include <wchar.h>
 
 #include "blink/likely.h"
 #include "blink/util.h"

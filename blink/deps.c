@@ -83,8 +83,8 @@ int GetFlagClobbers(u64 rde) {
   switch (Mopcode(rde)) {
     default:
       return 0;
-    case 0xE8:   // call
-    case 0xC3:   // ret
+    case 0xE8:  // call
+    case 0xC3:  // ret
       if (Rep(rde)) {
         return 0;
       } else {
