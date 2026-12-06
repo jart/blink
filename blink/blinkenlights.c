@@ -1013,7 +1013,8 @@ static void ExecSetup(void) {
 }
 
 static void pcmpeqb(u8 x[16], const u8 y[16]) {
-  for (int i = 0; i < 16; ++i)
+  int i;
+  for (i = 0; i < 16; ++i)
     x[i] = -(x[i] == y[i]);
 }
 
