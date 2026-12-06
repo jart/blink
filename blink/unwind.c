@@ -814,17 +814,18 @@ static bool GetBlock(struct Cursor *c, const u8 **expr, u64 *len) {
  * @param loc is the starting location, i.e. fde pc_begin
  * @param target is the address whose row we want, or -1 for all
  * @param init is the row as it existed after cie instructions
+ * @param stack has room for kMaxRememberDepth rows
  */
-static bool RunCfi(const struct UnwindTable *t, const struct Cie *cie,
-                   const u8 *insns, const u8 *end, u64 loc, u64 target,
-                   struct Row *row, const struct Row *init) {
+static bool RunCfiImpl(const struct UnwindTable *t, const struct Cie *cie,
+                       const u8 *insns, const u8 *end, u64 loc, u64 target,
+                       struct Row *row, const struct Row *init,
+                       struct Row *stack) {
   u8 op;
   u64 reg, newloc;
   long steps = 0;
   int depth = 0;
   struct Cursor c;
   struct Rule rule;
-  struct Row stack[kMaxRememberDepth];
   c.p = insns;
   c.end = end;
   c.bad = false;
@@ -962,6 +963,20 @@ static bool RunCfi(const struct UnwindTable *t, const struct Cie *cie,
     loc = newloc;
   }
   return !c.bad;
+}
+
+// allocates the DW_CFA_remember_state stack on the heap, since it's too
+// big to put on the stack, and frees it no matter how RunCfiImpl() exits
+static bool RunCfi(const struct UnwindTable *t, const struct Cie *cie,
+                   const u8 *insns, const u8 *end, u64 loc, u64 target,
+                   struct Row *row, const struct Row *init) {
+  bool ok;
+  struct Row *stack;
+  if (!(stack = (struct Row *)malloc(sizeof(struct Row) * kMaxRememberDepth)))
+    return false;
+  ok = RunCfiImpl(t, cie, insns, end, loc, target, row, init, stack);
+  free(stack);
+  return ok;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
