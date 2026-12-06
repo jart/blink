@@ -18,7 +18,6 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <math.h>
 #include <string.h>
-
 #include "blink/builtin.h"
 #include "blink/bus.h"
 #include "blink/endian.h"
@@ -56,7 +55,8 @@ static void OpGdqpWssCvttss2si(P) {
   union FloatPun f;
   f.i = Read32(GetModrmRegisterXmmPointerRead4(A));
   n = f.f;
-  if (!Rexw(rde)) n &= 0xffffffff;
+  if (!Rexw(rde))
+    n &= 0xffffffff;
   Put64(RegRexrReg(m, rde), n);
 }
 
@@ -65,7 +65,8 @@ static void OpGdqpWsdCvttsd2si(P) {
   union DoublePun d;
   d.i = Read64(GetModrmRegisterXmmPointerRead8(A));
   n = d.f;
-  if (!Rexw(rde)) n &= 0xffffffff;
+  if (!Rexw(rde))
+    n &= 0xffffffff;
   Put64(RegRexrReg(m, rde), n);
 }
 
@@ -74,7 +75,8 @@ static void OpGdqpWssCvtss2si(P) {
   union FloatPun f;
   f.i = Read32(GetModrmRegisterXmmPointerRead4(A));
   n = rintf(f.f);
-  if (!Rexw(rde)) n &= 0xffffffff;
+  if (!Rexw(rde))
+    n &= 0xffffffff;
   Put64(RegRexrReg(m, rde), n);
 }
 
@@ -83,7 +85,8 @@ static void OpGdqpWsdCvtsd2si(P) {
   union DoublePun d;
   d.i = Read64(GetModrmRegisterXmmPointerRead8(A));
   n = SseRoundDouble(m, d.f);
-  if (!Rexw(rde)) n &= 0xffffffff;
+  if (!Rexw(rde))
+    n &= 0xffffffff;
   Put64(RegRexrReg(m, rde), n);
 }
 
@@ -183,16 +186,20 @@ static void OpPpiWpsqCvtps2pi(P) {
   f[1].i = Read32(p + 1 * 4);
   switch ((m->mxcsr & kMxcsrRc) >> 13) {
     case 0:
-      for (i = 0; i < 2; ++i) n[i] = rintf(f[i].f);
+      for (i = 0; i < 2; ++i)
+        n[i] = rintf(f[i].f);
       break;
     case 1:
-      for (i = 0; i < 2; ++i) n[i] = floorf(f[i].f);
+      for (i = 0; i < 2; ++i)
+        n[i] = floorf(f[i].f);
       break;
     case 2:
-      for (i = 0; i < 2; ++i) n[i] = ceilf(f[i].f);
+      for (i = 0; i < 2; ++i)
+        n[i] = ceilf(f[i].f);
       break;
     case 3:
-      for (i = 0; i < 2; ++i) n[i] = truncf(f[i].f);
+      for (i = 0; i < 2; ++i)
+        n[i] = truncf(f[i].f);
       break;
     default:
       __builtin_unreachable();
@@ -222,7 +229,8 @@ static void OpPpiWpdCvtpd2pi(P) {
   p = GetModrmRegisterXmmPointerRead16(A);
   d[0].i = Read64(p + 0);
   d[1].i = Read64(p + 8);
-  for (i = 0; i < 2; ++i) n[i] = SseRoundDouble(m, d[i].f);
+  for (i = 0; i < 2; ++i)
+    n[i] = SseRoundDouble(m, d[i].f);
   Put32(MmReg(m, rde) + 0, n[0]);
   Put32(MmReg(m, rde) + 4, n[1]);
 }
@@ -345,16 +353,20 @@ static void OpVdqWpsCvtps2dq(P) {
   f[3].i = Read32(p + 3 * 4);
   switch ((m->mxcsr & kMxcsrRc) >> 13) {
     case 0:
-      for (i = 0; i < 4; ++i) n[i] = rintf(f[i].f);
+      for (i = 0; i < 4; ++i)
+        n[i] = rintf(f[i].f);
       break;
     case 1:
-      for (i = 0; i < 4; ++i) n[i] = floorf(f[i].f);
+      for (i = 0; i < 4; ++i)
+        n[i] = floorf(f[i].f);
       break;
     case 2:
-      for (i = 0; i < 4; ++i) n[i] = ceilf(f[i].f);
+      for (i = 0; i < 4; ++i)
+        n[i] = ceilf(f[i].f);
       break;
     case 3:
-      for (i = 0; i < 4; ++i) n[i] = truncf(f[i].f);
+      for (i = 0; i < 4; ++i)
+        n[i] = truncf(f[i].f);
       break;
     default:
       __builtin_unreachable();
@@ -386,7 +398,8 @@ static void OpVdqWpdCvtpd2dq(P) {
   p = GetModrmRegisterXmmPointerRead16(A);
   d[0].i = Read64(p + 0);
   d[1].i = Read64(p + 8);
-  for (i = 0; i < 2; ++i) n[i] = SseRoundDouble(m, d[i].f);
+  for (i = 0; i < 2; ++i)
+    n[i] = SseRoundDouble(m, d[i].f);
   Put32(XmmRexrReg(m, rde) + 0, n[0]);
   Put32(XmmRexrReg(m, rde) + 4, n[1]);
 }

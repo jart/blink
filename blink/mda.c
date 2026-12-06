@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/mda.h"
-
 #include "blink/bda.h"
 #include "blink/blinkenlights.h"
 #include "blink/buffer.h"
@@ -39,10 +38,14 @@
 static u8 DecodeMdaAttributes(i8 a) {
   u8 r = 0;
   if (a & 0x77) {
-    if ((a & 0x77) == 0x70) r |= kReverse;
-    if ((a & 0x07) == 0x01) r |= kUnderline;
-    if (a & 0x08) r |= kBold;
-    if (a < 0) r |= kBlink;
+    if ((a & 0x77) == 0x70)
+      r |= kReverse;
+    if ((a & 0x07) == 0x01)
+      r |= kUnderline;
+    if (a & 0x08)
+      r |= kBold;
+    if (a < 0)
+      r |= kBlink;
     r |= kVisible;
   }
   return r;
@@ -73,10 +76,14 @@ void DrawMda(struct Panel *p, u8 v[25][80][2], int curx, int cury) {
       if (a != b) {
         a = b;
         AppendStr(&p->lines[y], "\033[0");
-        if (a & kBold) AppendStr(&p->lines[y], ";1");
-        if (a & kUnderline) AppendStr(&p->lines[y], ";4");
-        if (a & kBlink) AppendStr(&p->lines[y], ";5");
-        if (a & kReverse) AppendStr(&p->lines[y], ";7");
+        if (a & kBold)
+          AppendStr(&p->lines[y], ";1");
+        if (a & kUnderline)
+          AppendStr(&p->lines[y], ";4");
+        if (a & kBlink)
+          AppendStr(&p->lines[y], ";5");
+        if (a & kReverse)
+          AppendStr(&p->lines[y], ";7");
         AppendChar(&p->lines[y], 'm');
       }
       AppendWide(&p->lines[y], wch);

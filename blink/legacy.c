@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-
 #include "blink/alu.h"
 #include "blink/endian.h"
 #include "blink/machine.h"

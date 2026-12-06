@@ -42,7 +42,8 @@ int FlushJit(struct Jit *jit) {
   StartOver:
     for (e = dll_first(jit->blocks); e; e = dll_next(jit->blocks, e)) {
       jb = JITBLOCK_CONTAINER(e);
-      if (jb->start >= kJitBlockSize) break;
+      if (jb->start >= kJitBlockSize)
+        break;
       if (!dll_is_empty(jb->staged)) {
         dll_remove(&jit->blocks, e);
         UNLOCK(&jit->lock);

@@ -17,11 +17,9 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/preadv.h"
-
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
 #include "blink/errno.h"
 #include "blink/iovs.h"
 #include "blink/limits.h"

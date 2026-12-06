@@ -4,7 +4,6 @@
 #ifndef DISABLE_THREADS
 #define HAVE_THREADS
 #include <pthread.h>
-
 #include "blink/assert.h"
 #include "blink/log.h"
 

@@ -12,7 +12,6 @@
 #include <sys/un.h>
 #include <termios.h>
 #include <unistd.h>
-
 #include "blink/dll.h"
 #include "blink/macros.h"
 #include "blink/overlays.h"

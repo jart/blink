@@ -17,9 +17,7 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/bus.h"
-
 #include <limits.h>
-
 #include "blink/assert.h"
 #include "blink/atomic.h"
 #include "blink/builtin.h"
@@ -46,7 +44,8 @@ void InitBus(void) {
   pthread_condattr_t_ cattr;
   pthread_mutexattr_t_ mattr;
 #ifndef HAVE_PTHREAD_PROCESS_SHARED
-  if (g_bus) FreeBig(g_bus, sizeof(*g_bus));
+  if (g_bus)
+    FreeBig(g_bus, sizeof(*g_bus));
 #endif
   unassert(g_bus =
                (struct Bus *)AllocateBig(sizeof(*g_bus), PROT_READ | PROT_WRITE,

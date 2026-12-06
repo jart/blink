@@ -12,15 +12,18 @@ char *xasprintf(const char *fmt, ...) {
   va_start(va, fmt);
   rc = vasprintf(&s, fmt, va);
   va_end(va);
-  if (rc == -1) exit(1);         // vasprintf failed
-  if (rc != strlen(s)) exit(2);  // vasprintf broken
+  if (rc == -1)
+    exit(1);  // vasprintf failed
+  if (rc != strlen(s))
+    exit(2);  // vasprintf broken
   return s;
 }
 
 int main(int argc, char *argv[]) {
   char *s;
   s = xasprintf("hello %d", 123);
-  if (strcmp(s, "hello 123")) exit(3);
+  if (strcmp(s, "hello 123"))
+    exit(3);
   free(s);
   return 0;
 }

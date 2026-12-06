@@ -112,7 +112,8 @@ i64 ProtectRwxMemory(struct System *s, i64 rc, i64 virt, i64 size,
   i64 a, b;
   unassert(HasLinearMapping());
   unassert(!IsJitDisabled(&s->jit));
-  if (rc == -1) return -1;
+  if (rc == -1)
+    return -1;
   if (prot == (PROT_READ | PROT_WRITE | PROT_EXEC)) {
     a = ROUNDDOWN(virt, 4096);
     b = ROUNDUP(virt + size, 4096);
@@ -133,8 +134,10 @@ bool IsSelfModifyingCodeSegfault(struct Machine *m, const siginfo_t *si) {
   i64 vaddr;
   SIG_LOGF("IsSelfModifyingCodeSegfault()");
   unassert(m->system->loaded);
-  if (si->si_signo != SIGSEGV) return false;
-  if (si->si_code != SEGV_ACCERR) return false;
+  if (si->si_signo != SIGSEGV)
+    return false;
+  if (si->si_code != SEGV_ACCERR)
+    return false;
   vaddr = ConvertHostToGuestAddress(m->system, si->si_addr, &pte);
   SIG_LOGF("ConvertHostToGuestAddress(%p) -> %#" PRIx64, si->si_addr, vaddr);
   if ((pte & (PAGE_V | PAGE_U | PAGE_RW | PAGE_XD)) !=

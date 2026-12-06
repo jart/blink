@@ -89,13 +89,17 @@ __attribute__((__noinline__)) static int Main(void) {
       break;
     }
   }
-  if (!n) return 2;
-  if (f(20, 3) != 0) return 3;
+  if (!n)
+    return 2;
+  if (f(20, 3) != 0)
+    return 3;
   for (i = 0; i < 10; ++i) {
     memcpy(f, kAdd, sizeof(kAdd));
-    if (f(20, 3) != 23) return i * 10 + 4;
+    if (f(20, 3) != 23)
+      return i * 10 + 4;
     memcpy(f, kSub, sizeof(kSub));
-    if (f(20, 3) != 17) return i * 10 + 5;
+    if (f(20, 3) != 17)
+      return i * 10 + 5;
   }
   return 0;
 }

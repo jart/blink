@@ -17,10 +17,8 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/unwind.h"
-
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/dis.h"
 #include "blink/elf.h"
 #include "blink/endian.h"
@@ -163,20 +161,23 @@ struct Cursor {
 };
 
 static bool Need(struct Cursor *c, size_t n) {
-  if ((size_t)(c->end - c->p) >= n) return true;
+  if ((size_t)(c->end - c->p) >= n)
+    return true;
   c->bad = true;
   c->p = c->end;
   return false;
 }
 
 static u64 GetU8(struct Cursor *c) {
-  if (!Need(c, 1)) return 0;
+  if (!Need(c, 1))
+    return 0;
   return *c->p++;
 }
 
 static u64 GetU16(struct Cursor *c) {
   u64 x;
-  if (!Need(c, 2)) return 0;
+  if (!Need(c, 2))
+    return 0;
   x = Read16(c->p);
   c->p += 2;
   return x;
@@ -184,7 +185,8 @@ static u64 GetU16(struct Cursor *c) {
 
 static u64 GetU32(struct Cursor *c) {
   u64 x;
-  if (!Need(c, 4)) return 0;
+  if (!Need(c, 4))
+    return 0;
   x = Read32(c->p);
   c->p += 4;
   return x;
@@ -192,7 +194,8 @@ static u64 GetU32(struct Cursor *c) {
 
 static u64 GetU64(struct Cursor *c) {
   u64 x;
-  if (!Need(c, 8)) return 0;
+  if (!Need(c, 8))
+    return 0;
   x = Read64(c->p);
   c->p += 8;
   return x;
@@ -203,9 +206,11 @@ static u64 GetUleb(struct Cursor *c) {
   u64 x = 0;
   int shift = 0;
   do {
-    if (!Need(c, 1)) return 0;
+    if (!Need(c, 1))
+      return 0;
     b = *c->p++;
-    if (shift < 64) x |= (u64)(b & 127) << shift;
+    if (shift < 64)
+      x |= (u64)(b & 127) << shift;
     shift += 7;
   } while (b & 128);
   return x;
@@ -216,12 +221,15 @@ static i64 GetSleb(struct Cursor *c) {
   u64 x = 0;
   int shift = 0;
   do {
-    if (!Need(c, 1)) return 0;
+    if (!Need(c, 1))
+      return 0;
     b = *c->p++;
-    if (shift < 64) x |= (u64)(b & 127) << shift;
+    if (shift < 64)
+      x |= (u64)(b & 127) << shift;
     shift += 7;
   } while (b & 128);
-  if (shift < 64 && (b & 64)) x |= -((u64)1 << shift);
+  if (shift < 64 && (b & 64))
+    x |= -((u64)1 << shift);
   return (i64)x;
 }
 
@@ -232,7 +240,8 @@ static i64 GetSleb(struct Cursor *c) {
 static u64 GetEncoded(struct Cursor *c, u8 enc, i64 field, i64 skew,
                       bool isaddr) {
   u64 x;
-  if (enc == DW_EH_PE_omit) return 0;
+  if (enc == DW_EH_PE_omit)
+    return 0;
   if ((enc & 0x70) == DW_EH_PE_aligned) {
     while ((field & 7) && Need(c, 1)) {
       ++c->p;
@@ -269,10 +278,12 @@ static u64 GetEncoded(struct Cursor *c, u8 enc, i64 field, i64 skew,
       c->bad = true;
       return 0;
   }
-  if (!isaddr) return x;
+  if (!isaddr)
+    return x;
   switch (enc & 0x70) {
     case DW_EH_PE_absptr:
-      if (x) x += skew;
+      if (x)
+        x += skew;
       return x;
     case DW_EH_PE_pcrel:
       return x + field;
@@ -317,15 +328,18 @@ static bool GetEntry(const struct UnwindTable *t, u64 off, struct Cursor *c,
   c->p = t->data + off;
   c->end = t->data + t->size;
   c->bad = false;
-  if (off >= t->size) return false;
+  if (off >= t->size)
+    return false;
   len = GetU32(c);
   *is64 = false;
   if (len == 0xffffffff) {
     len = GetU64(c);
     *is64 = true;
   }
-  if (c->bad || !len) return false;
-  if (len > (u64)(c->end - c->p)) return false;
+  if (c->bad || !len)
+    return false;
+  if (len > (u64)(c->end - c->p))
+    return false;
   c->end = c->p + len;
   return true;
 }
@@ -338,25 +352,32 @@ static bool ParseCie(const struct UnwindTable *t, u64 off, struct Cie *cie) {
   const char *aug, *s;
   const u8 *augend;
   memset(cie, 0, sizeof(*cie));
-  if (!GetEntry(t, off, &c, &is64)) return false;
+  if (!GetEntry(t, off, &c, &is64))
+    return false;
   id = is64 ? GetU64(&c) : GetU32(&c);
   if (t->debug) {
-    if (id != (is64 ? 0xffffffffffffffff : 0xffffffff)) return false;
+    if (id != (is64 ? 0xffffffffffffffff : 0xffffffff))
+      return false;
   } else {
-    if (id) return false;
+    if (id)
+      return false;
   }
   version = GetU8(&c);
-  if (version != 1 && version != 3 && version != 4) return false;
+  if (version != 1 && version != 3 && version != 4)
+    return false;
   aug = (const char *)c.p;
   while (GetU8(&c)) {
   }
-  if (c.bad) return false;
+  if (c.bad)
+    return false;
   if (aug[0] == 'e' && aug[1] == 'h') {
     GetU64(&c);  // ancient gcc eh_ptr
   }
   if (version >= 4) {
-    if (GetU8(&c) != 8) return false;  // address_size
-    if (GetU8(&c) != 0) return false;  // segment_selector_size
+    if (GetU8(&c) != 8)
+      return false;  // address_size
+    if (GetU8(&c) != 0)
+      return false;  // segment_selector_size
   }
   cie->caf = GetUleb(&c);
   cie->daf = GetSleb(&c);
@@ -364,7 +385,8 @@ static bool ParseCie(const struct UnwindTable *t, u64 off, struct Cie *cie) {
   cie->fdeenc = DW_EH_PE_absptr;
   if (aug[0] == 'z') {
     u64 auglen = GetUleb(&c);
-    if (c.bad || auglen > (u64)(c.end - c.p)) return false;
+    if (c.bad || auglen > (u64)(c.end - c.p))
+      return false;
     augend = c.p + auglen;
     cie->augdata = true;
     for (s = aug + 1; *s; ++s) {
@@ -394,7 +416,8 @@ static bool ParseCie(const struct UnwindTable *t, u64 off, struct Cie *cie) {
   } else if (aug[0] && !(aug[0] == 'e' && aug[1] == 'h' && !aug[2])) {
     return false;  // unknown augmentation means unknown layout
   }
-  if (c.bad || !cie->caf || cie->ra >= UNWIND_REGS) return false;
+  if (c.bad || !cie->caf || cie->ra >= UNWIND_REGS)
+    return false;
   cie->insns = c.p;
   cie->end = c.end;
   return true;
@@ -405,19 +428,25 @@ static bool ParseFde(const struct UnwindTable *t, u64 off, struct Fde *fde) {
   u64 ptr, cieoff, range;
   struct Cursor c;
   const u8 *field;
-  if (!GetEntry(t, off, &c, &is64)) return false;
+  if (!GetEntry(t, off, &c, &is64))
+    return false;
   field = c.p;
   ptr = is64 ? GetU64(&c) : GetU32(&c);
-  if (c.bad) return false;
+  if (c.bad)
+    return false;
   if (t->debug) {
-    if (ptr == (is64 ? 0xffffffffffffffff : 0xffffffff)) return false;
+    if (ptr == (is64 ? 0xffffffffffffffff : 0xffffffff))
+      return false;
     cieoff = ptr;
   } else {
-    if (!ptr) return false;  // it's a cie
-    if (ptr > (u64)(field - t->data)) return false;
+    if (!ptr)
+      return false;  // it's a cie
+    if (ptr > (u64)(field - t->data))
+      return false;
     cieoff = (field - t->data) - ptr;
   }
-  if (!ParseCie(t, cieoff, &fde->cie)) return false;
+  if (!ParseCie(t, cieoff, &fde->cie))
+    return false;
   fde->lo =
       GetEncoded(&c, fde->cie.fdeenc, FieldAddress(t, c.p), t->skew, true);
   range =
@@ -425,10 +454,12 @@ static bool ParseFde(const struct UnwindTable *t, u64 off, struct Fde *fde) {
   fde->hi = fde->lo + range;
   if (fde->cie.augdata) {
     u64 auglen = GetUleb(&c);
-    if (c.bad || auglen > (u64)(c.end - c.p)) return false;
+    if (c.bad || auglen > (u64)(c.end - c.p))
+      return false;
     c.p += auglen;
   }
-  if (c.bad) return false;
+  if (c.bad)
+    return false;
   fde->insns = c.p;
   fde->end = c.end;
   return true;
@@ -440,10 +471,14 @@ static bool ParseFde(const struct UnwindTable *t, u64 off, struct Fde *fde) {
 static int CompareFdes(const void *a, const void *b) {
   const struct UnwindFde *x = (const struct UnwindFde *)a;
   const struct UnwindFde *y = (const struct UnwindFde *)b;
-  if (x->lo < y->lo) return -1;
-  if (x->lo > y->lo) return +1;
-  if (x->hi > y->hi) return -1;  // prefer bigger range
-  if (x->hi < y->hi) return +1;
+  if (x->lo < y->lo)
+    return -1;
+  if (x->lo > y->lo)
+    return +1;
+  if (x->hi > y->hi)
+    return -1;  // prefer bigger range
+  if (x->hi < y->hi)
+    return +1;
   return 0;
 }
 
@@ -467,8 +502,10 @@ static bool IndexTable(struct UnwindTable *t) {
     if (t->debug ? id == (is64 ? 0xffffffffffffffff : 0xffffffff) : !id) {
       continue;  // cie
     }
-    if (!ParseFde(t, off, &fde)) continue;
-    if (fde.hi <= fde.lo) continue;  // empty or discarded by linker
+    if (!ParseFde(t, off, &fde))
+      continue;
+    if (fde.hi <= fde.lo)
+      continue;  // empty or discarded by linker
     if (fde.lo <= t->skew && !(fde.cie.fdeenc & 0x70)) {
       continue;  // absolute address of zero means --gc-sections ate it
     }
@@ -483,10 +520,13 @@ static bool IndexTable(struct UnwindTable *t) {
     t->fdes[t->nfdes].hi = fde.hi;
     t->fdes[t->nfdes].off = off;
     ++t->nfdes;
-    if (fde.lo < t->lo) t->lo = fde.lo;
-    if (fde.hi > t->hi) t->hi = fde.hi;
+    if (fde.lo < t->lo)
+      t->lo = fde.lo;
+    if (fde.hi > t->hi)
+      t->hi = fde.hi;
   }
-  if (!t->nfdes) return false;
+  if (!t->nfdes)
+    return false;
   qsort(t->fdes, t->nfdes, sizeof(*t->fdes), CompareFdes);
   return true;
 }
@@ -495,13 +535,15 @@ static void AddTable(struct Unwinder *u, bool debug, i64 vaddr, i64 skew,
                      const void *data, size_t size) {
   long i;
   struct UnwindTable t, *p;
-  if (!size) return;
+  if (!size)
+    return;
   memset(&t, 0, sizeof(t));
   t.debug = debug;
   t.vaddr = vaddr;
   t.skew = skew;
   t.size = size;
-  if (!(t.data = (u8 *)malloc(size))) return;
+  if (!(t.data = (u8 *)malloc(size)))
+    return;
   memcpy(t.data, data, size);
   if (!IndexTable(&t)) {
     FreeTable(&t);
@@ -533,15 +575,19 @@ static void AddTable(struct Unwinder *u, bool debug, i64 vaddr, i64 skew,
 static const Elf64_Shdr_ *GetSection(const Elf64_Ehdr_ *elf, size_t size,
                                      u16 i) {
   const Elf64_Shdr_ *sh;
-  if (!(sh = GetElfSectionHeaderAddress(elf, size, i))) return 0;
-  if ((u8 *)sh + sizeof(*sh) > (u8 *)elf + size) return 0;
+  if (!(sh = GetElfSectionHeaderAddress(elf, size, i)))
+    return 0;
+  if ((u8 *)sh + sizeof(*sh) > (u8 *)elf + size)
+    return 0;
   return sh;
 }
 
 static const Elf64_Phdr_ *GetPhdr(const Elf64_Ehdr_ *elf, size_t size, u16 i) {
   const Elf64_Phdr_ *ph;
-  if (!(ph = GetElfProgramHeaderAddress(elf, size, i))) return 0;
-  if ((u8 *)ph + sizeof(*ph) > (u8 *)elf + size) return 0;
+  if (!(ph = GetElfProgramHeaderAddress(elf, size, i)))
+    return 0;
+  if ((u8 *)ph + sizeof(*ph) > (u8 *)elf + size)
+    return 0;
   return ph;
 }
 
@@ -553,15 +599,20 @@ static void LoadEhFrameHdr(struct Unwinder *u, const Elf64_Ehdr_ *elf,
   struct Cursor c;
   const Elf64_Phdr_ *ph, *ld;
   for (i = 0; i < Read16(elf->phnum); ++i) {
-    if (!(ph = GetPhdr(elf, size, i))) continue;
-    if (Read32(ph->type) != PT_GNU_EH_FRAME_) continue;
-    if (Read64(ph->offset) >= size) return;
-    if (Read64(ph->filesz) > size - Read64(ph->offset)) return;
+    if (!(ph = GetPhdr(elf, size, i)))
+      continue;
+    if (Read32(ph->type) != PT_GNU_EH_FRAME_)
+      continue;
+    if (Read64(ph->offset) >= size)
+      return;
+    if (Read64(ph->filesz) > size - Read64(ph->offset))
+      return;
     hdrvaddr = Read64(ph->vaddr);
     c.p = (const u8 *)elf + Read64(ph->offset);
     c.end = c.p + Read64(ph->filesz);
     c.bad = false;
-    if (GetU8(&c) != 1) return;  // version
+    if (GetU8(&c) != 1)
+      return;  // version
     {
       u8 enc = GetU8(&c);
       GetU8(&c);  // fde_count_enc
@@ -574,10 +625,13 @@ static void LoadEhFrameHdr(struct Unwinder *u, const Elf64_Ehdr_ *elf,
             0, true);
       }
     }
-    if (c.bad) return;
+    if (c.bad)
+      return;
     for (j = 0; j < Read16(elf->phnum); ++j) {
-      if (!(ld = GetPhdr(elf, size, j))) continue;
-      if (Read32(ld->type) != PT_LOAD_) continue;
+      if (!(ld = GetPhdr(elf, size, j)))
+        continue;
+      if (Read32(ld->type) != PT_LOAD_)
+        continue;
       if (ehvaddr < (i64)Read64(ld->vaddr) ||
           ehvaddr >= (i64)(Read64(ld->vaddr) + Read64(ld->filesz))) {
         continue;
@@ -585,8 +639,10 @@ static void LoadEhFrameHdr(struct Unwinder *u, const Elf64_Ehdr_ *elf,
       {
         u64 off = Read64(ld->offset) + (ehvaddr - Read64(ld->vaddr));
         u64 len = Read64(ld->vaddr) + Read64(ld->filesz) - ehvaddr;
-        if (off >= size) return;
-        if (len > size - off) len = size - off;
+        if (off >= size)
+          return;
+        if (len > size - off)
+          len = size - off;
         AddTable(u, false, ehvaddr + skew, skew, (const u8 *)elf + off, len);
       }
       return;
@@ -608,13 +664,19 @@ void UnwindLoadElf(struct Unwinder *u, const Elf64_Ehdr_ *elf, size_t size,
   const char *name;
   const Elf64_Shdr_ *sh;
   bool haveehframe = false;
-  if (size < sizeof(Elf64_Ehdr_)) return;
-  if (Read16(elf->machine) != EM_NEXGEN32E_) return;
+  if (size < sizeof(Elf64_Ehdr_))
+    return;
+  if (Read16(elf->machine) != EM_NEXGEN32E_)
+    return;
   for (i = 0; i < Read16(elf->shnum); ++i) {
-    if (!(sh = GetSection(elf, size, i))) continue;
-    if (Read32(sh->type) != SHT_PROGBITS_) continue;
-    if (Read64(sh->flags) & SHF_COMPRESSED_) continue;
-    if (!(name = GetElfSectionName(elf, size, (Elf64_Shdr_ *)sh))) continue;
+    if (!(sh = GetSection(elf, size, i)))
+      continue;
+    if (Read32(sh->type) != SHT_PROGBITS_)
+      continue;
+    if (Read64(sh->flags) & SHF_COMPRESSED_)
+      continue;
+    if (!(name = GetElfSectionName(elf, size, (Elf64_Shdr_ *)sh)))
+      continue;
     if (!strcmp(name, ".eh_frame")) {
       if ((data = GetElfSectionAddress(elf, size, sh))) {
         AddTable(u, false, Read64(sh->addr) + skew, skew, data,
@@ -644,7 +706,8 @@ void UnwindFree(struct Unwinder *u) {
 static const struct UnwindFde *SearchTable(const struct UnwindTable *t,
                                            i64 pc) {
   size_t l, r, m;
-  if (!(t->lo <= pc && pc < t->hi)) return 0;
+  if (!(t->lo <= pc && pc < t->hi))
+    return 0;
   l = 0;
   r = t->nfdes;
   while (l < r) {
@@ -676,7 +739,8 @@ const struct UnwindFde *UnwindFindFde(const struct Unwinder *u, i64 pc,
   const struct UnwindFde *f;
   for (pass = 0; pass < 2; ++pass) {
     for (i = 0; i < u->i; ++i) {
-      if (u->p[i].debug != (pass == 1)) continue;
+      if (u->p[i].debug != (pass == 1))
+        continue;
       if ((f = SearchTable(u->p + i, pc))) {
         *out_table = u->p + i;
         return f;
@@ -716,7 +780,8 @@ struct Row {
 };
 
 static void SetRule(struct Row *row, u64 reg, u8 kind, i64 n) {
-  if (reg >= UNWIND_REGS) return;  // e.g. xmm registers we don't track
+  if (reg >= UNWIND_REGS)
+    return;  // e.g. xmm registers we don't track
   row->reg[reg].kind = kind;
   row->reg[reg].n = n;
   row->reg[reg].expr = 0;
@@ -764,7 +829,8 @@ static bool RunCfi(const struct UnwindTable *t, const struct Cie *cie,
   c.end = end;
   c.bad = false;
   while (c.p < c.end) {
-    if (++steps > kMaxCfiInstructions) return false;
+    if (++steps > kMaxCfiInstructions)
+      return false;
     op = GetU8(&c);
     newloc = loc;
     switch (op & 0xc0) {
@@ -836,11 +902,13 @@ static bool RunCfi(const struct UnwindTable *t, const struct Cie *cie,
         SetRule(row, reg, kRuleRegister, GetUleb(&c));
         break;
       case DW_CFA_remember_state:
-        if (depth == kMaxRememberDepth) return false;
+        if (depth == kMaxRememberDepth)
+          return false;
         stack[depth++] = *row;
         break;
       case DW_CFA_restore_state:
-        if (!depth) return false;
+        if (!depth)
+          return false;
         *row = stack[--depth];
         break;
       case DW_CFA_def_cfa:
@@ -883,11 +951,14 @@ static bool RunCfi(const struct UnwindTable *t, const struct Cie *cie,
       default:
         return false;  // unknown opcode means we can't trust this
     }
-    if (c.bad) return false;
+    if (c.bad)
+      return false;
     continue;
   Advance:
-    if (c.bad) return false;
-    if (newloc > target) break;
+    if (c.bad)
+      return false;
+    if (newloc > target)
+      break;
     loc = newloc;
   }
   return !c.bad;
@@ -906,14 +977,17 @@ struct Context {
 
 static bool ReadU64(struct Context *x, i64 addr, u64 *out) {
   u8 b[8];
-  if (!x->read(x->readctx, addr, b, 8)) return false;
+  if (!x->read(x->readctx, addr, b, 8))
+    return false;
   *out = Read64(b);
   return true;
 }
 
 static bool GetReg(const struct UnwindRegs *r, u64 reg, u64 *out) {
-  if (reg >= UNWIND_REGS) return false;
-  if (!(r->valid & (1u << reg))) return false;
+  if (reg >= UNWIND_REGS)
+    return false;
+  if (!(r->valid & (1u << reg)))
+    return false;
   *out = r->r[reg];
   return true;
 }
@@ -925,33 +999,39 @@ static bool Evaluate(struct Context *x, const u8 *expr, u64 len, bool pushcfa,
   long steps = 0;
   struct Cursor c;
   u64 a, b, reg, stack[kMaxExprStack];
-#define PUSH(v)                            \
-  do {                                     \
-    u64 v_ = (v);                          \
-    if (sp == kMaxExprStack) return false; \
-    stack[sp++] = v_;                      \
+#define PUSH(v)              \
+  do {                       \
+    u64 v_ = (v);            \
+    if (sp == kMaxExprStack) \
+      return false;          \
+    stack[sp++] = v_;        \
   } while (0)
 #define NEED(n) \
-  if (sp < (n)) return false
+  if (sp < (n)) \
+  return false
   c.p = expr;
   c.end = expr + len;
   c.bad = false;
-  if (pushcfa) PUSH(cfa);
+  if (pushcfa)
+    PUSH(cfa);
   while (c.p < c.end) {
-    if (++steps > kMaxExprSteps) return false;
+    if (++steps > kMaxExprSteps)
+      return false;
     op = GetU8(&c);
     if (DW_OP_lit0 <= op && op <= DW_OP_lit31) {
       PUSH(op - DW_OP_lit0);
       continue;
     }
     if (DW_OP_reg0 <= op && op <= DW_OP_reg31) {
-      if (!GetReg(x->regs, op - DW_OP_reg0, &a)) return false;
+      if (!GetReg(x->regs, op - DW_OP_reg0, &a))
+        return false;
       PUSH(a);
       continue;
     }
     if (DW_OP_breg0 <= op && op <= DW_OP_breg31) {
       b = GetSleb(&c);
-      if (!GetReg(x->regs, op - DW_OP_breg0, &a)) return false;
+      if (!GetReg(x->regs, op - DW_OP_breg0, &a))
+        return false;
       PUSH(a + b);
       continue;
     }
@@ -962,15 +1042,19 @@ static bool Evaluate(struct Context *x, const u8 *expr, u64 len, bool pushcfa,
         break;
       case DW_OP_deref:
         NEED(1);
-        if (!ReadU64(x, stack[sp - 1], &stack[sp - 1])) return false;
+        if (!ReadU64(x, stack[sp - 1], &stack[sp - 1]))
+          return false;
         break;
       case DW_OP_deref_size: {
         u8 buf[8];
         int i, n = GetU8(&c);
         NEED(1);
-        if (n < 1 || n > 8) return false;
-        if (!x->read(x->readctx, stack[sp - 1], buf, n)) return false;
-        for (a = 0, i = n; i--;) a = a << 8 | buf[i];
+        if (n < 1 || n > 8)
+          return false;
+        if (!x->read(x->readctx, stack[sp - 1], buf, n))
+          return false;
+        for (a = 0, i = n; i--;)
+          a = a << 8 | buf[i];
         stack[sp - 1] = a;
         break;
       }
@@ -1016,7 +1100,8 @@ static bool Evaluate(struct Context *x, const u8 *expr, u64 len, bool pushcfa,
         break;
       case DW_OP_pick:
         a = GetU8(&c);
-        if (a >= (u64)sp) return false;
+        if (a >= (u64)sp)
+          return false;
         PUSH(stack[sp - 1 - a]);
         break;
       case DW_OP_swap:
@@ -1034,7 +1119,8 @@ static bool Evaluate(struct Context *x, const u8 *expr, u64 len, bool pushcfa,
         break;
       case DW_OP_abs:
         NEED(1);
-        if ((i64)stack[sp - 1] < 0) stack[sp - 1] = -stack[sp - 1];
+        if ((i64)stack[sp - 1] < 0)
+          stack[sp - 1] = -stack[sp - 1];
         break;
       case DW_OP_neg:
         NEED(1);
@@ -1073,15 +1159,18 @@ static bool Evaluate(struct Context *x, const u8 *expr, u64 len, bool pushcfa,
             a &= b;
             break;
           case DW_OP_div:
-            if (!b) return false;
-            if ((i64)a == INT64_MIN && (i64)b == -1) return false;
+            if (!b)
+              return false;
+            if ((i64)a == INT64_MIN && (i64)b == -1)
+              return false;
             a = (i64)a / (i64)b;
             break;
           case DW_OP_minus:
             a -= b;
             break;
           case DW_OP_mod:
-            if (!b) return false;
+            if (!b)
+              return false;
             a %= b;
             break;
           case DW_OP_mul:
@@ -1133,25 +1222,30 @@ static bool Evaluate(struct Context *x, const u8 *expr, u64 len, bool pushcfa,
         i64 off = (i16)GetU16(&c);
         if (op == DW_OP_bra) {
           NEED(1);
-          if (!stack[--sp]) break;
+          if (!stack[--sp])
+            break;
         }
-        if (off < expr - c.p || off > c.end - c.p) return false;
+        if (off < expr - c.p || off > c.end - c.p)
+          return false;
         c.p += off;
         break;
       }
       case DW_OP_regx:
         reg = GetUleb(&c);
-        if (!GetReg(x->regs, reg, &a)) return false;
+        if (!GetReg(x->regs, reg, &a))
+          return false;
         PUSH(a);
         break;
       case DW_OP_bregx:
         reg = GetUleb(&c);
         b = GetSleb(&c);
-        if (!GetReg(x->regs, reg, &a)) return false;
+        if (!GetReg(x->regs, reg, &a))
+          return false;
         PUSH(a + b);
         break;
       case DW_OP_call_frame_cfa:
-        if (!pushcfa) return false;  // invalid inside cfa expression
+        if (!pushcfa)
+          return false;  // invalid inside cfa expression
         PUSH(cfa);
         break;
       case DW_OP_nop:
@@ -1161,10 +1255,12 @@ static bool Evaluate(struct Context *x, const u8 *expr, u64 len, bool pushcfa,
       default:
         return false;
     }
-    if (c.bad) return false;
+    if (c.bad)
+      return false;
   }
 Done:
-  if (c.bad || !sp) return false;
+  if (c.bad || !sp)
+    return false;
   *out = stack[sp - 1];
   return true;
 #undef NEED
@@ -1182,7 +1278,8 @@ static int StepCfi(struct Context *x, const struct UnwindTable *t,
   struct Fde fde;
   struct Row row, init;
   struct UnwindRegs nr;
-  if (!ParseFde(t, f->off, &fde)) return kUnwindError;
+  if (!ParseFde(t, f->off, &fde))
+    return kUnwindError;
   memset(&row, 0, sizeof(row));
   row.cfareg = UNWIND_RSP;
   if (!RunCfi(t, &fde.cie, fde.cie.insns, fde.cie.end, 0, -1, &row, 0)) {
@@ -1198,7 +1295,8 @@ static int StepCfi(struct Context *x, const struct UnwindTable *t,
       return kUnwindError;
     }
   } else {
-    if (!GetReg(r, row.cfareg, &val)) return kUnwindError;
+    if (!GetReg(r, row.cfareg, &val))
+      return kUnwindError;
     cfa = val + row.cfaoff;
   }
   out->cfa = cfa;
@@ -1219,13 +1317,15 @@ static int StepCfi(struct Context *x, const struct UnwindTable *t,
         nr.valid &= ~(1u << i);
         continue;
       case kRuleOffset:
-        if (!ReadU64(x, cfa + row.reg[i].n, &val)) return kUnwindError;
+        if (!ReadU64(x, cfa + row.reg[i].n, &val))
+          return kUnwindError;
         break;
       case kRuleValOffset:
         val = cfa + row.reg[i].n;
         break;
       case kRuleRegister:
-        if (!GetReg(r, row.reg[i].n, &val)) return kUnwindError;
+        if (!GetReg(r, row.reg[i].n, &val))
+          return kUnwindError;
         break;
       case kRuleExpression:
         if (!Evaluate(x, row.reg[i].expr, row.reg[i].len, true, cfa, &val) ||
@@ -1249,13 +1349,15 @@ static int StepCfi(struct Context *x, const struct UnwindTable *t,
     return kUnwindEnd;  // e.g. _start says there's no caller
   }
   if (row.reg[fde.cie.ra].kind == kRuleSame) {
-    if (!GetReg(r, fde.cie.ra, &val)) return kUnwindError;
+    if (!GetReg(r, fde.cie.ra, &val))
+      return kUnwindError;
   } else {
     val = nr.r[fde.cie.ra];
   }
   nr.r[UNWIND_RIP] = val;
   nr.valid |= 1u << UNWIND_RIP;
-  if (!val) return kUnwindEnd;
+  if (!val)
+    return kUnwindEnd;
   if (!fde.cie.signal && nr.r[UNWIND_RSP] <= r->r[UNWIND_RSP]) {
     return kUnwindError;  // stack must grow up as we unwind
   }
@@ -1276,10 +1378,14 @@ static i64 IsSigreturn(struct Context *x, u64 pc) {
   u8 b[9];
   static const u8 kMovRax[9] = {0x48, 0xc7, 0xc0, 0x0f, 0, 0, 0, 0x0f, 0x05};
   static const u8 kMovEax[7] = {0xb8, 0x0f, 0, 0, 0, 0x0f, 0x05};
-  if (ReadCode(x, pc, b, 9) && !memcmp(b, kMovRax, 9)) return pc;
-  if (ReadCode(x, pc, b, 7) && !memcmp(b, kMovEax, 7)) return pc;
-  if (ReadCode(x, pc - 7, b, 9) && !memcmp(b, kMovRax, 9)) return pc - 7;
-  if (ReadCode(x, pc - 5, b, 7) && !memcmp(b, kMovEax, 7)) return pc - 5;
+  if (ReadCode(x, pc, b, 9) && !memcmp(b, kMovRax, 9))
+    return pc;
+  if (ReadCode(x, pc, b, 7) && !memcmp(b, kMovEax, 7))
+    return pc;
+  if (ReadCode(x, pc - 7, b, 9) && !memcmp(b, kMovRax, 9))
+    return pc - 7;
+  if (ReadCode(x, pc - 5, b, 7) && !memcmp(b, kMovEax, 7))
+    return pc - 5;
   return 0;
 }
 
@@ -1287,9 +1393,11 @@ static int StepSigreturn(struct Context *x, struct UnwindRegs *r, bool *precise,
                          struct UnwindFrame *out) {
   i64 uc;
   struct ucontext_linux ctx;
-  if (!(r->valid & (1u << UNWIND_RSP))) return kUnwindError;
+  if (!(r->valid & (1u << UNWIND_RSP)))
+    return kUnwindError;
   uc = r->r[UNWIND_RSP] - 8 + offsetof(struct SignalFrame, uc);
-  if (!x->read(x->readctx, uc, &ctx, sizeof(ctx))) return kUnwindError;
+  if (!x->read(x->readctx, uc, &ctx, sizeof(ctx)))
+    return kUnwindError;
   out->cfa = r->r[UNWIND_RSP] - 8 + sizeof(struct SignalFrame);
   r->r[UNWIND_RAX] = Read64(ctx.rax);
   r->r[UNWIND_RDX] = Read64(ctx.rdx);
@@ -1317,9 +1425,11 @@ static int StepSigreturn(struct Context *x, struct UnwindRegs *r, bool *precise,
 static bool IsCode(struct Dis *d, u64 pc) {
   long i;
   bool havetext = false;
-  if (!d) return true;
+  if (!d)
+    return true;
   for (i = 0; i < d->loads.i; ++i) {
-    if (!d->loads.p[i].istext) continue;
+    if (!d->loads.p[i].istext)
+      continue;
     havetext = true;
     if (d->loads.p[i].addr <= (i64)pc &&
         (i64)pc < d->loads.p[i].addr + d->loads.p[i].size) {
@@ -1338,9 +1448,12 @@ static bool IsCode(struct Dis *d, u64 pc) {
 static int PopReturn(struct Context *x, struct UnwindRegs *r, u64 cfa,
                      struct UnwindFrame *out) {
   u64 ra;
-  if (!ReadU64(x, cfa - 8, &ra)) return kUnwindError;
-  if (!ra) return kUnwindEnd;
-  if (!IsCode(x->dis, ra)) return kUnwindError;
+  if (!ReadU64(x, cfa - 8, &ra))
+    return kUnwindError;
+  if (!ra)
+    return kUnwindEnd;
+  if (!IsCode(x->dis, ra))
+    return kUnwindError;
   out->cfa = cfa;
   r->valid &= kCalleeSaved;
   r->r[UNWIND_RSP] = cfa;
@@ -1356,16 +1469,19 @@ static int StepPrologue(struct Context *x, u64 pc, struct UnwindRegs *r,
   u8 b[8];
   long sym;
   u64 sp, fn, rbp;
-  if (!(r->valid & (1u << UNWIND_RSP))) return kUnwindError;
+  if (!(r->valid & (1u << UNWIND_RSP)))
+    return kUnwindError;
   sp = r->r[UNWIND_RSP];
   // ret / rep ret / ret imm16
   if (ReadCode(x, pc, b, 3) &&
       (b[0] == 0xc3 || b[0] == 0xc2 || (b[0] == 0xf3 && b[1] == 0xc3))) {
     return PopReturn(x, r, sp + 8, out);
   }
-  if (!x->dis || (sym = DisFindSym(x->dis, pc)) == -1) return kUnwindError;
+  if (!x->dis || (sym = DisFindSym(x->dis, pc)) == -1)
+    return kUnwindError;
   fn = x->dis->syms.p[sym].addr;
-  if (pc - fn > 8 || !ReadCode(x, fn, b, 8)) return kUnwindError;
+  if (pc - fn > 8 || !ReadCode(x, fn, b, 8))
+    return kUnwindError;
   if (b[0] == 0xf3 && b[1] == 0x0f && b[2] == 0x1e && b[3] == 0xfa) {
     fn += 4;  // endbr64
     memmove(b, b + 4, 4);
@@ -1374,8 +1490,10 @@ static int StepPrologue(struct Context *x, u64 pc, struct UnwindRegs *r,
     return PopReturn(x, r, sp + 8, out);  // nothing pushed yet
   }
   if (b[0] == 0x55 && pc == fn + 1) {  // push %rbp
-    if (!ReadU64(x, sp, &rbp)) return kUnwindError;
-    if (PopReturn(x, r, sp + 16, out) != kUnwindPrologue) return kUnwindError;
+    if (!ReadU64(x, sp, &rbp))
+      return kUnwindError;
+    if (PopReturn(x, r, sp + 16, out) != kUnwindPrologue)
+      return kUnwindError;
     r->r[UNWIND_RBP] = rbp;
     r->valid |= 1u << UNWIND_RBP;
     return kUnwindPrologue;
@@ -1386,20 +1504,27 @@ static int StepPrologue(struct Context *x, u64 pc, struct UnwindRegs *r,
 static int StepFramePointer(struct Context *x, struct UnwindRegs *r,
                             struct UnwindFrame *out) {
   u64 bp, sp, nbp, ra;
-  if (!(r->valid & (1u << UNWIND_RBP))) return kUnwindError;
+  if (!(r->valid & (1u << UNWIND_RBP)))
+    return kUnwindError;
   bp = r->r[UNWIND_RBP];
-  if (!bp) return kUnwindEnd;
-  if (bp & 7) return kUnwindError;
+  if (!bp)
+    return kUnwindEnd;
+  if (bp & 7)
+    return kUnwindError;
   if ((r->valid & (1u << UNWIND_RSP))) {
     sp = r->r[UNWIND_RSP];
-    if (bp < sp) return kUnwindError;
+    if (bp < sp)
+      return kUnwindError;
   }
   if (!ReadU64(x, bp, &nbp) || !ReadU64(x, bp + 8, &ra)) {
     return kUnwindError;
   }
-  if (!ra) return kUnwindEnd;
-  if (!IsCode(x->dis, ra)) return kUnwindError;
-  if (nbp && nbp <= bp) return kUnwindError;  // must grow toward stack top
+  if (!ra)
+    return kUnwindEnd;
+  if (!IsCode(x->dis, ra))
+    return kUnwindError;
+  if (nbp && nbp <= bp)
+    return kUnwindError;  // must grow toward stack top
   out->cfa = bp + 16;
   r->valid &= kCalleeSaved;
   r->r[UNWIND_RBP] = nbp;
@@ -1433,7 +1558,8 @@ int UnwindStep(struct Dis *d, struct UnwindRegs *r, bool *precise,
   out->cfa = 0;
   out->method = kUnwindError;
   out->trampoline = false;
-  if (!(r->valid & (1u << UNWIND_RIP))) return kUnwindError;
+  if (!(r->valid & (1u << UNWIND_RIP)))
+    return kUnwindError;
   pc = r->r[UNWIND_RIP];
   // a return address points after the call instruction, which might be
   // the first byte of the next function if the call was noreturn
@@ -1494,8 +1620,10 @@ bool UnwindCopyFromGuest(struct Machine *m, i64 addr, void *buf, size_t n) {
   size_t k;
   while (n) {
     k = 4096 - (addr & 4095);
-    if (k > n) k = n;
-    if (!(p = SpyAddress(m, addr))) return false;
+    if (k > n)
+      k = n;
+    if (!(p = SpyAddress(m, addr)))
+      return false;
     memcpy(buf, p, k);
     buf = (u8 *)buf + k;
     addr += k;

@@ -15,12 +15,16 @@ int main(int argc, char *argv[]) {
   for (i = 0; i < TRIES; ++i) {
     unsigned char x[BYTES] = {0};
     rc = getrandom(x, BYTES, 0);
-    if (rc == -1) return 1;
-    if (rc != BYTES) return 2;
+    if (rc == -1)
+      return 1;
+    if (rc != BYTES)
+      return 2;
     for (haszero = j = 0; j < BYTES; ++j) {
-      if (!x[j]) haszero = 1;
+      if (!x[j])
+        haszero = 1;
     }
-    if (haszero) ++fails;
+    if (haszero)
+      ++fails;
   }
   if (fails < TRIES) {
     return 0;

@@ -17,14 +17,12 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/random.h"
-
 #include <errno.h>
 #include <fcntl.h>
 #include <stdbool.h>
 #include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/errno.h"
 #include "blink/linux.h"
@@ -55,7 +53,8 @@ bool __stdcall SystemFunction036(void *, __LONG32);
 static ssize_t GetDevRandom(char *p, size_t n) {
   int fd;
   ssize_t rc;
-  if ((fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC)) == -1) return -1;
+  if ((fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC)) == -1)
+    return -1;
   rc = read(fd, p, n);
   close(fd);
   return rc;

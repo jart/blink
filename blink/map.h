@@ -2,7 +2,6 @@
 #define BLINK_MAP_H_
 #include <errno.h>
 #include <sys/mman.h>
-
 #include "blink/builtin.h"
 #include "blink/thread.h"
 #include "blink/types.h"

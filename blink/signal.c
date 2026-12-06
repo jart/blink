@@ -17,12 +17,10 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/signal.h"
-
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/atomic.h"
 #include "blink/bitscan.h"
@@ -57,7 +55,8 @@ bool IsSignalSerious(int sig) {
 void DeliverSignal(struct Machine *m, int sig, int code) {
   u64 sp;
   struct SignalFrame sf;
-  if (IsMakingPath(g_machine)) AbandonPath(g_machine);
+  if (IsMakingPath(g_machine))
+    AbandonPath(g_machine);
   memset(&sf, 0, sizeof(sf));
   // capture the current state of the machine
   Write32(sf.si.signo, sig);
@@ -215,8 +214,10 @@ static int ConsumeSignalImpl(struct Machine *m, int *delivered, bool *restart) {
   int sig;
   i64 handler;
   u64 signals;
-  if (delivered) *delivered = 0;
-  if (restart) *restart = true;
+  if (delivered)
+    *delivered = 0;
+  if (restart)
+    *restart = true;
   // look for a pending signal that isn't currently masked
   while ((signals = m->signals & ~m->sigmask)) {
     sig = bsr(signals) + 1;
@@ -249,7 +250,8 @@ static int ConsumeSignalImpl(struct Machine *m, int *delivered, bool *restart) {
 
 int ConsumeSignal(struct Machine *m, int *delivered, bool *restart) {
   int rc;
-  if (m->metal) return 0;
+  if (m->metal)
+    return 0;
   LOCK(&m->system->sig_lock);
   rc = ConsumeSignalImpl(m, delivered, restart);
   UNLOCK(&m->system->sig_lock);

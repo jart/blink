@@ -3,7 +3,6 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/types.h>
-
 #include "blink/builtin.h"
 #include "blink/fds.h"
 #include "blink/machine.h"

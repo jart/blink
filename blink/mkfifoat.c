@@ -18,7 +18,6 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <fcntl.h>
 #include <sys/stat.h>
-
 #include "blink/errno.h"
 #include "blink/log.h"
 #include "blink/syscall.h"

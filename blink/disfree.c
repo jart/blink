@@ -18,7 +18,6 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/dis.h"
 
 void DisFreeOp(struct DisOp *o) {

@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdio.h>
-
 #include "blink/builtin.h"
 #include "blink/bus.h"
 #include "blink/endian.h"

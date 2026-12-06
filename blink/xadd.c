@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <limits.h>
-
 #include "blink/alu.h"
 #include "blink/assert.h"
 #include "blink/atomic.h"
@@ -100,13 +99,15 @@ void OpXaddEvqpGvqp(P) {
                                                       memory_order_release,
                                                       memory_order_acquire));
     } else {
-      if (Lock(rde)) LockBus(p);
+      if (Lock(rde))
+        LockBus(p);
       x = Load32(p);
       y = Get32(q);
       z = Add32(m, x, y);
       Put32(q, x);
       Store32(p, z);
-      if (Lock(rde)) UnlockBus(p);
+      if (Lock(rde))
+        UnlockBus(p);
     }
     Put32(q + 4, 0);
     if (IsModrmRegister(rde)) {
@@ -125,13 +126,15 @@ void OpXaddEvqpGvqp(P) {
                                                       memory_order_release,
                                                       memory_order_acquire));
     } else {
-      if (Lock(rde)) LockBus(p);
+      if (Lock(rde))
+        LockBus(p);
       x = Load16(p);
       y = Get16(q);
       z = Add16(m, x, y);
       Put16(q, x);
       Store16(p, z);
-      if (Lock(rde)) UnlockBus(p);
+      if (Lock(rde))
+        UnlockBus(p);
     }
   }
 }

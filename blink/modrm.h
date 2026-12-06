@@ -35,7 +35,8 @@
 #define Mode(x) XED_MODE_LONG
 static inline u32 Eamode(u32 x) {
   u32 res = (x & 000300000000) >> 030;
-  if (res == XED_MODE_REAL) __builtin_unreachable();
+  if (res == XED_MODE_REAL)
+    __builtin_unreachable();
   return res;
 }
 #endif

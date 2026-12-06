@@ -25,7 +25,8 @@ void *Worker(void *arg) {
   for (i = 0; i < ITERATIONS; ++i) {
     b = buf;
     rc = read(fd, b, 10000);
-    if (rc == -1 && errno != EFAULT) _exit(2);
+    if (rc == -1 && errno != EFAULT)
+      _exit(2);
   }
   close(fd);
   return 0;
@@ -41,14 +42,17 @@ int main(int argc, char *argv[]) {
   pthread_t t[THREADS];
   buf = Alloc();
   for (i = 0; i < THREADS; ++i) {
-    if (pthread_create(t + i, 0, Worker, 0)) _exit(2);
+    if (pthread_create(t + i, 0, Worker, 0))
+      _exit(2);
   }
   for (i = 0; i < ITERATIONS; ++i) {
     munmap(atomic_exchange(&buf, Alloc()), BYTES);
   }
   for (i = 0; i < THREADS; ++i) {
-    if (pthread_join(t[i], 0)) _exit(3);
+    if (pthread_join(t[i], 0))
+      _exit(3);
   }
-  if (munmap(buf, BYTES)) _exit(4);
+  if (munmap(buf, BYTES))
+    _exit(4);
   return 0;
 }

@@ -19,7 +19,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/endian.h"
 #include "blink/flag.h"
@@ -39,7 +38,8 @@
 
 static size_t GetArgListLen(char **p) {
   size_t n;
-  for (n = 0; *p; ++p) ++n;
+  for (n = 0; *p; ++p)
+    ++n;
   return n;
 }
 
@@ -106,11 +106,14 @@ void LoadArgv(struct Machine *m, char *execfn, char *prog, char **args,
     }
   }
   unassert(!naux);
-  for (*--p = 0, i = nenv; i--;) *--p = PushString(m, vars[i]);
-  for (*--p = 0, i = narg; i--;) *--p = PushString(m, args[i]);
+  for (*--p = 0, i = nenv; i--;)
+    *--p = PushString(m, vars[i]);
+  for (*--p = 0, i = narg; i--;)
+    *--p = PushString(m, args[i]);
   *--p = narg;
   sp = Read64(m->sp);
-  while ((sp - nall * sizeof(i64)) & (STACKALIGN - 1)) --sp;
+  while ((sp - nall * sizeof(i64)) & (STACKALIGN - 1))
+    --sp;
   sp -= nall * sizeof(i64);
   Write64(m->sp, sp);
   Write64(m->dx, dx);

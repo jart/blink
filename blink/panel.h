@@ -2,7 +2,6 @@
 #define BLINK_PANEL_H_
 #include <stddef.h>
 #include <sys/types.h>
-
 #include "blink/buffer.h"
 
 struct Panel {

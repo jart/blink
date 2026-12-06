@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/modrm.h"
-
 #include "blink/assert.h"
 #include "blink/builtin.h"
 #include "blink/endian.h"

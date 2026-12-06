@@ -18,7 +18,6 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <poll.h>
 #include <sys/uio.h>
-
 #include "blink/debug.h"
 #include "blink/machine.h"
 #include "blink/syscall.h"
@@ -59,7 +58,8 @@ static int OpE9Write(struct Machine *m, u8 b) {
     writev_impl = 0;
   }
   UNLOCK(&m->system->fds.lock);
-  if (!writev_impl) return -1;
+  if (!writev_impl)
+    return -1;
   return writev_impl(fildes, &t, 1);
 }
 
@@ -76,11 +76,13 @@ static int OpE9Poll(struct Machine *m) {
     poll_impl = 0;
   }
   UNLOCK(&m->system->fds.lock);
-  if (!poll_impl) return -1;
+  if (!poll_impl)
+    return -1;
   pf.fd = fildes;
   pf.events = POLLIN | POLLOUT;
   rc = poll_impl(&pf, 1, 20);
-  if (rc > 0) rc = pf.revents;
+  if (rc > 0)
+    rc = pf.revents;
   return rc;
 }
 
@@ -94,10 +96,13 @@ static int OpSerialIn(struct Machine *m, int r) {
         return 1;
       }
     case UART_LSR:
-      if ((p = OpE9Poll(m)) == -1) return -1;
+      if ((p = OpE9Poll(m)) == -1)
+        return -1;
       s = UART_TTYIDL;
-      if (p & POLLIN) s |= UART_TTYDA;
-      if (p & POLLOUT) s |= UART_TTYTXR;
+      if (p & POLLIN)
+        s |= UART_TTYDA;
+      if (p & POLLOUT)
+        s |= UART_TTYTXR;
       return s;
     case UART_DLM:
       return -1;

@@ -17,9 +17,7 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/strwidth.h"
-
 #include <wchar.h>
-
 #include "blink/builtin.h"
 #include "blink/macros.h"
 #include "blink/thompike.h"
@@ -80,7 +78,8 @@ int strnwidth(const char *s, size_t n, size_t o) {
         case kUtf8:
           if (ThomPikeCont(c)) {
             w = ThomPikeMerge(w, c);
-            if (--r) break;
+            if (--r)
+              break;
           }
           k = wcwidth(w);
           l += MAX(0, k);

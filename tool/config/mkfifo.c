@@ -10,7 +10,9 @@
 int main(int argc, char *argv[]) {
   char path[128];
   snprintf(path, 128, "/tmp/blink.config.%d", getpid());
-  if (mkfifo(path, 0644)) return 2;
-  if (unlink(path)) return 3;
+  if (mkfifo(path, 0644))
+    return 2;
+  if (unlink(path))
+    return 3;
   return 0;
 }

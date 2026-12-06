@@ -29,7 +29,8 @@ MICRO_OP_SAFE bool IsRomAddress(struct Machine *m, u8 *r) {
     if (UNLIKELY(&real[kBiosOptBase] <= r && r < &real[kBiosEnd]))
 #endif
     {
-      if (s->onromwriteattempt) s->onromwriteattempt(m, r);
+      if (s->onromwriteattempt)
+        s->onromwriteattempt(m, r);
       return true;
     }
   }

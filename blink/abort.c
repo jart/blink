@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdlib.h>
-
 #include "blink/assert.h"
 #include "blink/macros.h"
 #include "blink/stats.h"

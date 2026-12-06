@@ -2,7 +2,6 @@
 #define BLINK_PREADV_H_
 #include <sys/types.h>
 #include <sys/uio.h>
-
 #include "blink/builtin.h"
 
 ssize_t preadv_(int, const struct iovec *, int, off_t);

@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-
 #include "blink/assert.h"
 #include "blink/bitscan.h"
 #include "blink/endian.h"

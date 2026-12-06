@@ -3,7 +3,6 @@
 
 #include <sys/types.h>
 #include <sys/un.h>
-
 #include "blink/vfs.h"
 
 struct HostfsInfo {

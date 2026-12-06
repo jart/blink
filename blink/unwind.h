@@ -2,7 +2,6 @@
 #define BLINK_UNWIND_H_
 #include <stdbool.h>
 #include <stddef.h>
-
 #include "blink/elf.h"
 #include "blink/types.h"
 

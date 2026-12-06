@@ -21,7 +21,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-
 #include "blink/assert.h"
 #include "blink/builtin.h"
 #include "blink/dis.h"
@@ -49,16 +48,22 @@ static bool GetFileMapSkew(const Elf64_Ehdr_ *ehdr, size_t size,
   bool found = false;
   const Elf64_Phdr_ *ph;
   for (i = 0; i < Read16(ehdr->phnum); ++i) {
-    if (!(ph = GetElfProgramHeaderAddress(ehdr, size, i))) continue;
-    if ((u8 *)ph + sizeof(*ph) > (u8 *)ehdr + size) continue;
-    if (Read32(ph->type) != PT_LOAD_) continue;
+    if (!(ph = GetElfProgramHeaderAddress(ehdr, size, i)))
+      continue;
+    if ((u8 *)ph + sizeof(*ph) > (u8 *)ehdr + size)
+      continue;
+    if (Read32(ph->type) != PT_LOAD_)
+      continue;
     off = Read64(ph->offset);
-    if (off < (u64)fm->offset) continue;
-    if ((delta = off - fm->offset) >= 65536) continue;
+    if (off < (u64)fm->offset)
+      continue;
+    if ((delta = off - fm->offset) >= 65536)
+      continue;
     if (!found || Read64(ph->filesz) + delta == (u64)fm->size) {
       *out_skew = fm->virt - (i64)(Read64(ph->vaddr) - delta);
       found = true;
-      if (Read64(ph->filesz) + delta == (u64)fm->size) break;
+      if (Read64(ph->filesz) + delta == (u64)fm->size)
+        break;
     }
   }
   return found;
@@ -106,7 +111,8 @@ static bool LoadElfFile(struct System *s, struct FileMap *fm, const char *path,
 
 static void LoadFileMapSymbols(struct System *s, struct FileMap *fm) {
   char pathdbg[PATH_MAX];
-  if (fm->offset) return;
+  if (fm->offset)
+    return;
   snprintf(pathdbg, sizeof(pathdbg), "%s.dbg", fm->path);
   if (LoadElfFile(s, fm, pathdbg, false)) {
     // objcopy --only-keep-debug turns .eh_frame into SHT_NOBITS, so we

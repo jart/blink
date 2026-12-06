@@ -17,10 +17,8 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/string.h"
-
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/alu.h"
 #include "blink/atomic.h"
 #include "blink/biosrom.h"
@@ -141,7 +139,8 @@ static void StringOp(P, int op) {
   IGNORE_RACES_START();
   atomic_thread_fence(memory_order_acquire);
   do {
-    if (Rep(rde) && !ReadCx(A)) break;
+    if (Rep(rde) && !ReadCx(A))
+      break;
     switch (op) {
       case STRING_CMPS:
         kAlu[ALU_SUB][RegLog2(rde)](
@@ -279,10 +278,12 @@ static void RepStosbEnhanced(P) {
       diremain = 4096 - (diactual & 4095);
       diremain = MIN(diremain, 65536 - dilow);
       n = MIN(cx, diremain);
-      if (!IsRomAddress(m, direal)) memset(direal, m->al, n);
+      if (!IsRomAddress(m, direal))
+        memset(direal, m->al, n);
       AddDi(A, n);
       cx = SubtractCx(A, n);
-      if (cx) diactual = AddressDi(A);
+      if (cx)
+        diactual = AddressDi(A);
     } while (cx);
     atomic_thread_fence(memory_order_release);
     IGNORE_RACES_END();

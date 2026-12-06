@@ -17,12 +17,10 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/fpu.h"
-
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/builtin.h"
 #include "blink/case.h"
 #include "blink/endian.h"
@@ -72,7 +70,8 @@ static double OnFpuStackUnderflow(struct Machine *m) {
 }
 
 static double St(struct Machine *m, int i) {
-  if (FpuGetTag(m, i) == kFpuTagEmpty) OnFpuStackUnderflow(m);
+  if (FpuGetTag(m, i) == kFpuTagEmpty)
+    OnFpuStackUnderflow(m);
   return *FpuSt(m, i);
 }
 
@@ -185,7 +184,8 @@ static double fyl2xp1(double x, double y) {
 }
 
 static double fscale(double significand, double exponent) {
-  if (isunordered(significand, exponent)) return NAN;
+  if (isunordered(significand, exponent))
+    return NAN;
   return ldexp(significand, exponent);
 }
 
@@ -198,10 +198,14 @@ static double x87remainder(double x, double y, u32 *sw,
   r = rem(x, y);
   q = rnd(x / y);
   s &= ~kFpuSwC2; /* ty libm */
-  if (q & 1) s |= kFpuSwC1;
-  if (q & 2) s |= kFpuSwC3;
-  if (q & 4) s |= kFpuSwC0;
-  if (sw) *sw = s | (*sw & ~(kFpuSwC0 | kFpuSwC1 | kFpuSwC2 | kFpuSwC3));
+  if (q & 1)
+    s |= kFpuSwC1;
+  if (q & 2)
+    s |= kFpuSwC3;
+  if (q & 4)
+    s |= kFpuSwC0;
+  if (sw)
+    *sw = s | (*sw & ~(kFpuSwC0 | kFpuSwC1 | kFpuSwC2 | kFpuSwC3));
   return r;
 }
 
@@ -311,8 +315,10 @@ static void FpuCompare(struct Machine *m, double y) {
   double x = St0(m);
   m->fpu.sw &= ~(kFpuSwC0 | kFpuSwC1 | kFpuSwC2 | kFpuSwC3);
   if (!isunordered(x, y)) {
-    if (x < y) m->fpu.sw |= kFpuSwC0;
-    if (x == y) m->fpu.sw |= kFpuSwC3;
+    if (x < y)
+      m->fpu.sw |= kFpuSwC0;
+    if (x == y)
+      m->fpu.sw |= kFpuSwC3;
   } else {
     m->fpu.sw |= kFpuSwC0 | kFpuSwC2 | kFpuSwC3 | kFpuSwIe;
   }
@@ -322,7 +328,8 @@ static void OpFxam(struct Machine *m) {
   double x;
   x = *FpuSt(m, 0);
   m->fpu.sw &= ~(kFpuSwC0 | kFpuSwC1 | kFpuSwC2 | kFpuSwC3);
-  if (signbit(x)) m->fpu.sw |= kFpuSwC1;
+  if (signbit(x))
+    m->fpu.sw |= kFpuSwC1;
   if (FpuGetTag(m, 0) == kFpuTagEmpty) {
     m->fpu.sw |= kFpuSwC0 | kFpuSwC3;
   } else {
@@ -894,7 +901,8 @@ static void OpFfree(struct Machine *m, u64 rde) {
 }
 
 static void OpFfreep(struct Machine *m, u64 rde) {
-  if (ModrmRm(rde)) OpFfree(m, rde);
+  if (ModrmRm(rde))
+    OpFfree(m, rde);
   FpuPop(m);
 }
 
@@ -1008,7 +1016,8 @@ void FpuSetTag(struct Machine *m, unsigned i, unsigned t) {
 }
 
 void FpuPush(struct Machine *m, double x) {
-  if (FpuGetTag(m, -1) != kFpuTagEmpty) OnFpuStackOverflow(m);
+  if (FpuGetTag(m, -1) != kFpuTagEmpty)
+    OnFpuStackOverflow(m);
   m->fpu.sw = (m->fpu.sw & ~kFpuSwSp) | ((m->fpu.sw - (1 << 11)) & kFpuSwSp);
   *FpuSt(m, 0) = x;
   FpuSetTag(m, 0, kFpuTagValid);

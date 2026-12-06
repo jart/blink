@@ -18,7 +18,6 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <netinet/in.h>
 #include <sys/socket.h>
-
 #include "test/test.h"
 
 void SetUp(void) {

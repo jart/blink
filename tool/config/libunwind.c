@@ -23,7 +23,8 @@ const char *GetBacktrace(void) {
   APPEND("backtrace");
   while (unw_step(&cursor) > 0) {
     unw_get_reg(&cursor, UNW_REG_IP, &pc);
-    if (!pc) break;
+    if (!pc)
+      break;
     APPEND("\n\t%lx ", pc);
     if (unw_get_proc_name(&cursor, sym, sizeof(sym), &offset) == 0) {
       APPEND("%s+%ld", sym, offset);
@@ -43,7 +44,9 @@ const char *(*MyAppPtr)(void) = MyApp;
 int main(int argc, char *argv[]) {
   const char *bt;
   bt = MyAppPtr();
-  if (!strstr(bt, "MyApp")) return 1;
-  if (!strstr(bt, "main")) return 2;
+  if (!strstr(bt, "MyApp"))
+    return 1;
+  if (!strstr(bt, "main"))
+    return 2;
   return 0;
 }

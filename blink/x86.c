@@ -17,10 +17,8 @@
 │ limitations under the License.                                               │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/x86.h"
-
 #include <stdbool.h>
 #include <string.h>
-
 #include "blink/assert.h"
 #include "blink/bitscan.h"
 #include "blink/builtin.h"
@@ -295,7 +293,8 @@ static int xed_prefix_scanner(struct XedDecodedInst *x) {
   islong = Mode(rde) == XED_MODE_LONG;
   while (length < max_bytes) {
     b = x->bytes[length];
-    if (xed_get_prefix_table_bit(b) == 0) goto out;
+    if (xed_get_prefix_table_bit(b) == 0)
+      goto out;
     switch (b) {
       case 0x66:  // osz
         rex = 0;
@@ -419,7 +418,8 @@ static int xed_vex_c4_scanner(struct XedDecodedInst *x, int *imm_width,
                               int *vexvalid) {
   unsigned length, b1, b2;
   int map, rexr, rexx, rexb, rexw, ymm, vrex, vexdest210;
-  if (xed_is_bound_instruction(x)) return 0;
+  if (xed_is_bound_instruction(x))
+    return 0;
   length = x->length;
   length++;
   if (length + 2 < x->op.max_bytes) {
@@ -464,7 +464,8 @@ static int xed_vex_c5_scanner(struct XedDecodedInst *x, int *vexvalid) {
   unsigned length, b;
   int rexr, ymm, vrex, vexdest210;
   length = x->length;
-  if (xed_is_bound_instruction(x)) return 0;
+  if (xed_is_bound_instruction(x))
+    return 0;
   length++;
   if (length + 1 < x->op.max_bytes) {
     // prefix:        2-bit → {none, osz, rep3, rep2}
@@ -493,7 +494,8 @@ static int xed_vex_c5_scanner(struct XedDecodedInst *x, int *vexvalid) {
 
 static int xed_vex_scanner(struct XedDecodedInst *x, int *imm_width,
                            int *vexvalid) {
-  if (Mode(x->op.rde) != XED_MODE_LONG) return 0;
+  if (Mode(x->op.rde) != XED_MODE_LONG)
+    return 0;
   switch (x->bytes[x->length]) {
     case 0xC5:
       return xed_vex_c5_scanner(x, vexvalid);
@@ -706,7 +708,8 @@ static int xed_imm_scanner(struct XedDecodedInst *x, int imm_width) {
   u8 imm_signed = 0;
   u8 i, length, imm_bytes;
   p = x->bytes;
-  if ((e = xed_set_imm_bytes(x, &imm_width, &imm_signed))) return e;
+  if ((e = xed_set_imm_bytes(x, &imm_width, &imm_signed)))
+    return e;
   i = length = x->length;
   imm_bytes = xed_bits2bytes(imm_width);
   if (!imm_bytes) {
@@ -727,14 +730,20 @@ static int xed_decode_instruction_length(struct XedDecodedInst *x) {
   int vexvalid = 0;
   int imm_width = 0;
   int disp_width = 0;
-  if ((e = xed_prefix_scanner(x))) return e;
+  if ((e = xed_prefix_scanner(x)))
+    return e;
 #ifndef DISABLE_BMI2
-  if ((e = xed_vex_scanner(x, &imm_width, &vexvalid))) return e;
+  if ((e = xed_vex_scanner(x, &imm_width, &vexvalid)))
+    return e;
 #endif
-  if (!vexvalid && (e = xed_opcode_scanner(x, &imm_width))) return e;
-  if ((e = xed_modrm_scanner(x, &disp_width, &has_sib))) return e;
-  if (has_sib && (e = xed_sib_scanner(x, &disp_width))) return e;
-  if ((e = xed_disp_scanner(x, disp_width))) return e;
+  if (!vexvalid && (e = xed_opcode_scanner(x, &imm_width)))
+    return e;
+  if ((e = xed_modrm_scanner(x, &disp_width, &has_sib)))
+    return e;
+  if (has_sib && (e = xed_sib_scanner(x, &disp_width)))
+    return e;
+  if ((e = xed_disp_scanner(x, disp_width)))
+    return e;
   return xed_imm_scanner(x, imm_width);
 }
 

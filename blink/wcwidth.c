@@ -17,12 +17,13 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <wctype.h>
-
 #include "blink/util.h"
 
 int wcwidth_(wchar_t c) {
-  if (!c) return 0;
-  if (c < 0 || iswcntrl(c)) return -1;
+  if (!c)
+    return 0;
+  if (c < 0 || iswcntrl(c))
+    return -1;
   return 1 +
          (c >= 0x1100 &&
           (c <= 0x115f || c == 0x2329 || c == 0x232a ||

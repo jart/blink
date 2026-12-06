@@ -1,7 +1,6 @@
 #ifndef BLINK_DESCRIBEFLAGS_H_
 #define BLINK_DESCRIBEFLAGS_H_
 #include <stddef.h>
-
 #include "blink/builtin.h"
 
 struct DescribeFlagz {

@@ -17,10 +17,8 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/devfs.h"
-
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/errno.h"
 #include "blink/hostfs.h"
 #include "blink/log.h"

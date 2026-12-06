@@ -1,7 +1,6 @@
 #ifndef BLINK_DEBUG_H_
 #define BLINK_DEBUG_H_
 #include <stddef.h>
-
 #include "blink/fds.h"
 #include "blink/types.h"
 

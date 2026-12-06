@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/fds.h"
-
 #include <fcntl.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -26,7 +25,6 @@
 #include <sys/time.h>
 #include <sys/types.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/atomic.h"
 #include "blink/builtin.h"
@@ -143,7 +141,8 @@ static bool IsNoRestartSocket(int fildes) {
 void InheritFd(struct Fd *fd) {
 #ifndef DISABLE_SOCKETS
   socklen_t addrlen;
-  if (!fd) return;
+  if (!fd)
+    return;
   if (!GetFdSocketType(fd->fildes, &fd->socktype)) {
     fd->norestart = IsNoRestartSocket(fd->fildes);
     addrlen = sizeof(fd->saddr);

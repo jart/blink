@@ -30,7 +30,8 @@ static const u16 kTpEnc[32 - 7] = {
 u64 tpenc(uint32_t c) {
   int e, n;
   u64 w;
-  if (0 <= c && c <= 127) return c;
+  if (0 <= c && c <= 127)
+    return c;
   e = kTpEnc[bsr(c) - 7];
   n = e & 0xff;
   w = 0;

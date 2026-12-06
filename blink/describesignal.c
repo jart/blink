@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-
 #include "blink/linux.h"
 #include "blink/thread.h"
 #include "blink/util.h"

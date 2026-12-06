@@ -26,7 +26,6 @@
 #include <sys/socket.h>
 #include <termios.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/builtin.h"
 #include "blink/endian.h"
@@ -55,7 +54,8 @@ static int IoctlTiocgwinsz(struct Machine *m, int fd, i64 addr,
   struct winsize_linux gws;
   if ((rc = fn(fd, &ws)) != -1) {
     XlatWinsizeToLinux(&gws, &ws);
-    if (CopyToUserWrite(m, addr, &gws, sizeof(gws)) == -1) rc = -1;
+    if (CopyToUserWrite(m, addr, &gws, sizeof(gws)) == -1)
+      rc = -1;
   }
   return rc;
 }
@@ -64,7 +64,8 @@ static int IoctlTiocswinsz(struct Machine *m, int fd, i64 addr,
                            int fn(int, const struct winsize *)) {
   struct winsize ws;
   struct winsize_linux gws;
-  if (CopyFromUserRead(m, &gws, addr, sizeof(gws)) == -1) return -1;
+  if (CopyFromUserRead(m, &gws, addr, sizeof(gws)) == -1)
+    return -1;
   XlatWinsizeToHost(&ws, &gws);
   return fn(fd, &ws);
 }
@@ -76,7 +77,8 @@ static int IoctlTcgets(struct Machine *m, int fd, i64 addr,
   struct termios_linux gtio;
   if ((rc = fn(fd, &tio)) != -1) {
     XlatTermiosToLinux(&gtio, &tio);
-    if (CopyToUserWrite(m, addr, &gtio, sizeof(gtio)) == -1) rc = -1;
+    if (CopyToUserWrite(m, addr, &gtio, sizeof(gtio)) == -1)
+      rc = -1;
   }
   return rc;
 }
@@ -85,7 +87,8 @@ static int IoctlTcsets(struct Machine *m, int fd, int request, i64 addr,
                        int fn(int, int, const struct termios *)) {
   struct termios tio;
   struct termios_linux gtio;
-  if (CopyFromUserRead(m, &gtio, addr, sizeof(gtio)) == -1) return -1;
+  if (CopyFromUserRead(m, &gtio, addr, sizeof(gtio)) == -1)
+    return -1;
   XlatLinuxToTermios(&tio, &gtio);
   return fn(fd, request, &tio);
 }
@@ -98,15 +101,18 @@ static int IoctlTiocgpgrp(struct Machine *m, int fd, i64 addr) {
   errno = ENOTTY;
   return -1;
 #endif
-  if (!(pgrp = (u8 *)SchlepW(m, addr, 4))) return -1;
-  if ((rc = VfsTcgetpgrp(fd)) == -1) return -1;
+  if (!(pgrp = (u8 *)SchlepW(m, addr, 4)))
+    return -1;
+  if ((rc = VfsTcgetpgrp(fd)) == -1)
+    return -1;
   Write32(pgrp, rc);
   return 0;
 }
 
 static int IoctlTiocspgrp(struct Machine *m, int fd, i64 addr) {
   u8 *pgrp;
-  if (!(pgrp = (u8 *)SchlepR(m, addr, 4))) return -1;
+  if (!(pgrp = (u8 *)SchlepR(m, addr, 4)))
+    return -1;
   return VfsTcsetpgrp(fd, Read32(pgrp));
 }
 
@@ -132,15 +138,19 @@ static int IoctlSiocgifconf(struct Machine *m, int systemfd, i64 ifconf_addr) {
     return efault();
   }
   bufsize = MIN(16384, Read32(ifconf_linuxp->len));
-  if (!(buf = (char *)AddToFreeList(m, malloc(bufsize)))) return -1;
-  if (!(buf_linux = (char *)AddToFreeList(m, malloc(bufsize)))) return -1;
+  if (!(buf = (char *)AddToFreeList(m, malloc(bufsize))))
+    return -1;
+  if (!(buf_linux = (char *)AddToFreeList(m, malloc(bufsize))))
+    return -1;
   ifconf.ifc_len = bufsize;
   ifconf.ifc_buf = buf;
-  if (VfsIoctl(systemfd, SIOCGIFCONF, &ifconf)) return -1;
+  if (VfsIoctl(systemfd, SIOCGIFCONF, &ifconf))
+    return -1;
   len_linux = 0;
   ifreq = ifconf.ifc_req;
   for (i = 0; i < ifconf.ifc_len;) {
-    if (len_linux + sizeof(ifreq_linux) > bufsize) break;
+    if (len_linux + sizeof(ifreq_linux) > bufsize)
+      break;
 #ifdef HAVE_SA_LEN
     len = IFNAMSIZ + ifreq->ifr_addr.sa_len;
 #else
@@ -181,12 +191,14 @@ static int IoctlSiocgifaddr(struct Machine *m, int systemfd, i64 ifreq_addr,
   memset(ifreq.ifr_name, 0, sizeof(ifreq.ifr_name));
   memcpy(ifreq.ifr_name, ifreq_linux.name,
          MIN(sizeof(ifreq_linux.name) - 1, sizeof(ifreq.ifr_name)));
-  if (Read16(ifreq_linux.addr.family) != AF_INET_LINUX) return einval();
+  if (Read16(ifreq_linux.addr.family) != AF_INET_LINUX)
+    return einval();
   unassert(XlatSockaddrToHost((struct sockaddr_storage *)&ifreq.ifr_addr,
                               (const struct sockaddr_linux *)&ifreq_linux.addr,
                               sizeof(struct sockaddr_in_linux)) ==
            sizeof(struct sockaddr_in));
-  if (VfsIoctl(systemfd, kind, &ifreq)) return -1;
+  if (VfsIoctl(systemfd, kind, &ifreq))
+    return -1;
   memset(ifreq_linux.name, 0, sizeof(ifreq_linux.name));
   memcpy(ifreq_linux.name, ifreq.ifr_name,
          MIN(sizeof(ifreq_linux.name) - 1, sizeof(ifreq.ifr_name)));
@@ -202,7 +214,8 @@ static int IoctlSiocgifaddr(struct Machine *m, int systemfd, i64 ifreq_addr,
 
 static int IoctlFionbio(struct Machine *m, int fildes) {
   int oflags;
-  if ((oflags = GetOflags(m, fildes)) == -1) return -1;
+  if ((oflags = GetOflags(m, fildes)) == -1)
+    return -1;
   return VfsFcntl(fildes, F_SETFL, (oflags & SETFL_FLAGS) | O_NDELAY);
 }
 
@@ -231,7 +244,8 @@ static int IoctlTcxonc(struct Machine *m, int fildes, int arg) {
 static int IoctlTiocgsid(struct Machine *m, int fildes, i64 addr) {
   int rc;
   u8 *sid;
-  if (!(sid = (u8 *)SchlepW(m, addr, 4))) return -1;
+  if (!(sid = (u8 *)SchlepW(m, addr, 4)))
+    return -1;
   if ((rc = VfsTcgetsid(fildes)) != -1) {
     Write32(sid, rc);
     rc = 0;
@@ -253,7 +267,8 @@ static int XlatFlushQueue(int queue) {
 }
 
 static int IoctlTcflsh(struct Machine *m, int fildes, int queue) {
-  if ((queue = XlatFlushQueue(queue)) == -1) return -1;
+  if ((queue = XlatFlushQueue(queue)) == -1)
+    return -1;
   return VfsTcflush(fildes, queue);
 }
 
@@ -261,7 +276,8 @@ static int IoctlTcflsh(struct Machine *m, int fildes, int queue) {
 static int IoctlSiocatmark(struct Machine *m, int fildes, i64 addr) {
   u8 *p;
   int rc;
-  if (!(p = (u8 *)SchlepW(m, addr, 4))) return -1;
+  if (!(p = (u8 *)SchlepW(m, addr, 4)))
+    return -1;
   if ((rc = VfsSockatmark(fildes)) != -1) {
     Write32(p, rc);
     rc = 0;
@@ -274,7 +290,8 @@ static int IoctlGetInt32(struct Machine *m, int fildes, unsigned long cmd,
                          i64 addr) {
   u8 *p;
   int rc, val;
-  if (!(p = (u8 *)SchlepW(m, addr, 4))) return -1;
+  if (!(p = (u8 *)SchlepW(m, addr, 4)))
+    return -1;
   if ((rc = VfsIoctl(fildes, cmd, &val)) != -1) {
     Write32(p, val);
   }
@@ -285,7 +302,8 @@ static int IoctlSetInt32(struct Machine *m, int fildes, unsigned long cmd,
                          i64 addr) {
   int val;
   const u8 *p;
-  if (!(p = (const u8 *)SchlepR(m, addr, 4))) return -1;
+  if (!(p = (const u8 *)SchlepR(m, addr, 4)))
+    return -1;
   val = Read32(p);
   return VfsIoctl(fildes, cmd, &val);
 }
@@ -293,7 +311,8 @@ static int IoctlSetInt32(struct Machine *m, int fildes, unsigned long cmd,
 #ifdef TIOCSTI
 static int IoctlTiocsti(struct Machine *m, int fildes, i64 addr) {
   const u8 *bytep;
-  if (!(bytep = LookupAddress(m, addr))) return efault();
+  if (!(bytep = LookupAddress(m, addr)))
+    return efault();
   return VfsIoctl(fildes, TIOCSTI, (void *)bytep);
 }
 #endif
@@ -318,7 +337,8 @@ int SysIoctl(struct Machine *m, int fildes, u64 request, i64 addr) {
     tcsetwinsize_impl = 0;
   }
   UNLOCK(&m->system->fds.lock);
-  if (!fd) return -1;
+  if (!fd)
+    return -1;
   switch (request) {
     case TIOCGWINSZ_LINUX:
       return IoctlTiocgwinsz(m, fildes, addr, tcgetwinsize_impl);

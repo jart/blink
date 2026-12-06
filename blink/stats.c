@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/stats.h"
-
 #include "blink/log.h"
 
 #define DEFINE_AVERAGE(S) struct Average S;
@@ -35,9 +34,11 @@ void PrintStats(void) {
   int o = 0;
   b[0] = 0;
 #define DEFINE_COUNTER(S) \
-  if (S) APPEND("%-32s = %ld\n", #S, S);
+  if (S)                  \
+    APPEND("%-32s = %ld\n", #S, S);
 #define DEFINE_AVERAGE(S) \
-  if (S.a) APPEND("%-32s = %.6g\n", #S, S.a);
+  if (S.a)                \
+    APPEND("%-32s = %.6g\n", #S, S.a);
 #include "blink/stats.inc"
 #undef S
   WriteErrorString(b);

@@ -17,10 +17,8 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/high.h"
-
 #include <stdio.h>
 #include <string.h>
-
 #include "blink/builtin.h"
 
 struct High g_high = {

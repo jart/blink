@@ -23,7 +23,6 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/atomic.h"
 #include "blink/debug.h"
@@ -68,7 +67,8 @@ static int SysTmpfile(struct Machine *m, i32 dirfildes, i64 pathaddr,
     LOGF("O_TMPFILE unsupported flags %#x", unsupported);
     return einval();
   }
-  if (!(lim = GetFileDescriptorLimit(m->system))) return emfile();
+  if (!(lim = GetFileDescriptorLimit(m->system)))
+    return emfile();
   unassert(!sigfillset(&ss));
   unassert(!pthread_sigmask(SIG_BLOCK, &ss, &oldss));
   if ((tmpdir = VfsOpen(GetDirFildes(dirfildes), LoadStr(m, pathaddr),
@@ -118,9 +118,12 @@ int SysOpenat(struct Machine *m, i32 dirfildes, i64 pathaddr, i32 oflags,
   }
 #endif
 #endif
-  if ((sysflags = XlatOpenFlags(oflags)) == -1) return -1;
-  if (!(lim = GetFileDescriptorLimit(m->system))) return emfile();
-  if (!(path = LoadStr(m, pathaddr))) return -1;
+  if ((sysflags = XlatOpenFlags(oflags)) == -1)
+    return -1;
+  if (!(lim = GetFileDescriptorLimit(m->system)))
+    return emfile();
+  if (!(path = LoadStr(m, pathaddr)))
+    return -1;
   RESTARTABLE(fildes = VfsOpen(GetDirFildes(dirfildes), path, sysflags, mode));
   if (fildes != -1) {
     if (fildes >= lim) {

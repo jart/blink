@@ -54,7 +54,8 @@ static void LockCmpxchgMem32(struct Machine *m, u64 rde, u8 *p) {
     z = Get32(m->ax) - Little32(x);
     c = Get32(m->ax) < z;
     m->flags = (m->flags & ~(CF | ZF)) | c << FLAGS_CF | !z << FLAGS_ZF;
-    if (!didit) Put64(m->ax, Little32(x));
+    if (!didit)
+      Put64(m->ax, Little32(x));
   } else {
     LockBus(p);
     x = Load32(p);
@@ -114,9 +115,11 @@ static void Cmpxchg(struct Machine *m, u64 rde, u8 *p) {
           atomic_load_explicit((_Atomic(u32) *)q, memory_order_relaxed),
           memory_order_acq_rel, memory_order_acquire);
       Sub32(m, Get32(m->ax), Little32(ax));
-      if (!didit) Put64(m->ax, Little32(ax));
+      if (!didit)
+        Put64(m->ax, Little32(ax));
     } else {
-      if (Lock(rde)) LockBus(p);
+      if (Lock(rde))
+        LockBus(p);
       u32 x = Load32(p);
       Sub32(m, Get32(m->ax), x);
       if ((didit = x == Get32(m->ax))) {
@@ -124,7 +127,8 @@ static void Cmpxchg(struct Machine *m, u64 rde, u8 *p) {
       } else {
         Put64(m->ax, x);
       }
-      if (Lock(rde)) UnlockBus(p);
+      if (Lock(rde))
+        UnlockBus(p);
     }
     if (IsModrmRegister(rde)) {
       Put32(p + 4, 0);
@@ -140,7 +144,8 @@ static void Cmpxchg(struct Machine *m, u64 rde, u8 *p) {
       Sub16(m, Get16(m->ax), Little16(ax));
       atomic_store_explicit((_Atomic(u16) *)m->ax, ax, memory_order_relaxed);
     } else {
-      if (Lock(rde)) LockBus(p);
+      if (Lock(rde))
+        LockBus(p);
       u16 x = Load16(p);
       Sub16(m, Get16(m->ax), x);
       if ((didit = x == Get16(m->ax))) {
@@ -148,7 +153,8 @@ static void Cmpxchg(struct Machine *m, u64 rde, u8 *p) {
       } else {
         Put16(m->ax, x);
       }
-      if (Lock(rde)) UnlockBus(p);
+      if (Lock(rde))
+        UnlockBus(p);
     }
   }
 }

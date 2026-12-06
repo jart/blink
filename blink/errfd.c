@@ -21,7 +21,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/log.h"
 #include "blink/thread.h"
@@ -40,7 +39,8 @@ int WriteError(int fd, const char *buf, int len) {
 #ifdef HAVE_PTHREAD_SETCANCELSTATE
   unassert(!pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &cs));
 #endif
-  do rc = write(fd > 0 ? fd : g_errfd, buf, len);
+  do
+    rc = write(fd > 0 ? fd : g_errfd, buf, len);
   while (rc == -1 && errno == EINTR);
 #ifdef HAVE_PTHREAD_SETCANCELSTATE
   unassert(!pthread_setcancelstate(cs, 0));
@@ -49,7 +49,9 @@ int WriteError(int fd, const char *buf, int len) {
 }
 
 void WriteErrorInit(void) {
-  if (g_errfd) return;
+  if (g_errfd)
+    return;
   g_errfd = fcntl(2, F_DUPFD_CLOEXEC, kMinBlinkFd);
-  if (g_errfd == -1) exit(EXIT_FAILURE_ERRFD_INIT);
+  if (g_errfd == -1)
+    exit(EXIT_FAILURE_ERRFD_INIT);
 }

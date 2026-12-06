@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <limits.h>
-
 #include "blink/alu.h"
 #include "blink/assert.h"
 #include "blink/atomic.h"
@@ -101,9 +100,11 @@ static void AluEvqp(P, const aluop_f ops[4]) {
                                                       memory_order_release,
                                                       memory_order_relaxed));
     } else {
-      if (Lock(rde)) LockBus(p);
+      if (Lock(rde))
+        LockBus(p);
       Store32(p, f(m, Load32(p), 0));
-      if (Lock(rde)) UnlockBus(p);
+      if (Lock(rde))
+        UnlockBus(p);
     }
     if (IsModrmRegister(rde)) {
       Put32(p + 4, 0);
@@ -119,9 +120,11 @@ static void AluEvqp(P, const aluop_f ops[4]) {
                                                       memory_order_release,
                                                       memory_order_relaxed));
     } else {
-      if (Lock(rde)) LockBus(p);
+      if (Lock(rde))
+        LockBus(p);
       Store16(p, f(m, Load16(p), 0));
-      if (Lock(rde)) UnlockBus(p);
+      if (Lock(rde))
+        UnlockBus(p);
     }
   }
 }

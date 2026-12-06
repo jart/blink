@@ -19,7 +19,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
 #include "blink/util.h"
 
 static char *g_startdir;
@@ -32,7 +31,8 @@ static void FreeStartDir(void) {
 char *GetStartDir(void) {
   if (!g_startdir) {
     char cwd[PATH_MAX];
-    if (!getcwd(cwd, sizeof(cwd))) strcpy(cwd, ".");
+    if (!getcwd(cwd, sizeof(cwd)))
+      strcpy(cwd, ".");
     g_startdir = strdup(cwd);
     atexit(FreeStartDir);
   }

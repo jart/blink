@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/hostfs.h"
-
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -27,7 +26,6 @@
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/types.h>
-
 #include "blink/assert.h"
 #include "blink/errno.h"
 #include "blink/log.h"

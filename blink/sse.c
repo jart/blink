@@ -17,9 +17,7 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/sse.h"
-
 #include <string.h>
-
 #include "blink/case.h"
 #include "blink/endian.h"
 #include "blink/intrin.h"
@@ -76,7 +74,8 @@ static void MmxPmaddubsw(u8 x[8], const u8 y[8]) {
 
 static void MmxPsraw(u8 x[8], unsigned k) {
   unsigned i;
-  if (k > 15) k = 15;
+  if (k > 15)
+    k = 15;
   for (i = 0; i < 4; ++i) {
     Put16(x + i * 2, (i16)Get16(x + i * 2) >> k);
   }
@@ -84,7 +83,8 @@ static void MmxPsraw(u8 x[8], unsigned k) {
 
 static void MmxPsrad(u8 x[8], unsigned k) {
   unsigned i;
-  if (k > 31) k = 31;
+  if (k > 31)
+    k = 31;
   for (i = 0; i < 2; ++i) {
     Put32(x + i * 4, (i32)Get32(x + i * 4) >> k);
   }
@@ -153,15 +153,19 @@ static void MmxPsllq(u8 x[8], unsigned k) {
 static void MmxPslldq(u8 x[8], unsigned k) {
   u8 t[8];
   unsigned i;
-  if (k > 8) k = 8;
-  for (i = 0; i < k; ++i) t[i] = 0;
-  for (i = 0; i < 8 - k; ++i) t[k + i] = x[i];
+  if (k > 8)
+    k = 8;
+  for (i = 0; i < k; ++i)
+    t[i] = 0;
+  for (i = 0; i < 8 - k; ++i)
+    t[k + i] = x[i];
   memcpy(x, t, 8);
 }
 
 static void MmxPsrldq(u8 x[8], unsigned k) {
   u8 t[8];
-  if (k > 8) k = 8;
+  if (k > 8)
+    k = 8;
   memcpy(t, x + k, 8 - k);
   memset(t + (8 - k), 0, k);
   memcpy(x, t, 8);
@@ -272,7 +276,8 @@ static void MmxPsrawv(u8 x[8], const u8 y[8]) {
   u64 k;
   unsigned i;
   k = Get64(y);
-  if (k > 15) k = 15;
+  if (k > 15)
+    k = 15;
   for (i = 0; i < 4; ++i) {
     Put16(x + i * 2, (i16)Get16(x + i * 2) >> k);
   }
@@ -282,7 +287,8 @@ static void MmxPsradv(u8 x[8], const u8 y[8]) {
   u64 k;
   unsigned i;
   k = Get64(y);
-  if (k > 31) k = 31;
+  if (k > 31)
+    k = 31;
   for (i = 0; i < 2; ++i) {
     Put32(x + i * 4, (i32)Get32(x + i * 4) >> k);
   }
@@ -573,15 +579,19 @@ static void MmxPunpckhqdq(u8 x[8], const u8 y[8]) {
 static void SsePslldq(u8 x[16], unsigned k) {
   u8 t[16];
   unsigned i;
-  if (k > 16) k = 16;
-  for (i = 0; i < k; ++i) t[i] = 0;
-  for (i = 0; i < 16 - k; ++i) t[k + i] = x[i];
+  if (k > 16)
+    k = 16;
+  for (i = 0; i < k; ++i)
+    t[i] = 0;
+  for (i = 0; i < 16 - k; ++i)
+    t[k + i] = x[i];
   memcpy(x, t, 16);
 }
 
 static void SsePsrldq(u8 x[16], unsigned k) {
   u8 t[16];
-  if (k > 16) k = 16;
+  if (k > 16)
+    k = 16;
   memcpy(t, x + k, 16 - k);
   memset(t + (16 - k), 0, k);
   memcpy(x, t, 16);
@@ -700,8 +710,10 @@ static void SsePsadbw(u8 x[16], const u8 y[16]) {
       : "xm"(*(const char_xmma_t *)y));
 #else
   unsigned i, s, t;
-  for (s = i = 0; i < 8; ++i) s += ABS(x[i] - y[i]);
-  for (t = 0; i < 16; ++i) t += ABS(x[i] - y[i]);
+  for (s = i = 0; i < 8; ++i)
+    s += ABS(x[i] - y[i]);
+  for (t = 0; i < 16; ++i)
+    t += ABS(x[i] - y[i]);
   Put64(x + 0, s);
   Put64(x + 8, t);
 #endif

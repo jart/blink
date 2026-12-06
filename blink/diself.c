@@ -18,7 +18,6 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/assert.h"
 #include "blink/dis.h"
 #include "blink/elf.h"
@@ -30,16 +29,22 @@ static int DisSymCompare(const void *p1, const void *p2) {
   const struct DisSym *a = (const struct DisSym *)p1;
   const struct DisSym *b = (const struct DisSym *)p2;
   if (a->addr != b->addr) {
-    if (a->addr < b->addr) return -1;
-    if (a->addr > b->addr) return +1;
+    if (a->addr < b->addr)
+      return -1;
+    if (a->addr > b->addr)
+      return +1;
   }
   if (a->rank != b->rank) {
-    if (a->rank > b->rank) return -1;
-    if (a->rank < b->rank) return +1;
+    if (a->rank > b->rank)
+      return -1;
+    if (a->rank < b->rank)
+      return +1;
   }
   if (a->unique != b->unique) {
-    if (a->unique < b->unique) return -1;
-    if (a->unique > b->unique) return +1;
+    if (a->unique < b->unique)
+      return -1;
+    if (a->unique > b->unique)
+      return +1;
   }
   return 0;
 }
@@ -50,7 +55,8 @@ static void DisLoadElfLoads(struct Dis *d, Elf64_Ehdr_ *ehdr, size_t esize,
   Elf64_Phdr_ *phdr;
   for (i = 0; i < Read16(ehdr->phnum); ++i) {
     phdr = GetElfProgramHeaderAddress(ehdr, esize, i);
-    if (Read32(phdr->type) != PT_LOAD_) continue;
+    if (Read32(phdr->type) != PT_LOAD_)
+      continue;
     if (d->loads.i == d->loads.n) {
       d->loads.n += 2;
       d->loads.n += d->loads.n >> 1;

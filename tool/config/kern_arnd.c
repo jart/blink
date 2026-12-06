@@ -34,12 +34,16 @@ int main(int argc, char *argv[]) {
   for (i = 0; i < TRIES; ++i) {
     memset(x, 0, sizeof(x));
     m = sizeof(x);
-    if (sysctl(mib, 2, &x, &m, 0, 0) == -1) return 1;
-    if (m != sizeof(x)) return 2;
+    if (sysctl(mib, 2, &x, &m, 0, 0) == -1)
+      return 1;
+    if (m != sizeof(x))
+      return 2;
     for (haszero = j = 0; j < BYTES; ++j) {
-      if (!x[j]) haszero = 1;
+      if (!x[j])
+        haszero = 1;
     }
-    if (haszero) ++fails;
+    if (haszero)
+      ++fails;
   }
   if (fails < TRIES) {
     return 0;

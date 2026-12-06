@@ -17,9 +17,7 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/pml4t.h"
-
 #include <stdlib.h>
-
 #include "blink/bus.h"
 #include "blink/endian.h"
 #include "blink/machine.h"
@@ -40,7 +38,8 @@ static void FindContiguousMemoryRangesImpl(
   i64 i, page;
   for (i = a; i < b; ++i) {
     entry = Load64(GetPageAddress(m->system, pt, level == 39) + i * 8);
-    if (!(entry & PAGE_V)) continue;
+    if (!(entry & PAGE_V))
+      continue;
     page = (addr | i << level) << 16 >> 16;
     if (level == 12) {
       if (ranges->i && page == ranges->p[ranges->i - 1].b) {

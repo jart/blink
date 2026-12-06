@@ -2,7 +2,6 @@
 #define BLINK_TIMESPEC_H_
 #include <errno.h>
 #include <time.h>
-
 #include "blink/assert.h"
 #include "blink/limits.h"
 
@@ -72,7 +71,8 @@ static inline struct timespec SleepTime(struct timespec dur) {
 }
 
 static inline int ConvertTimeToInt(time_t x) {
-  if (x > INT_MAX) return INT_MAX;
+  if (x > INT_MAX)
+    return INT_MAX;
   return x;
 }
 

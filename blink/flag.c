@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/flag.h"
-
 #include "blink/builtin.h"
 
 bool FLAG_zero;

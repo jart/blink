@@ -18,7 +18,6 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdlib.h>
 #include <zlib.h>
-
 #include "blink/assert.h"
 #include "blink/util.h"
 

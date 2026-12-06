@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/pty.h"
-
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
@@ -26,7 +25,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
-
 #include "blink/assert.h"
 #include "blink/builtin.h"
 #include "blink/endian.h"
@@ -399,9 +397,12 @@ void PtySetX(struct Pty *pty, int x) {
 void PtyResize(struct Pty *pty, int yn, int xn) {
   unsigned y, ym, xm, y0;
   u32 *wcs, *fgs, *bgs, *prs;
-  if (xn < 80) xn = 80;
-  if (yn < 25) yn = 25;
-  if (xn == pty->xn && yn == pty->yn) return;
+  if (xn < 80)
+    xn = 80;
+  if (yn < 25)
+    yn = 25;
+  if (xn == pty->xn && yn == pty->yn)
+    return;
   wcs = (u32 *)calloc(yn * xn, 4);
   fgs = (u32 *)calloc(yn * xn, 4);
   bgs = (u32 *)calloc(yn * xn, 4);
@@ -483,7 +484,8 @@ static void PtyWriteGlyph(struct Pty *pty, wint_t wc, int w) {
   u32 i;
   unassert(!(0x00 <= wc && wc <= 0x1F));
   unassert(!(0x7F <= wc && wc <= 0x9F));
-  if (w < 1) wc = ' ', w = 1;
+  if (w < 1)
+    wc = ' ', w = 1;
   if ((pty->conf & kPtyRedzone) || pty->x + w > pty->xn) {
     PtyAdvance(pty);
   }
@@ -518,14 +520,17 @@ static void PtyWriteTab(struct Pty *pty) {
 
 int PtyAtoi(const char *s, const char **e) {
   int i;
-  for (i = 0; isdigit(*s); ++s) i *= 10, i += *s - '0';
-  if (e) *e = s;
+  for (i = 0; isdigit(*s); ++s)
+    i *= 10, i += *s - '0';
+  if (e)
+    *e = s;
   return i;
 }
 
 static int PtyGetMoveParam(struct Pty *pty) {
   int x = PtyAtoi(pty->esc.s, NULL);
-  if (x < 1) x = 1;
+  if (x < 1)
+    x = 1;
   return x;
 }
 
@@ -534,7 +539,8 @@ static void PtySetCursorPosition(struct Pty *pty) {
   const char *s = pty->esc.s;
   row = PtyAtoi(s, &s);
   row = MAX(1, row);
-  if (*s == ';') ++s;
+  if (*s == ';')
+    ++s;
   col = PtyAtoi(s, &s);
   col = MAX(1, col);
   PtySetY(pty, row - 1);
@@ -557,12 +563,14 @@ static void PtyMoveCursor(struct Pty *pty, int dy, int dx) {
 
 static void PtyScrollUp(struct Pty *pty) {
   int n = PtyGetMoveParam(pty);
-  while (n--) PtyScroll(pty);
+  while (n--)
+    PtyScroll(pty);
 }
 
 static void PtyScrollDown(struct Pty *pty) {
   int n = PtyGetMoveParam(pty);
-  while (n--) PtyReverse(pty);
+  while (n--)
+    PtyReverse(pty);
 }
 
 static void PtySetCursorStatus(struct Pty *pty, bool status) {
@@ -1171,7 +1179,8 @@ ssize_t PtyWrite(struct Pty *pty, const void *data, size_t n) {
       case kPtyUtf8:
         if (ThomPikeCont(p[i])) {
           pty->u8 = ThomPikeMerge(pty->u8, p[i]);
-          if (--pty->n8) break;
+          if (--pty->n8)
+            break;
         }
         wc = pty->u8;
         if ((0x00 <= wc && wc <= 0x1F) || (0x7F <= wc && wc <= 0x9F)) {
@@ -1306,7 +1315,8 @@ ssize_t PtyWriteInput(struct Pty *pty, const void *data, size_t n) {
   m = pty->input.n;
   if (i + n * 2 + 1 > m) {
     m = MAX(m, 8);
-    do m += m >> 1;
+    do
+      m += m >> 1;
     while (i + n * 2 + 1 > m);
     if (!(p = (char *)realloc(p, m))) {
       return -1;
@@ -1402,17 +1412,20 @@ char *PtyEncodeStyle(char *p, u32 xr, u32 pr, u32 fg, u32 bg) {
     }
     if (xr & (kPtyFlip | kPtyBlink | kPtyStrike)) {
       if (xr & kPtyFlip) {
-        if (!(pr & kPtyFlip)) *p++ = '2';
+        if (!(pr & kPtyFlip))
+          *p++ = '2';
         *p++ = '7';
         *p++ = ';';
       }
       if (xr & kPtyBlink) {
-        if (!(pr & kPtyBlink)) *p++ = '2';
+        if (!(pr & kPtyBlink))
+          *p++ = '2';
         *p++ = '5';
         *p++ = ';';
       }
       if (xr & kPtyStrike) {
-        if (!(pr & kPtyStrike)) *p++ = '2';
+        if (!(pr & kPtyStrike))
+          *p++ = '2';
         *p++ = '9';
         *p++ = ';';
       }
@@ -1467,7 +1480,8 @@ int PtyAppendLine(struct Pty *pty, struct Buffer *buf, unsigned y) {
   }
   n = buf->i + pty->xn * 60; /* torture character length */
   if (n > buf->n) {
-    if (!(p = (char *)realloc(buf->p, n))) return -1;
+    if (!(p = (char *)realloc(buf->p, n)))
+      return -1;
     buf->p = p;
     buf->n = n;
   }
@@ -1507,11 +1521,13 @@ int PtyAppendLine(struct Pty *pty, struct Buffer *buf, unsigned y) {
     xp = pr ^ np;
     if (np & (kPtyFg | kPtyBg)) {
       if (np & kPtyFg) {
-        if (pty->fgs[i] != fg) xp |= kPtyFg;
+        if (pty->fgs[i] != fg)
+          xp |= kPtyFg;
         fg = pty->fgs[i];
       }
       if (np & kPtyBg) {
-        if (pty->bgs[i] != bg) xp |= kPtyBg;
+        if (pty->bgs[i] != bg)
+          xp |= kPtyBg;
         bg = pty->bgs[i];
       }
     }

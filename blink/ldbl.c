@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/ldbl.h"
-
 #include "blink/endian.h"
 #include "blink/macros.h"
 #include "blink/pun.h"

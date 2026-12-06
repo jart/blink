@@ -17,9 +17,7 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/time.h"
-
 #include <time.h>
-
 #include "blink/assert.h"
 #include "blink/atomic.h"
 #include "blink/builtin.h"

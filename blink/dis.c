@@ -17,11 +17,9 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/dis.h"
-
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/assert.h"
 #include "blink/debug.h"
 #include "blink/endian.h"
@@ -57,7 +55,8 @@ char *DisColumn(char *p2, char *p1, long need) {
 static char *DisOctets(char *p, const u8 *d, size_t n) {
   size_t i;
   for (i = 0; i < n; ++i) {
-    if (i) *p++ = ',';
+    if (i)
+      *p++ = ',';
     *p++ = '0';
     *p++ = 'x';
     *p++ = "0123456789abcdef"[(d[i] & 0xf0) >> 4];
@@ -90,7 +89,8 @@ static char *DisError(struct Dis *d, char *p, int err) {
 static size_t uint64toarray_fixed16(u64 x, char b[17], u8 k) {
   char *p;
   unassert(k <= 64 && !(k & 3));
-  for (p = b; k > 0;) *p++ = "0123456789abcdef"[(x >> (k -= 4)) & 15];
+  for (p = b; k > 0;)
+    *p++ = "0123456789abcdef"[(x >> (k -= 4)) & 15];
   *p = '\0';
   return p - b;
 }
@@ -119,7 +119,8 @@ static char *DisRaw(struct Dis *d, char *p) {
     *p++ = ' ';
   }
   for (i = 0; i < MIN(15, d->xedd->length); ++i) {
-    if (i == d->xedd->op.PIVOTOP) *p++ = ' ';
+    if (i == d->xedd->op.PIVOTOP)
+      *p++ = ' ';
     *p++ = "0123456789abcdef"[(d->xedd->bytes[i] & 0xf0) >> 4];
     *p++ = "0123456789abcdef"[(d->xedd->bytes[i] & 0x0f) >> 0];
   }
@@ -219,7 +220,8 @@ static long DisAppendOpLines(struct Dis *d, struct Machine *m, i64 addr) {
       op.active = true;
       d->addr = addr;
       DisLabel(d, d->buf, d->syms.p[symbol].name);
-      if (!(op.s = strdup(d->buf))) return -1;
+      if (!(op.s = strdup(d->buf)))
+        return -1;
       if (d->ops.i++ == d->ops.n) {
         d->ops.n = d->ops.i + (d->ops.i >> 1);
         d->ops.p =
@@ -229,7 +231,8 @@ static long DisAppendOpLines(struct Dis *d, struct Machine *m, i64 addr) {
     }
   }
   n = MAX(1, MIN(15, n));
-  if (!(r = SpyAddress(m, addr))) return -1;
+  if (!(r = SpyAddress(m, addr)))
+    return -1;
   k = 0x1000 - (addr & 0xfff);
   if (n <= k) {
     p = (u8 *)r;
@@ -263,23 +266,28 @@ long Dis(struct Dis *d, struct Machine *m, i64 addr, i64 ip, int lines) {
       (d->syms.p[symbol].addr < addr &&
        addr < d->syms.p[symbol].addr + d->syms.p[symbol].size)) {
     for (i = d->syms.p[symbol].addr; i < addr; i += j) {
-      if ((j = DisAppendOpLines(d, m, i)) == -1) return -1;
+      if ((j = DisAppendOpLines(d, m, i)) == -1)
+        return -1;
     }
   }
   for (i = 0; i < lines; ++i, addr += j) {
-    if ((j = DisAppendOpLines(d, m, addr)) == -1) return -1;
+    if ((j = DisAppendOpLines(d, m, addr)) == -1)
+      return -1;
   }
   return 0;
 }
 
 const char *DisGetLine(struct Dis *d, struct Machine *m, int i) {
   int err;
-  if (i >= d->ops.i) return "";
-  if (d->ops.p[i].s) return d->ops.p[i].s;
+  if (i >= d->ops.i)
+    return "";
+  if (d->ops.p[i].s)
+    return d->ops.p[i].s;
   unassert(d->ops.p[i].size <= 15);
   err = GetInstruction(m, d->ops.p[i].addr, d->xedd);
   d->m = m;
   d->addr = d->ops.p[i].addr;
-  if (DisLineCode(d, d->buf, err) - d->buf >= (int)sizeof(d->buf)) Abort();
+  if (DisLineCode(d, d->buf, err) - d->buf >= (int)sizeof(d->buf))
+    Abort();
   return d->buf;
 }

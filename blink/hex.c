@@ -19,7 +19,6 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
-
 #include "blink/debug.h"
 #include "blink/log.h"
 #include "blink/tsan.h"

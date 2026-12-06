@@ -35,14 +35,20 @@ int main(int argc, char *argv[]) {
     fprintf(stderr, "skipping %s\n", argv[0]);
     return 0;
   }
-  if (syscall(SYS_arch_prctl, ARCH_GET_CPUID_) != 0) return 3;
+  if (syscall(SYS_arch_prctl, ARCH_GET_CPUID_) != 0)
+    return 3;
   struct sigaction sa = {.sa_sigaction = OnSigSegv};
-  if (sigaction(SIGSEGV, &sa, 0)) return 4;
+  if (sigaction(SIGSEGV, &sa, 0))
+    return 4;
   ax = cx = 0;
   asm volatile("cpuid" : "+a"(ax), "=b"(bx), "+c"(cx), "=d"(dx));
-  if (ax != 0x13370001) return 5;
-  if (bx != 0x13370002) return 6;
-  if (cx != 0x13370003) return 7;
-  if (dx != 0x13370004) return 8;
+  if (ax != 0x13370001)
+    return 5;
+  if (bx != 0x13370002)
+    return 6;
+  if (cx != 0x13370003)
+    return 7;
+  if (dx != 0x13370004)
+    return 8;
   return 0;
 }

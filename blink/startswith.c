@@ -20,8 +20,11 @@
 
 bool StartsWith(const char *s, const char *p) {
   for (;;) {
-    if (!*p) return true;
-    if (!*s) return false;
-    if (*s++ != *p++) return false;
+    if (!*p)
+      return true;
+    if (!*s)
+      return false;
+    if (*s++ != *p++)
+      return false;
   }
 }

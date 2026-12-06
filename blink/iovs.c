@@ -17,12 +17,10 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/iovs.h"
-
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
-
 #include "blink/endian.h"
 #include "blink/errno.h"
 #include "blink/limits.h"
@@ -58,7 +56,8 @@ static int AppendIovs(struct Iovs *ib, void *base, size_t len) {
     if (i &&
         (uintptr_t)base == (uintptr_t)p[i - 1].iov_base + p[i - 1].iov_len) {
       STATISTIC(++iov_stretches);
-      if (p[i - 1].iov_len + len > NUMERIC_MAX(ssize_t)) return einval();
+      if (p[i - 1].iov_len + len > NUMERIC_MAX(ssize_t))
+        return einval();
       p[i - 1].iov_len += len;
     } else {
       if (i < n) {
@@ -71,10 +70,12 @@ static int AppendIovs(struct Iovs *ib, void *base, size_t len) {
         STATISTIC(++iov_reallocs);
         n += n >> 1;
         if (p == ib->init) {
-          if (!(p = (struct iovec *)malloc(sizeof(*p) * n))) return -1;
+          if (!(p = (struct iovec *)malloc(sizeof(*p) * n)))
+            return -1;
           memcpy(p, ib->init, sizeof(ib->init));
         } else {
-          if (!(p = (struct iovec *)realloc(p, sizeof(*p) * n))) return -1;
+          if (!(p = (struct iovec *)realloc(p, sizeof(*p) * n)))
+            return -1;
         }
         ib->p = p;
         ib->n = n;
@@ -92,7 +93,8 @@ int AppendIovsReal(struct Machine *m, struct Iovs *ib, i64 addr, u64 size,
   void *real;
   unsigned got;
   u64 have, mask, need;
-  if (size > NUMERIC_MAX(ssize_t)) return einval();
+  if (size > NUMERIC_MAX(ssize_t))
+    return einval();
   need = 0;
   mask = 0;
   if (prot & PROT_READ) {
@@ -104,10 +106,12 @@ int AppendIovsReal(struct Machine *m, struct Iovs *ib, i64 addr, u64 size,
     need |= PAGE_RW;
   }
   while (size && ib->i < GetIovMax()) {
-    if (!(real = LookupAddress2(m, addr, mask, need))) return efault();
+    if (!(real = LookupAddress2(m, addr, mask, need)))
+      return efault();
     have = 4096 - (addr & 4095);
     got = MIN(size, have);
-    if (AppendIovs(ib, real, got) == -1) return -1;
+    if (AppendIovs(ib, real, got) == -1)
+      return -1;
     addr += got;
     size -= got;
   }
@@ -119,7 +123,8 @@ int AppendIovsGuest(struct Machine *m, struct Iovs *iv, i64 iovaddr, int iovlen,
   int rc;
   size_t i, iovsize;
   const struct iovec_linux *guestiovs;
-  if (iovlen > IOV_MAX_LINUX) return einval();
+  if (iovlen > IOV_MAX_LINUX)
+    return einval();
   iovsize = iovlen * sizeof(struct iovec_linux);
   if ((guestiovs = (const struct iovec_linux *)SchlepR(m, iovaddr, iovsize))) {
     for (rc = i = 0; i < iovlen && iv->i < GetIovMax(); ++i) {

@@ -24,7 +24,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
 #include "blink/builtin.h"
 #include "blink/overlays.h"
 #include "blink/util.h"
@@ -62,8 +61,10 @@ static char AccessCommand(struct PathSearcher *ps, const char *suffix,
                           unsigned long pathlen) {
   unsigned long suffixlen;
   suffixlen = strlen(suffix);
-  if (pathlen + 1 + ps->namelen + suffixlen + 1 > ps->pathlen) return 0;
-  if (pathlen && ps->path[pathlen - 1] != '/') ps->path[pathlen++] = '/';
+  if (pathlen + 1 + ps->namelen + suffixlen + 1 > ps->pathlen)
+    return 0;
+  if (pathlen && ps->path[pathlen - 1] != '/')
+    ps->path[pathlen++] = '/';
   memcpy(ps->path + pathlen, ps->name, ps->namelen);
   memcpy(ps->path + pathlen + ps->namelen, suffix, suffixlen + 1);
   return !VfsAccess(AT_FDCWD, ps->path, X_OK, 0);
@@ -94,7 +95,8 @@ static char FindCommand(struct PathSearcher *ps, const char *suffix) {
     ps->path[0] = 0;
     return AccessCommand(ps, suffix, 0);
   } else {
-    if (AccessCommand(ps, suffix, 0)) return 1;
+    if (AccessCommand(ps, suffix, 0))
+      return 1;
   }
   return SearchPath(ps, suffix);
 }
@@ -107,9 +109,12 @@ char *Commandv(const char *name, char *buf, size_t size) {
   ps.path = buf;
   ps.pathlen = size;
   ps.syspath = getenv("PATH");
-  if (!ps.syspath) ps.syspath = "/usr/local/bin:/bin:/usr/bin";
-  if (!(ps.namelen = strlen((ps.name = name)))) return 0;
-  if (ps.namelen + 1 > ps.pathlen) return 0;
+  if (!ps.syspath)
+    ps.syspath = "/usr/local/bin:/bin:/usr/bin";
+  if (!(ps.namelen = strlen((ps.name = name))))
+    return 0;
+  if (ps.namelen + 1 > ps.pathlen)
+    return 0;
   if (FindCommand(&ps, "") || (!IsComPath(&ps) && FindCommand(&ps, ".com"))) {
     return ps.path;
   } else {

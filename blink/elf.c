@@ -17,13 +17,11 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/elf.h"
-
 #include <inttypes.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/builtin.h"
 #include "blink/checked.h"
 #include "blink/endian.h"
@@ -42,18 +40,21 @@ i64 GetElfMemorySize(const Elf64_Ehdr_ *ehdr, size_t size, i64 *base) {
   if (Read64(ehdr->phoff) < size) {
     for (i = 0; i < Read16(ehdr->phnum); ++i) {
       off = Read64(ehdr->phoff) + Read16(ehdr->phentsize) * i;
-      if (off + Read16(ehdr->phentsize) > size) return -1;
+      if (off + Read16(ehdr->phentsize) > size)
+        return -1;
       phdr = (const Elf64_Phdr_ *)((const u8 *)ehdr + off);
       if (Read32(phdr->type) == PT_LOAD_) {
         x = Read64(phdr->vaddr);
-        if (ckd_add(&y, x, (i64)Read64(phdr->memsz))) return -1;
+        if (ckd_add(&y, x, (i64)Read64(phdr->memsz)))
+          return -1;
         lo = MIN(x, lo);
         hi = MAX(y, hi);
       }
     }
   }
   lo &= -FLAG_pagesize;
-  if (ckd_sub(&res, hi, lo)) return -1;
+  if (ckd_sub(&res, hi, lo))
+    return -1;
   *base = lo;
   return res;
 }
@@ -62,10 +63,13 @@ char *GetElfString(const Elf64_Ehdr_ *elf,  // validated
                    size_t mapsize,          // validated
                    const char *strtab,      // validated
                    size_t rva) {            // foreign
-  if (!strtab) return 0;
-  if (rva >= mapsize) return 0;
+  if (!strtab)
+    return 0;
+  if (rva >= mapsize)
+    return 0;
   const char *addr = strtab + rva;
-  if (!memchr(addr, 0, mapsize - rva)) return 0;
+  if (!memchr(addr, 0, mapsize - rva))
+    return 0;
   return (char *)addr;
 }
 
@@ -73,12 +77,17 @@ Elf64_Phdr_ *GetElfProgramHeaderAddress(const Elf64_Ehdr_ *elf,  //
                                         size_t mapsize,          //
                                         u16 i) {                 //
   uint64_t off;
-  if (i >= Read16(elf->phnum)) return 0;
-  if (Read64(elf->phoff) <= 0) return 0;
-  if (Read64(elf->phoff) >= mapsize) return 0;
-  if (Read16(elf->phentsize) < sizeof(Elf64_Phdr_)) return 0;
+  if (i >= Read16(elf->phnum))
+    return 0;
+  if (Read64(elf->phoff) <= 0)
+    return 0;
+  if (Read64(elf->phoff) >= mapsize)
+    return 0;
+  if (Read16(elf->phentsize) < sizeof(Elf64_Phdr_))
+    return 0;
   off = Read64(elf->phoff) + (unsigned)i * Read16(elf->phentsize);
-  if (off > mapsize) return 0;
+  if (off > mapsize)
+    return 0;
   return (Elf64_Phdr_ *)((char *)elf + off);
 }
 
@@ -86,12 +95,17 @@ Elf64_Shdr_ *GetElfSectionHeaderAddress(const Elf64_Ehdr_ *elf,  //
                                         size_t mapsize,          //
                                         u16 i) {                 //
   uint64_t off;
-  if (i >= Read16(elf->shnum)) return 0;
-  if (Read64(elf->shoff) <= 0) return 0;
-  if (Read64(elf->shoff) >= mapsize) return 0;
-  if (Read16(elf->shentsize) < sizeof(Elf64_Shdr_)) return 0;
+  if (i >= Read16(elf->shnum))
+    return 0;
+  if (Read64(elf->shoff) <= 0)
+    return 0;
+  if (Read64(elf->shoff) >= mapsize)
+    return 0;
+  if (Read16(elf->shentsize) < sizeof(Elf64_Shdr_))
+    return 0;
   off = Read64(elf->shoff) + (unsigned)i * Read16(elf->shentsize);
-  if (off > mapsize) return 0;
+  if (off > mapsize)
+    return 0;
   return (Elf64_Shdr_ *)((char *)elf + off);
 }
 
@@ -100,10 +114,14 @@ void *GetElfSectionAddress(const Elf64_Ehdr_ *elf,     // validated
                            size_t mapsize,             // validated
                            const Elf64_Shdr_ *shdr) {  // foreign
   uint64_t last;
-  if (!shdr) return 0;
-  if (!Read64(shdr->size)) return 0;
-  if (ckd_add(&last, Read64(shdr->offset), Read64(shdr->size))) return 0;
-  if (last > mapsize) return 0;
+  if (!shdr)
+    return 0;
+  if (!Read64(shdr->size))
+    return 0;
+  if (ckd_add(&last, Read64(shdr->offset), Read64(shdr->size)))
+    return 0;
+  if (last > mapsize)
+    return 0;
   return (char *)elf + Read64(shdr->offset);
 }
 
@@ -117,7 +135,8 @@ char *GetElfSectionNameStringTable(const Elf64_Ehdr_ *elf,  //
 const char *GetElfSectionName(const Elf64_Ehdr_ *elf,  //
                               size_t mapsize,          //
                               Elf64_Shdr_ *shdr) {     //
-  if (!shdr) return 0;
+  if (!shdr)
+    return 0;
   return GetElfString(elf, mapsize, GetElfSectionNameStringTable(elf, mapsize),
                       Read32(shdr->name));
 }

@@ -2,7 +2,6 @@
 #define BLINK_DIS_H_
 #include <stdbool.h>
 #include <stddef.h>
-
 #include "blink/loader.h"
 #include "blink/types.h"
 #include "blink/unwind.h"

@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-
 #include "blink/endian.h"
 #include "blink/intrin.h"
 #include "blink/macros.h"

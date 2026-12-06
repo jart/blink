@@ -2,7 +2,6 @@
 #define BLINK_JIT_H_
 #include <inttypes.h>
 #include <stdbool.h>
-
 #include "blink/atomic.h"
 #include "blink/builtin.h"
 #include "blink/dll.h"

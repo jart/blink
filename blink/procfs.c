@@ -17,11 +17,9 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/procfs.h"
-
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/atomic.h"
 #include "blink/errno.h"
 #include "blink/log.h"
@@ -724,17 +722,20 @@ static ssize_t ProcfsPreadv(struct VfsInfo *info, const struct iovec *iov,
   if (!S_ISREG(procinfo->mode) || procinfo->openfile == NULL) {
     return einval();
   }
-  if (off < 0) return einval();
+  if (off < 0)
+    return einval();
   LOCK(&procinfo->openfile->lock);
   for (int i = 0; i < iovcnt; ++i) {
     len += iov[i].iov_len;
-    if (len > SSIZE_MAX) return einval();
+    if (len > SSIZE_MAX)
+      return einval();
   }
   len = 0;
   for (int i = 0; i < iovcnt; ++i) {
     ret = ProcfsReadImpl(info, iov[i].iov_base, iov[i].iov_len, off, false);
     if (ret == -1) {
-      if (len == 0) len = -1;
+      if (len == 0)
+        len = -1;
       break;
     }
     len += ret;
@@ -759,13 +760,15 @@ static ssize_t ProcfsReadv(struct VfsInfo *info, const struct iovec *iov,
   LOCK(&procinfo->openfile->lock);
   for (int i = 0; i < iovcnt; ++i) {
     len += iov[i].iov_len;
-    if (len > SSIZE_MAX) return einval();
+    if (len > SSIZE_MAX)
+      return einval();
   }
   len = 0;
   for (int i = 0; i < iovcnt; ++i) {
     ret = ProcfsReadImpl(info, iov[i].iov_base, iov[i].iov_len, -1, false);
     if (ret == -1) {
-      if (len == 0) len = -1;
+      if (len == 0)
+        len = -1;
       break;
     }
     len += ret;
@@ -784,7 +787,8 @@ static ssize_t ProcfsPread(struct VfsInfo *info, void *buf, size_t len,
   if (!S_ISREG(procinfo->mode) || procinfo->openfile == NULL) {
     return einval();
   }
-  if (off < 0) return einval();
+  if (off < 0)
+    return einval();
   LOCK(&procinfo->openfile->lock);
   ret = ProcfsReadImpl(info, buf, len, off, false);
   UNLOCK(&procinfo->openfile->lock);
@@ -820,11 +824,13 @@ static off_t ProcfsSeekImpl(struct VfsInfo *info, off_t off, int whence) {
     }
     switch (whence) {
       case SEEK_SET:
-        if (off < 0) return einval();
+        if (off < 0)
+          return einval();
         procinfo->opendir->index = off;
         break;
       case SEEK_CUR:
-        if (off < 0 && -off > procinfo->opendir->index) return einval();
+        if (off < 0 && -off > procinfo->opendir->index)
+          return einval();
         procinfo->opendir->index += off;
         break;
       case SEEK_END:
@@ -1268,7 +1274,8 @@ static int ProcfsFilesystemsRead(struct VfsInfo *info,
   for (i = 0, e = dll_first(g_vfs.systems); e;
        e = dll_next(g_vfs.systems, e), ++i) {
     struct VfsSystem *system = VFS_SYSTEM_CONTAINER(e);
-    if (i < openfile->index) continue;
+    if (i < openfile->index)
+      continue;
     ret = snprintf(openfile->readbuf + byteswritten, bytesleft, "%-8s%s\n",
                    system->nodev ? "nodev" : "", system->name);
     if (ret > bytesleft) {
@@ -1342,7 +1349,8 @@ static int ProcfsPiddirMountsRead(struct VfsInfo *info,
   for (i = 0, e = dll_first(g_vfs.devices); e;
        e = dll_next(g_vfs.devices, e), ++i) {
     struct VfsDevice *device = VFS_DEVICE_CONTAINER(e);
-    if (i < openfile->index) continue;
+    if (i < openfile->index)
+      continue;
     spec = file = vfstype = mntops = mntops1 = tmp = NULL;
     ret = 0;
     // Probably the root device.

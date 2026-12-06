@@ -6,7 +6,6 @@
 #include <stdlib.h>
 #include <sys/types.h>
 #include <wchar.h>
-
 #include "blink/likely.h"
 #include "blink/util.h"
 
@@ -33,13 +32,15 @@ void VidyaServiceSetMode(int);
 bool OnCallBios(int interrupt);
 
 static inline wint_t GetVidyaByte(unsigned char b) {
-  if (LIKELY(0x20 <= b && b <= 0x7E)) return b;
+  if (LIKELY(0x20 <= b && b <= 0x7E))
+    return b;
   /*
    * In the emulated screen, show 0xff as a "shouldered open box"
    * instead of lambda.  The Unicode 4.0 charts tell us that this
    * glyph is an ISO 9995-7 "keyboard symbol for No Break Space".
    */
-  if (UNLIKELY(b == 0xFF)) return 0x237D;
+  if (UNLIKELY(b == 0xFF))
+    return 0x237D;
   return kCp437[b];
 }
 

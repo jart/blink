@@ -1,7 +1,6 @@
 #ifndef BLINK_BUILTIN_H_
 #define BLINK_BUILTIN_H_
 #include <limits.h>
-
 #include "config.h"
 
 #if __GNUC__ + 0 < 2

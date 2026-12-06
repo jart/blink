@@ -17,14 +17,12 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/ancillary.h"
-
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/builtin.h"
 #include "blink/endian.h"
@@ -89,7 +87,8 @@ static int SendScmCredentials(struct Machine *m, struct msghdr *msg,
                               const struct ucred_linux *payload,
                               size_t elements) {
   struct ucred ucred;
-  if (elements != 1) return einval();
+  if (elements != 1)
+    return einval();
   ucred.pid = Read32(payload->pid);
   ucred.uid = Read32(payload->uid);
   ucred.gid = Read32(payload->gid);
@@ -165,7 +164,8 @@ int SendAncillary(struct Machine *m, struct msghdr *msg,
     }
     need = ROUNDUP(sizeof(*gcmsg), 8) + len;
     space = ROUNDUP(sizeof(*gcmsg), 8) + ROUNDUP(len, 8);
-    if (space > avail) space = avail;
+    if (space > avail)
+      space = avail;
     if (need > avail) {
     ThisCorruption:
       LOGF("ancillary corrupted len=%u level=%u type=%u avail=%zu need=%u", len,

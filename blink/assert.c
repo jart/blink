@@ -17,10 +17,8 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/assert.h"
-
 #include <errno.h>
 #include <stdio.h>
-
 #include "blink/debug.h"
 #include "blink/flag.h"
 #include "blink/log.h"

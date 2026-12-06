@@ -18,7 +18,6 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <inttypes.h>
 #include <stdio.h>
-
 #include "blink/debug.h"
 #include "blink/endian.h"
 #include "blink/machine.h"
@@ -26,7 +25,8 @@
 // use cosmopolitan/tool/build/fastdiff.c
 void LogCpu(struct Machine *m) {
   static FILE *f;
-  if (!f) f = fopen("/tmp/cpu.log", "w");
+  if (!f)
+    f = fopen("/tmp/cpu.log", "w");
   fprintf(f,
           "\n"
           "IP %" PRIx64 "\n"

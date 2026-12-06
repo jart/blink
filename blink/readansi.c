@@ -36,7 +36,8 @@ ssize_t readansi(int fd, char *buf, size_t size) {
   u8 c;
   int rc, i, j;
   enum { kAscii, kUtf8, kEsc, kCsi, kSs } t;
-  if (size) buf[0] = 0;
+  if (size)
+    buf[0] = 0;
   for (j = i = 0, t = kAscii;;) {
     if (i + 2 >= size) {
       errno = ENOMEM;
@@ -75,7 +76,8 @@ ssize_t readansi(int fd, char *buf, size_t size) {
         }
         break;
       case kUtf8:
-        if (!--j) return i;
+        if (!--j)
+          return i;
         break;
       case kEsc:
         switch (c) {

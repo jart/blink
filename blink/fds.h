@@ -8,7 +8,6 @@
 #include <sys/socket.h>
 #include <sys/uio.h>
 #include <termios.h>
-
 #include "blink/dll.h"
 #include "blink/thread.h"
 #include "blink/types.h"

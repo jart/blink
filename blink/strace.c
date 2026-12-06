@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/strace.h"
-
 #include <arpa/inet.h>
 #include <errno.h>
 #include <inttypes.h>
@@ -26,7 +25,6 @@
 #include <string.h>
 #include <sys/wait.h>
 #include <wchar.h>
-
 #include "blink/assert.h"
 #include "blink/bitscan.h"
 #include "blink/describeflags.h"
@@ -379,10 +377,13 @@ void Strace(struct Machine *m, const char *func, bool isentry, const char *fmt,
     bi = 0;
     bp = buf[i];
     bn = sizeof(buf[i]);
-    if (i >= 2) APPEND(", ");
+    if (i >= 2)
+      APPEND(", ");
     arg = va_arg(va, i64);
-    if (IS_I32(c)) arg = (i32)arg;
-    if (i == 0) ax = arg;
+    if (IS_I32(c))
+      arg = (i32)arg;
+    if (i == 0)
+      ax = arg;
     if (i == 0 && arg == -1) {
       APPEND("-%s", DescribeHostErrno(errno));
       continue;
@@ -432,7 +433,8 @@ void Strace(struct Machine *m, const char *func, bool isentry, const char *fmt,
         rem = ax;
         APPEND("{");
         for (j = 0; j < iovlen; ++j) {
-          if (j) APPEND(", ");
+          if (j)
+            APPEND(", ");
           APPEND("{%s}", DescribeBuf(m, Read64(iov[j].base), Read64(iov[j].len),
                                      rem, isentry, c == O_IOVEC[0]));
           rem -= MIN(rem, Read64(iov[j].len));
@@ -678,7 +680,8 @@ void Strace(struct Machine *m, const char *func, bool isentry, const char *fmt,
       i64 len = va_arg(va, i64);
       struct sockaddr_storage_linux ss;
       memset(&ss, 0, sizeof(ss));
-      if (c == I_ADDR[0]) len = (u32)len;
+      if (c == I_ADDR[0])
+        len = (u32)len;
       if (c != I_ADDR[0] && !(p = (const u8 *)SchlepR(m, len, 4))) {
         APPEND("%#" PRIx64 ", %" PRIx64, arg, len);
       } else {
@@ -687,13 +690,15 @@ void Strace(struct Machine *m, const char *func, bool isentry, const char *fmt,
         } else {
           len = Read32(p);
         }
-        if (c != I_ADDR[0]) APPEND("[");
+        if (c != I_ADDR[0])
+          APPEND("[");
         if (arg && CopyFromUserRead(m, &ss, arg, MIN(len, sizeof(ss))) != -1) {
           APPEND("%s", DescribeSockaddr(&ss));
         } else {
           APPEND("%#" PRIx64, arg);
         }
-        if (c != I_ADDR[0]) APPEND("]");
+        if (c != I_ADDR[0])
+          APPEND("]");
         if (c == I_ADDR[0]) {
           APPEND(", %" PRId64, len);
         } else {

@@ -18,7 +18,6 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <pthread.h>
 #include <stdatomic.h>
-
 #include "test/test.h"
 
 #define WORKERS    4

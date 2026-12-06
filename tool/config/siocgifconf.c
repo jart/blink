@@ -20,8 +20,10 @@ int main(int argc, char *argv[]) {
   ifconf.ifc_len = sizeof(buf);
   socket(AF_INET, SOCK_DGRAM, 0);
   rc = ioctl(3, SIOCGIFCONF, &ifconf);
-  if (rc) return 1;
-  if (!ifconf.ifc_len) return 2;
+  if (rc)
+    return 1;
+  if (!ifconf.ifc_len)
+    return 2;
   ifreq = ifconf.ifc_req;
   (void)ifreq;
   return 0;

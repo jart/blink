@@ -17,10 +17,8 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/lines.h"
-
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/builtin.h"
 
 struct Lines *NewLines(void) {
@@ -37,7 +35,8 @@ void FreeLines(struct Lines *lines) {
 }
 
 void AppendLine(struct Lines *lines, const char *s, int n) {
-  if (n < 0) n = strlen(s);
+  if (n < 0)
+    n = strlen(s);
   lines->p = (char **)realloc(lines->p, ++lines->n * sizeof(*lines->p));
   lines->p[lines->n - 1] = strndup(s, n);
 }

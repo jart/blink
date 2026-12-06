@@ -17,14 +17,12 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/jit.h"
-
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/atomic.h"
 #include "blink/bitscan.h"
@@ -243,7 +241,8 @@ static void *Realloc(void *p, size_t n) {
 }
 
 static void Free(void *ptr) {
-  if (!ptr) return;
+  if (!ptr)
+    return;
   STATISTIC(++jit_frees);
   free(ptr);
 #define free please_use_Free
@@ -401,7 +400,8 @@ static struct JitInts *NewInts(struct JitIntsAllocator *jia) {
 static void FreeInts(struct JitIntsAllocator *jia, struct JitInts *ji) {
   if (ji) {
     ji->i = 0;
-    if (jia->i == jia->n && !GrowIntsAllocator(jia)) return;
+    if (jia->i == jia->n && !GrowIntsAllocator(jia))
+      return;
     jia->p[jia->i++] = ji;
   }
 }
@@ -442,7 +442,8 @@ static bool GrowInts(struct JitInts *ji) {
 }
 
 static bool AddInt(struct JitInts *ji, i64 x) {
-  if (ji->i == ji->n && !GrowInts(ji)) return false;
+  if (ji->i == ji->n && !GrowInts(ji))
+    return false;
   ji->p[ji->i++] = x;
   return true;
 }
@@ -491,7 +492,8 @@ static unsigned GrowEdges(struct JitEdges *edges) {
   src = edges->src;
   dst = edges->dst;
   unassert(n1 > 1 && IS2POW(n1));
-  for (used = i = 0; i < n1; ++i) used += !!dst[i];
+  for (used = i = 0; i < n1; ++i)
+    used += !!dst[i];
   n2 = n1 << (used > (n1 >> 2));
   if (!(src2 = (i64 *)Calloc(n2, sizeof(*src2))) ||
       !(dst2 = (struct JitInts **)Calloc(n2, sizeof(*dst2)))) {
@@ -532,14 +534,16 @@ static unsigned GrowEdges(struct JitEdges *edges) {
 static bool AddEdge(struct JitEdges *edges, i64 src, i64 dst) {
   int s;
   if (edges->i == (edges->n >> 1)) {
-    if (!GrowEdges(edges)) return false;
+    if (!GrowEdges(edges))
+      return false;
   }
   if (!edges->src[(s = GetEdge(edges, src))]) {
     edges->src[s] = src;
     ++edges->i;
   }
   if (!edges->dst[s]) {
-    if (!(edges->dst[s] = NewInts(&edges->jia))) return false;
+    if (!(edges->dst[s] = NewInts(&edges->jia)))
+      return false;
   }
   return AddInt(edges->dst[s], dst);
 }
@@ -552,16 +556,20 @@ static void RemoveEdgesByIndex(struct JitEdges *edges, int s) {
 
 static bool RemoveEdges(struct JitEdges *edges, i64 src) {
   int s;
-  if (!edges->dst[(s = GetEdge(edges, src))]) return false;
+  if (!edges->dst[(s = GetEdge(edges, src))])
+    return false;
   RemoveEdgesByIndex(edges, s);
   return true;
 }
 
 static bool RemoveEdge(struct JitEdges *edges, i64 src, i64 dst) {
   int s;
-  if (!edges->dst[(s = GetEdge(edges, src))]) return false;
-  if (!RemoveInt(edges->dst[s], dst)) return false;
-  if (!edges->dst[s]->i) RemoveEdgesByIndex(edges, s);
+  if (!edges->dst[(s = GetEdge(edges, src))])
+    return false;
+  if (!RemoveInt(edges->dst[s], dst))
+    return false;
+  if (!edges->dst[s]->i)
+    RemoveEdgesByIndex(edges, s);
   return true;
 }
 
@@ -664,7 +672,8 @@ static struct JitBlock *AcquireJitBlock(struct Jit *jit) {
     jb = 0;
   }
   UNLOCK(&g_jit.lock);
-  if (jb) dll_make_last(&jit->agedblocks, &jb->aged);
+  if (jb)
+    dll_make_last(&jit->agedblocks, &jb->aged);
   JIT_LOGF("acquired jit block %p (freecount=%d)", jb, g_jit.freecount);
   return jb;
 }
@@ -908,7 +917,8 @@ static struct JitPage *GetOrCreateJitPage(struct Jit *jit, i64 addr) {
 static void RetireJitHeap(struct Jit *jit, void *data, size_t size) {
   struct Dll *e;
   struct JitFreed *jf = 0;
-  if (!data) return;
+  if (!data)
+    return;
   if (!jit->threaded) {
     Free(data);
     return;
@@ -932,7 +942,8 @@ static void *GetJitHeap(struct Jit *jit, size_t count, size_t elsize) {
   void *res = 0;
   struct Dll *e;
   struct JitFreed *jf;
-  if (ckd_mul(&size, count, elsize)) return 0;
+  if (ckd_mul(&size, count, elsize))
+    return 0;
   if (jit->freeds.n > kJitRetireQueue) {
     for (e = dll_first(jit->freeds.p); e; e = dll_next(jit->freeds.p, e)) {
       dll_remove(&jit->freeds.p, e);
@@ -1138,7 +1149,8 @@ static void DeleteJitPath(struct Jit *jit, i64 virt) {
     spot = (hash + step * ((step + 1) >> 1)) & (n - 1);
     virts = atomic_load_explicit(&jit->hooks.virts, memory_order_relaxed);
     key = atomic_load_explicit(virts + spot, memory_order_relaxed);
-    if (!key) return;
+    if (!key)
+      return;
     if ((i64)key == virt) {
       JIT_LOGF("deleting jit hook for path starting at %#" PRIx64, virt);
       funcs = atomic_load_explicit(&jit->hooks.funcs, memory_order_relaxed);
@@ -1176,7 +1188,8 @@ static void ResetJitPageHooks(struct Jit *jit, i64 page) {
   i64 virt;
   unsigned i, boff;
   struct JitPage *jp;
-  if (!(jp = GetJitPage(jit, page))) return;
+  if (!(jp = GetJitPage(jit, page)))
+    return;
   STATISTIC(AVERAGE(jit_page_average_bits, popcount(jp->bitset)));
   while (jp->bitset) {
     boff = bsr(jp->bitset);
@@ -1217,7 +1230,8 @@ static int ResetJitPageUnlocked(struct Jit *jit, i64 virt) {
  */
 int ResetJitPage(struct Jit *jit, i64 virt) {
   int res;
-  if (IsJitDisabled(jit)) return einval();
+  if (IsJitDisabled(jit))
+    return einval();
   LockJit(jit);
   res = ResetJitPageUnlocked(jit, virt);
   UnlockJit(jit);
@@ -1574,12 +1588,15 @@ static void AbandonJitJumps(struct JitBlock *jb) {
  */
 bool RecordJitJump(struct JitBlock *jb, u64 virt, int addend) {
   struct JitJump *jj;
-  if (jb->index > kJitBlockSize) return false;
+  if (jb->index > kJitBlockSize)
+    return false;
 #if defined(__x86_64__)
   unassert(!(GetJitPc(jb) & 7));
 #endif
-  if (!CanJitForImmediateEffect()) return false;
-  if (!(jj = NewJitJump(&jb->freejumps))) return false;
+  if (!CanJitForImmediateEffect())
+    return false;
+  if (!(jj = NewJitJump(&jb->freejumps)))
+    return false;
   jj->tries = 0;
   jj->virt = virt;
   jj->code = (u8 *)GetJitPc(jb);
@@ -1592,7 +1609,8 @@ bool RecordJitJump(struct JitBlock *jb, u64 virt, int addend) {
 // @assume jit->lock
 static bool RecordJitEdgeImpl(struct Jit *jit, i64 src, i64 dst) {
   i64 visits[kJitDepth];
-  if (src == dst) return false;
+  if (src == dst)
+    return false;
   visits[0] = src;
   if (IsCyclic(&jit->edges, visits, 1, dst)) {
     STATISTIC(++jit_cycles_avoided);
@@ -1812,9 +1830,12 @@ bool AlignJit(struct JitBlock *jb, int align, int misalign) {
  */
 bool AppendJitMovReg(struct JitBlock *jb, int dst, int src) {
   long action;
-  if (dst == src) return true;
-  if (GetJitRemaining(jb) < 4) return OomJit(jb);
-  if ((action = MOVE(dst, src)) == jb->lastaction) return true;
+  if (dst == src)
+    return true;
+  if (GetJitRemaining(jb) < 4)
+    return OomJit(jb);
+  if ((action = MOVE(dst, src)) == jb->lastaction)
+    return true;
 #if defined(__x86_64__)
   unassert(!(dst & ~15));
   unassert(!(src & ~15));
@@ -1927,11 +1948,15 @@ bool AppendJitSetReg(struct JitBlock *jb, int reg, u64 value) {
   long lastaction;
 #if defined(__x86_64__)
   u8 rex = 0;
-  if (GetJitRemaining(jb) < 10) return OomJit(jb);
-  if (reg & 8) rex |= kAmdRexb;
+  if (GetJitRemaining(jb) < 10)
+    return OomJit(jb);
+  if (reg & 8)
+    rex |= kAmdRexb;
   if (!value) {
-    if (reg & 8) rex |= kAmdRexr;
-    if (rex) jb->addr[jb->index++] = rex;
+    if (reg & 8)
+      rex |= kAmdRexr;
+    if (rex)
+      jb->addr[jb->index++] = rex;
     jb->addr[jb->index++] = kAmdXor;
     jb->addr[jb->index++] = 0300 | (reg & 7) << 3 | (reg & 7);
   } else if ((i64)value < 0 && (i64)value >= INT32_MIN) {
@@ -1941,8 +1966,10 @@ bool AppendJitSetReg(struct JitBlock *jb, int reg, u64 value) {
     Write32(jb->addr + jb->index, value);
     jb->index += 4;
   } else {
-    if (value > 0xffffffff) rex |= kAmdRexw;
-    if (rex) jb->addr[jb->index++] = rex;
+    if (value > 0xffffffff)
+      rex |= kAmdRexw;
+    if (rex)
+      jb->addr[jb->index++] = rex;
     jb->addr[jb->index++] = kAmdMovImm | (reg & 7);
     if ((rex & kAmdRexw) != kAmdRexw) {
       Write32(jb->addr + jb->index, value);
@@ -1973,7 +2000,8 @@ bool AppendJitSetReg(struct JitBlock *jb, int reg, u64 value) {
   u32 *p;
   int i, n = 0;
   unassert(!(reg & ~kArmRegMask));
-  if (GetJitRemaining(jb) < 16) return OomJit(jb);
+  if (GetJitRemaining(jb) < 16)
+    return OomJit(jb);
   p = (u32 *)(jb->addr + jb->index);
   // TODO: This could be improved some more.
   if ((i64)value < 0 && (i64)value >= -0x8000) {

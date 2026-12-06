@@ -24,7 +24,6 @@
 #include <sys/uio.h>
 #include <sys/wait.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/debug.h"
 #include "blink/log.h"
@@ -104,7 +103,8 @@ static void SpawnCxxFilt(void) {
     g_cxxfilt.pid = -1;
     return;
   }
-  if (!cxxfilt) cxxfilt = "c++filt";
+  if (!cxxfilt)
+    cxxfilt = "c++filt";
   if (!Commandv(cxxfilt, executable, sizeof(executable))) {
     LOGF("path lookup of $CXXFILT (%s) failed!", cxxfilt);
     g_cxxfilt.pid = -1;
@@ -130,10 +130,14 @@ static void SpawnCxxFilt(void) {
     unassert(!pthread_sigmask(SIG_BLOCK, &ss, 0));
     unassert(dup2(pipefds[1][0], 0) == 0);
     unassert(dup2(pipefds[0][1], 1) == 1);
-    if (pipefds[0][0] > 1) unassert(!close(pipefds[0][0]));
-    if (pipefds[0][1] > 1) unassert(!close(pipefds[0][1]));
-    if (pipefds[1][0] > 1) unassert(!close(pipefds[1][0]));
-    if (pipefds[1][1] > 1) unassert(!close(pipefds[1][1]));
+    if (pipefds[0][0] > 1)
+      unassert(!close(pipefds[0][0]));
+    if (pipefds[0][1] > 1)
+      unassert(!close(pipefds[0][1]));
+    if (pipefds[1][0] > 1)
+      unassert(!close(pipefds[1][0]));
+    if (pipefds[1][1] > 1)
+      unassert(!close(pipefds[1][1]));
     execv(executable, (char *const[]){(char *)cxxfilt, 0});
     _exit(EXIT_FAILURE_EXEC_FAILED);
   }
@@ -157,20 +161,24 @@ static char *CopySymbol(char *p, size_t pn, const char *s, size_t sn) {
   unassert(pn >= 1 + 3 + 1 + 1);
   iscomplicated = memchr(s, ' ', sn) || memchr(s, '(', sn);
   extra = 1;
-  if (iscomplicated) extra += 2;
+  if (iscomplicated)
+    extra += 2;
   if (sn + extra > pn) {
     sn = pn - extra - 3;
     showdots = true;
   } else {
     showdots = false;
   }
-  if (iscomplicated) *p++ = '"';
+  if (iscomplicated)
+    *p++ = '"';
   if (sn) {
     memcpy(p, s, sn);
     p = p + sn;
   }
-  if (showdots) p = stpcpy(p, "...");
-  if (iscomplicated) *p++ = '"';
+  if (showdots)
+    p = stpcpy(p, "...");
+  if (iscomplicated)
+    *p++ = '"';
   *p = '\0';
   return p;
 }
@@ -190,7 +198,8 @@ static char *DemangleCxxFilt(char *p, size_t pn, const char *s, size_t sn) {
     if ((rc = read(g_cxxfilt.reader, buf, sizeof(buf))) != -1) {
       got = rc;
       if (got >= 2 && buf[got - 1] == '\n') {
-        if (buf[got - 2] == '\r') --got;
+        if (buf[got - 2] == '\r')
+          --got;
         --got;
         res = CopySymbol(p, pn, buf, got);
       } else {

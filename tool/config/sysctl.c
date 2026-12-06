@@ -20,6 +20,7 @@ int main(int argc, char *argv[]) {
   struct timeval x;
   size_t n = sizeof(x);
   int mib[] = {CTL_KERN, KERN_BOOTTIME};
-  if (sysctl(mib, 2, &x, &n, 0, 0) == -1) return 1;
+  if (sysctl(mib, 2, &x, &n, 0, 0) == -1)
+    return 1;
   return 0;
 }

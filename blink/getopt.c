@@ -63,11 +63,13 @@ static void getopt_print_badch(int argc, char *const argv[], int optopt,
   long i = 0;
   char b[256], *t;
   if (argc > 0 && (t = argv[0])) {
-    while (*t && i < sizeof(b) - 64) b[i++] = *t++;
+    while (*t && i < sizeof(b) - 64)
+      b[i++] = *t++;
     b[i++] = ':';
     b[i++] = ' ';
   }
-  while (*s) b[i++] = *s++;
+  while (*s)
+    b[i++] = *s++;
   b[i + 0] = ' ';
   b[i + 1] = '-';
   b[i + 2] = '-';
@@ -101,8 +103,10 @@ static void getopt_print_badch(int argc, char *const argv[], int optopt,
 int GetOpt(int nargc, char *const nargv[], const char *ostr) {
   int optopt;
   const char *oli; /* option letter list index */
-  if (!optind_) optind_ = 1;
-  if (!getopt_place) getopt_place = getopt_emsg;
+  if (!optind_)
+    optind_ = 1;
+  if (!getopt_place)
+    getopt_place = getopt_emsg;
   if (!*getopt_place) { /* update scanning pointer */
     getopt_place = nargv[optind_];
     if (optind_ >= nargc || *getopt_place++ != '-') {
@@ -121,7 +125,8 @@ int GetOpt(int nargc, char *const nargv[], const char *ostr) {
       /* Solitary '-', treat as a '-' option
          if the program (eg su) is looking for it. */
       getopt_place = getopt_emsg;
-      if (!strchr(ostr, '-')) return -1;
+      if (!strchr(ostr, '-'))
+        return -1;
       optopt = '-';
     }
   } else {
@@ -129,7 +134,8 @@ int GetOpt(int nargc, char *const nargv[], const char *ostr) {
   }
   /* See if option letter is one the caller wanted... */
   if (optopt == ':' || !(oli = strchr(ostr, optopt))) {
-    if (*getopt_place == 0) ++optind_;
+    if (*getopt_place == 0)
+      ++optind_;
     if (*ostr != ':')
       getopt_print_badch(nargc, nargv, optopt, "illegal option");
     return BADCH;
@@ -138,7 +144,8 @@ int GetOpt(int nargc, char *const nargv[], const char *ostr) {
   if (oli[1] != ':') {
     /* don't need argument */
     optarg_ = 0;
-    if (*getopt_place == 0) ++optind_;
+    if (*getopt_place == 0)
+      ++optind_;
   } else {
     /* Option-argument is either the rest of this argument or the
        entire next argument. */
@@ -149,7 +156,8 @@ int GetOpt(int nargc, char *const nargv[], const char *ostr) {
     } else {
       /* option-argument absent */
       getopt_place = getopt_emsg;
-      if (*ostr == ':') return BADARG;
+      if (*ostr == ':')
+        return BADARG;
       getopt_print_badch(nargc, nargv, optopt, "option requires an argument");
       return BADCH;
     }

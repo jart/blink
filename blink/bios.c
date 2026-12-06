@@ -23,7 +23,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-
 #include "blink/assert.h"
 #include "blink/bda.h"
 #include "blink/biosrom.h"
@@ -67,12 +66,15 @@ static u64 prevday = 0;  // day number of last call to int 0x1A, ah = 0, for
 
 static size_t GetLastIndex(size_t size, unsigned unit, int i, unsigned limit) {
   unsigned q, r;
-  if (!size) return 0;
+  if (!size)
+    return 0;
   q = size / unit;
   r = size % unit;
-  if (!r) --q;
+  if (!r)
+    --q;
   q += i;
-  if (q > limit) q = limit;
+  if (q > limit)
+    q = limit;
   return q;
 }
 
@@ -90,7 +92,8 @@ static void DetermineChs(void) {
   int i;
   struct stat st;
   off_t size = diskimagesize;
-  if (size) return;  // do nothing if disk geometry already detected
+  if (size)
+    return;  // do nothing if disk geometry already detected
   unassert(!VfsStat(AT_FDCWD, m->system->elf.prog, &st, 0));
   diskimagesize = size = st.st_size;
   for (i = 0; i < ARRAYLEN(kChs); ++i) {
@@ -127,7 +130,8 @@ static bool DetermineChsAndSanityCheck(u8 drive) {
 static void OnDiskServiceGetParams(void) {
   size_t lastsector, lastcylinder, lasthead;
   u8 drive = m->dl;
-  if (!DetermineChsAndSanityCheck(drive)) return;
+  if (!DetermineChsAndSanityCheck(drive))
+    return;
   lastcylinder =
       GetLastIndex(diskimagesize, 512 * disksects * diskheads, 0, 1023);
   lasthead = GetLastIndex(diskimagesize, 512 * disksects, 0, diskheads - 1);
@@ -381,7 +385,8 @@ static void OnVidyaServiceScrollUp(void) {
   unassert(m->dl < BdaCols);
   unassert(m->dh < BdaLines);
   n = m->al;
-  if (n > BdaLines) n = BdaLines;
+  if (n > BdaLines)
+    n = BdaLines;
   if (n == 0) {
     VidyaServiceClearScreen(m->cl, m->ch, m->dl + 1, m->dh + 1, m->bh);
   } else {
@@ -398,7 +403,8 @@ static void OnVidyaServiceScrollDown(void) {
   unassert(m->dl < BdaCols);
   unassert(m->dh < BdaLines);
   n = m->al;
-  if (n > BdaLines) n = BdaLines;
+  if (n > BdaLines)
+    n = BdaLines;
   if (n == 0) {
     VidyaServiceClearScreen(m->cl, m->ch, m->dl + 1, m->dh + 1, m->bh);
   } else {
@@ -493,7 +499,8 @@ void VidyaServiceSetMode(int mode) {
         pty->conf &= ~kPtyNocursor;
         break;
     }
-    if (mode == kModePty) return;
+    if (mode == kModePty)
+      return;
     SetBdaVmode(mode);
     SetBdaLines(lines);  // EGA BIOS - max valid line #
     SetBdaCols(cols);
@@ -823,7 +830,8 @@ static void OnKeyboardServiceReadKeyPress(void) {
     memmove(buf, buf + 1, pending - 1);
   }
   --pending;
-  if (b == 0177) b = '\b';
+  if (b == 0177)
+    b = '\b';
   m->al = b;
   m->ah = 0;
 }
@@ -935,7 +943,8 @@ static void OnTimeServiceGetSystemTime(void) {
   // calculate the number of midnights elapsed since the last call here
   // this will also reset the midnight count
   if (prevday != 0) {
-    if (currday > prevday) midnights = currday - prevday;
+    if (currday > prevday)
+      midnights = currday - prevday;
   }
   prevday = currday;
   // calculate nanoseconds from day start

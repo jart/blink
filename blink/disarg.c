@@ -19,7 +19,6 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
-
 #include "blink/assert.h"
 #include "blink/builtin.h"
 #include "blink/dis.h"
@@ -243,7 +242,8 @@ static char *DisBis(struct Dis *d, u64 rde, char *p) {
         base = "di";
         break;
       case 6:
-        if (ModrmMod(rde)) base = "bp";
+        if (ModrmMod(rde))
+          base = "bp";
         break;
       case 7:
         base = "bx";
@@ -453,13 +453,15 @@ static char *DisOne(struct Dis *d, u64 rde, char *p) {
 }
 
 static char *DisJbs(struct Dis *d, u64 rde, char *p) {
-  if (d->xedd->op.disp > 0) *p++ = '+';
+  if (d->xedd->op.disp > 0)
+    *p++ = '+';
   p += snprintf(p, 32, "%" PRId64, d->xedd->op.disp);
   return p;
 }
 
 static char *DisJb(struct Dis *d, u64 rde, char *p) {
-  if (d->xedd->op.disp > 0) *p++ = '+';
+  if (d->xedd->op.disp > 0)
+    *p++ = '+';
   p += snprintf(p, 32, "%d", (int)(d->xedd->op.disp & 0xff));
   return p;
 }
@@ -474,7 +476,8 @@ static char *DisAbs(struct Dis *d, u64 rde, char *p) {
 }
 
 static char *DisSw(struct Dis *d, u64 rde, char *p) {
-  if (kSeg[ModrmReg(rde)][0]) p = DisRegister(p, kSeg[ModrmReg(rde)]);
+  if (kSeg[ModrmReg(rde)][0])
+    p = DisRegister(p, kSeg[ModrmReg(rde)]);
   return p;
 }
 

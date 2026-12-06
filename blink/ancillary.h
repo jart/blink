@@ -1,7 +1,6 @@
 #ifndef COSMOPOLITAN_BLINK_ANCILLARY_H_
 #define COSMOPOLITAN_BLINK_ANCILLARY_H_
 #include <sys/socket.h>
-
 #include "blink/machine.h"
 
 int SendAncillary(struct Machine *, struct msghdr *,

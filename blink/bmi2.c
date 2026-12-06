@@ -40,7 +40,8 @@ static u64 Pdep(u64 x, u64 mask) {
   u64 r, b;
   for (r = 0, b = 1; mask; mask >>= 1, b <<= 1) {
     if (mask & 1) {
-      if (x & 1) r |= b;
+      if (x & 1)
+        r |= b;
       x >>= 1;
     }
   }
@@ -51,7 +52,8 @@ static u64 Pext(u64 x, u64 mask) {
   u64 r, b;
   for (r = 0, b = 1; mask; mask >>= 1, x >>= 1) {
     if (mask & 1) {
-      if (x & 1) r |= b;
+      if (x & 1)
+        r |= b;
       b <<= 1;
     }
   }
@@ -117,7 +119,8 @@ void OpRorx(P) {
   int i;
   u64 z;
 #ifndef TINY
-  if (Ymm(rde)) OpUdImpl(m);
+  if (Ymm(rde))
+    OpUdImpl(m);
 #endif
   if (Rexw(rde)) {
     u64 x = Load64(GetModrmRegisterWordPointerRead8(A));
@@ -142,12 +145,14 @@ static void OpShlx(P) {
   if (Rexw(rde)) {
     u64 x = Load64(GetModrmRegisterWordPointerRead8(A));
     i &= 63;
-    if (i) x <<= i;
+    if (i)
+      x <<= i;
     z = x;
   } else {
     u32 x = Load32(GetModrmRegisterWordPointerRead4(A));
     i &= 31;
-    if (i) x <<= i;
+    if (i)
+      x <<= i;
     z = x;
   }
   Put64(RegRexrReg(m, rde), z);
@@ -160,12 +165,14 @@ static void OpShrx(P) {
   if (Rexw(rde)) {
     u64 x = Load64(GetModrmRegisterWordPointerRead8(A));
     i &= 63;
-    if (i) x >>= i;
+    if (i)
+      x >>= i;
     z = x;
   } else {
     u32 x = Load32(GetModrmRegisterWordPointerRead4(A));
     i &= 31;
-    if (i) x >>= i;
+    if (i)
+      x >>= i;
     z = x;
   }
   Put64(RegRexrReg(m, rde), z);
@@ -178,12 +185,14 @@ static void OpSarx(P) {
   if (Rexw(rde)) {
     i64 x = Load64(GetModrmRegisterWordPointerRead8(A));
     i &= 63;
-    if (i) x >>= i;
+    if (i)
+      x >>= i;
     z = x;
   } else {
     i32 x = Load32(GetModrmRegisterWordPointerRead4(A));
     i &= 31;
-    if (i) x >>= i;
+    if (i)
+      x >>= i;
     z = (u32)x;
   }
   Put64(RegRexrReg(m, rde), z);
@@ -191,7 +200,8 @@ static void OpSarx(P) {
 
 void OpShx(P) {
 #ifndef TINY
-  if (Ymm(rde)) OpUdImpl(m);
+  if (Ymm(rde))
+    OpUdImpl(m);
 #endif
   if (Osz(rde)) {
     OpShlx(A);

@@ -79,14 +79,18 @@ int main(int argc, char *argv[]) {
   math_f *f;
   p = mmap(0, 65536, PROT_READ | PROT_WRITE | PROT_EXEC,
            MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
-  if (p == MAP_FAILED) return 1;
+  if (p == MAP_FAILED)
+    return 1;
   f = (math_f *)p;
   for (i = 0; i < 10; ++i) {
     SlowMemCpy(p, kAdd, sizeof(kAdd));
-    if (f(20, 3) != 23) return 2;
+    if (f(20, 3) != 23)
+      return 2;
     SlowMemCpy(p, kSub, sizeof(kSub));
-    if (f(20, 3) != 17) return 3;
+    if (f(20, 3) != 17)
+      return 3;
   }
-  if (munmap(p, 65536)) return 4;
+  if (munmap(p, 65536))
+    return 4;
   return 0;
 }

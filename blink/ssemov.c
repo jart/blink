@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-
 #include "blink/biosrom.h"
 #include "blink/builtin.h"
 #include "blink/endian.h"
@@ -33,7 +32,8 @@ static u32 pmovmskb(const u8 p[16]) {
 #else
   u32 i, m;
   for (m = i = 0; i < 16; ++i) {
-    if (p[i] & 0x80) m |= 1 << i;
+    if (p[i] & 0x80)
+      m |= 1 << i;
   }
   return m;
 #endif

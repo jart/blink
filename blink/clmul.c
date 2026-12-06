@@ -29,9 +29,11 @@ struct clmul {
 static struct clmul clmul(u64 a, u64 b) {
   u64 t, x = 0, y = 0;
   if (a && b) {
-    if (bsr(a) < bsr(b)) t = a, a = b, b = t;
+    if (bsr(a) < bsr(b))
+      t = a, a = b, b = t;
     for (t = 0; b; a <<= 1, b >>= 1) {
-      if (b & 1) x ^= a, y ^= t;
+      if (b & 1)
+        x ^= a, y ^= t;
       t = t << 1 | a >> 63;
     }
   }

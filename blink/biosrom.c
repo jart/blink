@@ -25,12 +25,10 @@
 │ OTHER DEALINGS IN THE SOFTWARE.                                              │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/biosrom.h"
-
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/bda.h"
 #include "blink/builtin.h"
 #include "blink/endian.h"

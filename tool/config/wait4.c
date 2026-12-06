@@ -8,7 +8,9 @@ int main(int argc, char *argv[]) {
   pid_t rc;
   struct rusage ru;
   rc = wait4(-1, &ws, -1, &ru);
-  if (rc != (pid_t)-1) return 1;
-  if (errno != EINVAL) return 2;
+  if (rc != (pid_t)-1)
+    return 1;
+  if (errno != EINVAL)
+    return 2;
   return 0;
 }

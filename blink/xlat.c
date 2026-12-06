@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/xlat.h"
-
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -36,7 +35,6 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
-
 #include "blink/builtin.h"
 #include "blink/case.h"
 #include "blink/endian.h"
@@ -66,142 +64,235 @@
 #endif
 
 int XlatErrno(int x) {
-  if (x == EPERM) return EPERM_LINUX;
-  if (x == ENOENT) return ENOENT_LINUX;
-  if (x == ESRCH) return ESRCH_LINUX;
-  if (x == EINTR) return EINTR_LINUX;
-  if (x == EIO) return EIO_LINUX;
-  if (x == ENXIO) return ENXIO_LINUX;
-  if (x == E2BIG) return E2BIG_LINUX;
-  if (x == ENOEXEC) return ENOEXEC_LINUX;
-  if (x == EBADF) return EBADF_LINUX;
-  if (x == ECHILD) return ECHILD_LINUX;
-  if (x == EAGAIN) return EAGAIN_LINUX;
+  if (x == EPERM)
+    return EPERM_LINUX;
+  if (x == ENOENT)
+    return ENOENT_LINUX;
+  if (x == ESRCH)
+    return ESRCH_LINUX;
+  if (x == EINTR)
+    return EINTR_LINUX;
+  if (x == EIO)
+    return EIO_LINUX;
+  if (x == ENXIO)
+    return ENXIO_LINUX;
+  if (x == E2BIG)
+    return E2BIG_LINUX;
+  if (x == ENOEXEC)
+    return ENOEXEC_LINUX;
+  if (x == EBADF)
+    return EBADF_LINUX;
+  if (x == ECHILD)
+    return ECHILD_LINUX;
+  if (x == EAGAIN)
+    return EAGAIN_LINUX;
 #if EWOULDBLOCK != EAGAIN
-  if (x == EWOULDBLOCK) return EWOULDBLOCK_LINUX;
+  if (x == EWOULDBLOCK)
+    return EWOULDBLOCK_LINUX;
 #endif
-  if (x == ENOMEM) return ENOMEM_LINUX;
-  if (x == EACCES) return EACCES_LINUX;
-  if (x == EFAULT) return EFAULT_LINUX;
+  if (x == ENOMEM)
+    return ENOMEM_LINUX;
+  if (x == EACCES)
+    return EACCES_LINUX;
+  if (x == EFAULT)
+    return EFAULT_LINUX;
 #ifdef ENOTBLK
-  if (x == ENOTBLK) return ENOTBLK_LINUX;
+  if (x == ENOTBLK)
+    return ENOTBLK_LINUX;
 #endif
-  if (x == EBUSY) return EBUSY_LINUX;
-  if (x == EEXIST) return EEXIST_LINUX;
-  if (x == EXDEV) return EXDEV_LINUX;
-  if (x == ENODEV) return ENODEV_LINUX;
-  if (x == ENOTDIR) return ENOTDIR_LINUX;
-  if (x == EISDIR) return EISDIR_LINUX;
-  if (x == EINVAL) return EINVAL_LINUX;
-  if (x == ENFILE) return ENFILE_LINUX;
-  if (x == EMFILE) return EMFILE_LINUX;
-  if (x == ENOTTY) return ENOTTY_LINUX;
-  if (x == ETXTBSY) return ETXTBSY_LINUX;
-  if (x == EFBIG) return EFBIG_LINUX;
-  if (x == ENOSPC) return ENOSPC_LINUX;
-  if (x == ESPIPE) return ESPIPE_LINUX;
-  if (x == EROFS) return EROFS_LINUX;
-  if (x == EMLINK) return EMLINK_LINUX;
-  if (x == EPIPE) return EPIPE_LINUX;
-  if (x == EDOM) return EDOM_LINUX;
-  if (x == ERANGE) return ERANGE_LINUX;
-  if (x == EDEADLK) return EDEADLK_LINUX;
-  if (x == ENAMETOOLONG) return ENAMETOOLONG_LINUX;
-  if (x == ENOLCK) return ENOLCK_LINUX;
-  if (x == ENOSYS) return ENOSYS_LINUX;
-  if (x == ENOTEMPTY) return ENOTEMPTY_LINUX;
-  if (x == ELOOP) return ELOOP_LINUX;
-  if (x == ENOMSG) return ENOMSG_LINUX;
-  if (x == EIDRM) return EIDRM_LINUX;
+  if (x == EBUSY)
+    return EBUSY_LINUX;
+  if (x == EEXIST)
+    return EEXIST_LINUX;
+  if (x == EXDEV)
+    return EXDEV_LINUX;
+  if (x == ENODEV)
+    return ENODEV_LINUX;
+  if (x == ENOTDIR)
+    return ENOTDIR_LINUX;
+  if (x == EISDIR)
+    return EISDIR_LINUX;
+  if (x == EINVAL)
+    return EINVAL_LINUX;
+  if (x == ENFILE)
+    return ENFILE_LINUX;
+  if (x == EMFILE)
+    return EMFILE_LINUX;
+  if (x == ENOTTY)
+    return ENOTTY_LINUX;
+  if (x == ETXTBSY)
+    return ETXTBSY_LINUX;
+  if (x == EFBIG)
+    return EFBIG_LINUX;
+  if (x == ENOSPC)
+    return ENOSPC_LINUX;
+  if (x == ESPIPE)
+    return ESPIPE_LINUX;
+  if (x == EROFS)
+    return EROFS_LINUX;
+  if (x == EMLINK)
+    return EMLINK_LINUX;
+  if (x == EPIPE)
+    return EPIPE_LINUX;
+  if (x == EDOM)
+    return EDOM_LINUX;
+  if (x == ERANGE)
+    return ERANGE_LINUX;
+  if (x == EDEADLK)
+    return EDEADLK_LINUX;
+  if (x == ENAMETOOLONG)
+    return ENAMETOOLONG_LINUX;
+  if (x == ENOLCK)
+    return ENOLCK_LINUX;
+  if (x == ENOSYS)
+    return ENOSYS_LINUX;
+  if (x == ENOTEMPTY)
+    return ENOTEMPTY_LINUX;
+  if (x == ELOOP)
+    return ELOOP_LINUX;
+  if (x == ENOMSG)
+    return ENOMSG_LINUX;
+  if (x == EIDRM)
+    return EIDRM_LINUX;
 #ifdef EREMOTE
-  if (x == EREMOTE) return EREMOTE_LINUX;
+  if (x == EREMOTE)
+    return EREMOTE_LINUX;
 #endif
-  if (x == EPROTO) return EPROTO_LINUX;
-  if (x == EBADMSG) return EBADMSG_LINUX;
-  if (x == EOVERFLOW) return EOVERFLOW_LINUX;
-  if (x == EILSEQ) return EILSEQ_LINUX;
+  if (x == EPROTO)
+    return EPROTO_LINUX;
+  if (x == EBADMSG)
+    return EBADMSG_LINUX;
+  if (x == EOVERFLOW)
+    return EOVERFLOW_LINUX;
+  if (x == EILSEQ)
+    return EILSEQ_LINUX;
 #ifdef EUSERS
-  if (x == EUSERS) return EUSERS_LINUX;
+  if (x == EUSERS)
+    return EUSERS_LINUX;
 #endif
-  if (x == ENOTSOCK) return ENOTSOCK_LINUX;
-  if (x == EDESTADDRREQ) return EDESTADDRREQ_LINUX;
-  if (x == EMSGSIZE) return EMSGSIZE_LINUX;
-  if (x == EPROTOTYPE) return EPROTOTYPE_LINUX;
-  if (x == ENOPROTOOPT) return ENOPROTOOPT_LINUX;
-  if (x == EPROTONOSUPPORT) return EPROTONOSUPPORT_LINUX;
+  if (x == ENOTSOCK)
+    return ENOTSOCK_LINUX;
+  if (x == EDESTADDRREQ)
+    return EDESTADDRREQ_LINUX;
+  if (x == EMSGSIZE)
+    return EMSGSIZE_LINUX;
+  if (x == EPROTOTYPE)
+    return EPROTOTYPE_LINUX;
+  if (x == ENOPROTOOPT)
+    return ENOPROTOOPT_LINUX;
+  if (x == EPROTONOSUPPORT)
+    return EPROTONOSUPPORT_LINUX;
 #ifdef ESOCKTNOSUPPORT
-  if (x == ESOCKTNOSUPPORT) return ESOCKTNOSUPPORT_LINUX;
+  if (x == ESOCKTNOSUPPORT)
+    return ESOCKTNOSUPPORT_LINUX;
 #endif
-  if (x == ENOTSUP) return ENOTSUP_LINUX;
+  if (x == ENOTSUP)
+    return ENOTSUP_LINUX;
 #if EOPNOTSUPP != ENOTSUP
-  if (x == EOPNOTSUPP) return EOPNOTSUPP_LINUX;
+  if (x == EOPNOTSUPP)
+    return EOPNOTSUPP_LINUX;
 #endif
 #ifdef EPFNOSUPPORT
-  if (x == EPFNOSUPPORT) return EPFNOSUPPORT_LINUX;
+  if (x == EPFNOSUPPORT)
+    return EPFNOSUPPORT_LINUX;
 #endif
-  if (x == EAFNOSUPPORT) return EAFNOSUPPORT_LINUX;
-  if (x == EADDRINUSE) return EADDRINUSE_LINUX;
-  if (x == EADDRNOTAVAIL) return EADDRNOTAVAIL_LINUX;
-  if (x == ENETDOWN) return ENETDOWN_LINUX;
-  if (x == ENETUNREACH) return ENETUNREACH_LINUX;
-  if (x == ENETRESET) return ENETRESET_LINUX;
-  if (x == ECONNABORTED) return ECONNABORTED_LINUX;
-  if (x == ECONNRESET) return ECONNRESET_LINUX;
-  if (x == ENOBUFS) return ENOBUFS_LINUX;
-  if (x == EISCONN) return EISCONN_LINUX;
-  if (x == ENOTCONN) return ENOTCONN_LINUX;
+  if (x == EAFNOSUPPORT)
+    return EAFNOSUPPORT_LINUX;
+  if (x == EADDRINUSE)
+    return EADDRINUSE_LINUX;
+  if (x == EADDRNOTAVAIL)
+    return EADDRNOTAVAIL_LINUX;
+  if (x == ENETDOWN)
+    return ENETDOWN_LINUX;
+  if (x == ENETUNREACH)
+    return ENETUNREACH_LINUX;
+  if (x == ENETRESET)
+    return ENETRESET_LINUX;
+  if (x == ECONNABORTED)
+    return ECONNABORTED_LINUX;
+  if (x == ECONNRESET)
+    return ECONNRESET_LINUX;
+  if (x == ENOBUFS)
+    return ENOBUFS_LINUX;
+  if (x == EISCONN)
+    return EISCONN_LINUX;
+  if (x == ENOTCONN)
+    return ENOTCONN_LINUX;
 #ifdef ESHUTDOWN
-  if (x == ESHUTDOWN) return ESHUTDOWN_LINUX;
+  if (x == ESHUTDOWN)
+    return ESHUTDOWN_LINUX;
 #endif
 #ifdef ETOOMANYREFS
-  if (x == ETOOMANYREFS) return ETOOMANYREFS_LINUX;
+  if (x == ETOOMANYREFS)
+    return ETOOMANYREFS_LINUX;
 #endif
-  if (x == ETIMEDOUT) return ETIMEDOUT_LINUX;
-  if (x == ECONNREFUSED) return ECONNREFUSED_LINUX;
+  if (x == ETIMEDOUT)
+    return ETIMEDOUT_LINUX;
+  if (x == ECONNREFUSED)
+    return ECONNREFUSED_LINUX;
 #ifdef EHOSTDOWN
-  if (x == EHOSTDOWN) return EHOSTDOWN_LINUX;
+  if (x == EHOSTDOWN)
+    return EHOSTDOWN_LINUX;
 #endif
-  if (x == EHOSTUNREACH) return EHOSTUNREACH_LINUX;
-  if (x == EALREADY) return EALREADY_LINUX;
-  if (x == EINPROGRESS) return EINPROGRESS_LINUX;
-  if (x == ESTALE) return ESTALE_LINUX;
-  if (x == EDQUOT) return EDQUOT_LINUX;
-  if (x == ECANCELED) return ECANCELED_LINUX;
+  if (x == EHOSTUNREACH)
+    return EHOSTUNREACH_LINUX;
+  if (x == EALREADY)
+    return EALREADY_LINUX;
+  if (x == EINPROGRESS)
+    return EINPROGRESS_LINUX;
+  if (x == ESTALE)
+    return ESTALE_LINUX;
+  if (x == EDQUOT)
+    return EDQUOT_LINUX;
+  if (x == ECANCELED)
+    return ECANCELED_LINUX;
 #ifdef EOWNERDEAD
-  if (x == EOWNERDEAD) return EOWNERDEAD_LINUX;
+  if (x == EOWNERDEAD)
+    return EOWNERDEAD_LINUX;
 #endif
 #ifdef ENOTRECOVERABLE
-  if (x == ENOTRECOVERABLE) return ENOTRECOVERABLE_LINUX;
+  if (x == ENOTRECOVERABLE)
+    return ENOTRECOVERABLE_LINUX;
 #endif
 #ifdef ETIME
-  if (x == ETIME) return ETIME_LINUX;
+  if (x == ETIME)
+    return ETIME_LINUX;
 #endif
 #ifdef ENONET
-  if (x == ENONET) return ENONET_LINUX;
+  if (x == ENONET)
+    return ENONET_LINUX;
 #endif
 #ifdef ERESTART
-  if (x == ERESTART) return ERESTART_LINUX;
+  if (x == ERESTART)
+    return ERESTART_LINUX;
 #endif
 #ifdef ENOSR
-  if (x == ENOSR) return ENOSR_LINUX;
+  if (x == ENOSR)
+    return ENOSR_LINUX;
 #endif
 #ifdef ENOSTR
-  if (x == ENOSTR) return ENOSTR_LINUX;
+  if (x == ENOSTR)
+    return ENOSTR_LINUX;
 #endif
 #ifdef ENODATA
-  if (x == ENODATA) return ENODATA_LINUX;
+  if (x == ENODATA)
+    return ENODATA_LINUX;
 #endif
 #ifdef EMULTIHOP
-  if (x == EMULTIHOP) return EMULTIHOP_LINUX;
+  if (x == EMULTIHOP)
+    return EMULTIHOP_LINUX;
 #endif
 #ifdef ENOLINK
-  if (x == ENOLINK) return ENOLINK_LINUX;
+  if (x == ENOLINK)
+    return ENOLINK_LINUX;
 #endif
 #ifdef ENOMEDIUM
-  if (x == ENOMEDIUM) return ENOMEDIUM_LINUX;
+  if (x == ENOMEDIUM)
+    return ENOMEDIUM_LINUX;
 #endif
 #ifdef EMEDIUMTYPE
-  if (x == EMEDIUMTYPE) return EMEDIUMTYPE_LINUX;
+  if (x == EMEDIUMTYPE)
+    return EMEDIUMTYPE_LINUX;
 #endif
   return x;
 }
@@ -304,43 +395,74 @@ int XlatResource(int x) {
 }
 
 int UnXlatSignal(int x) {
-  if (x == SIGHUP) return SIGHUP_LINUX;
-  if (x == SIGINT) return SIGINT_LINUX;
-  if (x == SIGQUIT) return SIGQUIT_LINUX;
-  if (x == SIGILL) return SIGILL_LINUX;
-  if (x == SIGTRAP) return SIGTRAP_LINUX;
-  if (x == SIGABRT) return SIGABRT_LINUX;
-  if (x == SIGBUS) return SIGBUS_LINUX;
-  if (x == SIGFPE) return SIGFPE_LINUX;
-  if (x == SIGKILL) return SIGKILL_LINUX;
-  if (x == SIGUSR1) return SIGUSR1_LINUX;
-  if (x == SIGSEGV) return SIGSEGV_LINUX;
-  if (x == SIGUSR2) return SIGUSR2_LINUX;
-  if (x == SIGPIPE) return SIGPIPE_LINUX;
-  if (x == SIGALRM) return SIGALRM_LINUX;
-  if (x == SIGTERM) return SIGTERM_LINUX;
-  if (x == SIGCHLD) return SIGCHLD_LINUX;
-  if (x == SIGCONT) return SIGCONT_LINUX;
-  if (x == SIGTTIN) return SIGTTIN_LINUX;
-  if (x == SIGTTOU) return SIGTTOU_LINUX;
-  if (x == SIGXCPU) return SIGXCPU_LINUX;
-  if (x == SIGXFSZ) return SIGXFSZ_LINUX;
-  if (x == SIGVTALRM) return SIGVTALRM_LINUX;
-  if (x == SIGPROF) return SIGPROF_LINUX;
-  if (x == SIGWINCH) return SIGWINCH_LINUX;
+  if (x == SIGHUP)
+    return SIGHUP_LINUX;
+  if (x == SIGINT)
+    return SIGINT_LINUX;
+  if (x == SIGQUIT)
+    return SIGQUIT_LINUX;
+  if (x == SIGILL)
+    return SIGILL_LINUX;
+  if (x == SIGTRAP)
+    return SIGTRAP_LINUX;
+  if (x == SIGABRT)
+    return SIGABRT_LINUX;
+  if (x == SIGBUS)
+    return SIGBUS_LINUX;
+  if (x == SIGFPE)
+    return SIGFPE_LINUX;
+  if (x == SIGKILL)
+    return SIGKILL_LINUX;
+  if (x == SIGUSR1)
+    return SIGUSR1_LINUX;
+  if (x == SIGSEGV)
+    return SIGSEGV_LINUX;
+  if (x == SIGUSR2)
+    return SIGUSR2_LINUX;
+  if (x == SIGPIPE)
+    return SIGPIPE_LINUX;
+  if (x == SIGALRM)
+    return SIGALRM_LINUX;
+  if (x == SIGTERM)
+    return SIGTERM_LINUX;
+  if (x == SIGCHLD)
+    return SIGCHLD_LINUX;
+  if (x == SIGCONT)
+    return SIGCONT_LINUX;
+  if (x == SIGTTIN)
+    return SIGTTIN_LINUX;
+  if (x == SIGTTOU)
+    return SIGTTOU_LINUX;
+  if (x == SIGXCPU)
+    return SIGXCPU_LINUX;
+  if (x == SIGXFSZ)
+    return SIGXFSZ_LINUX;
+  if (x == SIGVTALRM)
+    return SIGVTALRM_LINUX;
+  if (x == SIGPROF)
+    return SIGPROF_LINUX;
+  if (x == SIGWINCH)
+    return SIGWINCH_LINUX;
 #ifdef SIGIO
-  if (x == SIGIO) return SIGIO_LINUX;
+  if (x == SIGIO)
+    return SIGIO_LINUX;
 #endif
 #ifdef SIGPWR
-  if (x == SIGPWR) return SIGPWR_LINUX;
+  if (x == SIGPWR)
+    return SIGPWR_LINUX;
 #endif
 #ifdef SIGSTKFLT
-  if (x == SIGSTKFLT) return SIGSTKFLT_LINUX;
+  if (x == SIGSTKFLT)
+    return SIGSTKFLT_LINUX;
 #endif
-  if (x == SIGSTOP) return SIGSTOP_LINUX;
-  if (x == SIGSYS) return SIGSYS_LINUX;
-  if (x == SIGTSTP) return SIGTSTP_LINUX;
-  if (x == SIGURG) return SIGURG_LINUX;
+  if (x == SIGSTOP)
+    return SIGSTOP_LINUX;
+  if (x == SIGSYS)
+    return SIGSYS_LINUX;
+  if (x == SIGTSTP)
+    return SIGTSTP_LINUX;
+  if (x == SIGURG)
+    return SIGURG_LINUX;
 #ifdef SIGRTMIN
   if ((SIGRTMIN <= x && x <= SIGRTMAX) &&
       SIGRTMIN_LINUX + (x - SIGRTMIN) <= SIGRTMAX_LINUX) {
@@ -352,162 +474,210 @@ int UnXlatSignal(int x) {
 
 int UnXlatSiCode(int sig, int code) {
 #ifdef SI_USER
-  if (code == SI_USER) return SI_USER_LINUX;
+  if (code == SI_USER)
+    return SI_USER_LINUX;
 #endif
 #ifdef SI_QUEUE
-  if (code == SI_QUEUE) return SI_QUEUE_LINUX;
+  if (code == SI_QUEUE)
+    return SI_QUEUE_LINUX;
 #endif
 #ifdef SI_TIMER
-  if (code == SI_TIMER) return SI_TIMER_LINUX;
+  if (code == SI_TIMER)
+    return SI_TIMER_LINUX;
 #endif
 #ifdef SI_TKILL
-  if (code == SI_TKILL) return SI_TKILL_LINUX;
+  if (code == SI_TKILL)
+    return SI_TKILL_LINUX;
 #endif
 #ifdef SI_MESGQ
-  if (code == SI_MESGQ) return SI_MESGQ_LINUX;
+  if (code == SI_MESGQ)
+    return SI_MESGQ_LINUX;
 #endif
 #ifdef SI_ASYNCIO
-  if (code == SI_ASYNCIO) return SI_ASYNCIO_LINUX;
+  if (code == SI_ASYNCIO)
+    return SI_ASYNCIO_LINUX;
 #endif
 #ifdef SI_ASYNCNL
-  if (code == SI_ASYNCNL) return SI_ASYNCNL_LINUX;
+  if (code == SI_ASYNCNL)
+    return SI_ASYNCNL_LINUX;
 #endif
 #ifdef SI_KERNEL
-  if (code == SI_KERNEL) return SI_KERNEL_LINUX;
+  if (code == SI_KERNEL)
+    return SI_KERNEL_LINUX;
 #endif
 #ifdef SI_NOINFO
-  if (code == SI_NOINFO) return SI_NOINFO_LINUX;
+  if (code == SI_NOINFO)
+    return SI_NOINFO_LINUX;
 #endif
   switch (sig) {
     case SIGCHLD_LINUX:
 #ifdef CLD_EXITED
-      if (code == CLD_EXITED) return CLD_EXITED_LINUX;
+      if (code == CLD_EXITED)
+        return CLD_EXITED_LINUX;
 #endif
 #ifdef CLD_KILLED
-      if (code == CLD_KILLED) return CLD_KILLED_LINUX;
+      if (code == CLD_KILLED)
+        return CLD_KILLED_LINUX;
 #endif
 #ifdef CLD_DUMPED
-      if (code == CLD_DUMPED) return CLD_DUMPED_LINUX;
+      if (code == CLD_DUMPED)
+        return CLD_DUMPED_LINUX;
 #endif
 #ifdef CLD_TRAPPED
-      if (code == CLD_TRAPPED) return CLD_TRAPPED_LINUX;
+      if (code == CLD_TRAPPED)
+        return CLD_TRAPPED_LINUX;
 #endif
 #ifdef CLD_STOPPED
-      if (code == CLD_STOPPED) return CLD_STOPPED_LINUX;
+      if (code == CLD_STOPPED)
+        return CLD_STOPPED_LINUX;
 #endif
 #ifdef CLD_CONTINUED
-      if (code == CLD_CONTINUED) return CLD_CONTINUED_LINUX;
+      if (code == CLD_CONTINUED)
+        return CLD_CONTINUED_LINUX;
 #endif
       break;
     case SIGTRAP_LINUX:
 #ifdef TRAP_BRKPT
-      if (code == TRAP_BRKPT) return TRAP_BRKPT_LINUX;
+      if (code == TRAP_BRKPT)
+        return TRAP_BRKPT_LINUX;
 #endif
 #ifdef TRAP_TRACE
-      if (code == TRAP_TRACE) return TRAP_TRACE_LINUX;
+      if (code == TRAP_TRACE)
+        return TRAP_TRACE_LINUX;
 #endif
       break;
     case SIGSEGV_LINUX:
 #ifdef SEGV_MAPERR
-      if (code == SEGV_MAPERR) return SEGV_MAPERR_LINUX;
+      if (code == SEGV_MAPERR)
+        return SEGV_MAPERR_LINUX;
 #endif
 #ifdef SEGV_ACCERR
-      if (code == SEGV_ACCERR) return SEGV_ACCERR_LINUX;
+      if (code == SEGV_ACCERR)
+        return SEGV_ACCERR_LINUX;
 #endif
 #ifdef SEGV_PKUERR
-      if (code == SEGV_PKUERR) return SEGV_PKUERR_LINUX;
+      if (code == SEGV_PKUERR)
+        return SEGV_PKUERR_LINUX;
 #endif
       break;
     case SIGFPE_LINUX:
 #ifdef FPE_INTDIV
-      if (code == FPE_INTDIV) return FPE_INTDIV_LINUX;
+      if (code == FPE_INTDIV)
+        return FPE_INTDIV_LINUX;
 #endif
 #ifdef FPE_INTOVF
-      if (code == FPE_INTOVF) return FPE_INTOVF_LINUX;
+      if (code == FPE_INTOVF)
+        return FPE_INTOVF_LINUX;
 #endif
 #ifdef FPE_FLTDIV
-      if (code == FPE_FLTDIV) return FPE_FLTDIV_LINUX;
+      if (code == FPE_FLTDIV)
+        return FPE_FLTDIV_LINUX;
 #endif
 #ifdef FPE_FLTOVF
-      if (code == FPE_FLTOVF) return FPE_FLTOVF_LINUX;
+      if (code == FPE_FLTOVF)
+        return FPE_FLTOVF_LINUX;
 #endif
 #ifdef FPE_FLTUND
-      if (code == FPE_FLTUND) return FPE_FLTUND_LINUX;
+      if (code == FPE_FLTUND)
+        return FPE_FLTUND_LINUX;
 #endif
 #ifdef FPE_FLTRES
-      if (code == FPE_FLTRES) return FPE_FLTRES_LINUX;
+      if (code == FPE_FLTRES)
+        return FPE_FLTRES_LINUX;
 #endif
 #ifdef FPE_FLTINV
-      if (code == FPE_FLTINV) return FPE_FLTINV_LINUX;
+      if (code == FPE_FLTINV)
+        return FPE_FLTINV_LINUX;
 #endif
 #ifdef FPE_FLTSUB
-      if (code == FPE_FLTSUB) return FPE_FLTSUB_LINUX;
+      if (code == FPE_FLTSUB)
+        return FPE_FLTSUB_LINUX;
 #endif
       break;
     case SIGILL_LINUX:
 #ifdef ILL_ILLOPC
-      if (code == ILL_ILLOPC) return ILL_ILLOPC_LINUX;
+      if (code == ILL_ILLOPC)
+        return ILL_ILLOPC_LINUX;
 #endif
 #ifdef ILL_ILLOPN
-      if (code == ILL_ILLOPN) return ILL_ILLOPN_LINUX;
+      if (code == ILL_ILLOPN)
+        return ILL_ILLOPN_LINUX;
 #endif
 #ifdef ILL_ILLADR
-      if (code == ILL_ILLADR) return ILL_ILLADR_LINUX;
+      if (code == ILL_ILLADR)
+        return ILL_ILLADR_LINUX;
 #endif
 #ifdef ILL_ILLTRP
-      if (code == ILL_ILLTRP) return ILL_ILLTRP_LINUX;
+      if (code == ILL_ILLTRP)
+        return ILL_ILLTRP_LINUX;
 #endif
 #ifdef ILL_PRVOPC
-      if (code == ILL_PRVOPC) return ILL_PRVOPC_LINUX;
+      if (code == ILL_PRVOPC)
+        return ILL_PRVOPC_LINUX;
 #endif
 #ifdef ILL_PRVREG
-      if (code == ILL_PRVREG) return ILL_PRVREG_LINUX;
+      if (code == ILL_PRVREG)
+        return ILL_PRVREG_LINUX;
 #endif
 #ifdef ILL_COPROC
-      if (code == ILL_COPROC) return ILL_COPROC_LINUX;
+      if (code == ILL_COPROC)
+        return ILL_COPROC_LINUX;
 #endif
 #ifdef ILL_BADSTK
-      if (code == ILL_BADSTK) return ILL_BADSTK_LINUX;
+      if (code == ILL_BADSTK)
+        return ILL_BADSTK_LINUX;
 #endif
       break;
     case SIGBUS_LINUX:
 #ifdef BUS_ADRALN
-      if (code == BUS_ADRALN) return BUS_ADRALN_LINUX;
+      if (code == BUS_ADRALN)
+        return BUS_ADRALN_LINUX;
 #endif
 #ifdef BUS_ADRERR
-      if (code == BUS_ADRERR) return BUS_ADRERR_LINUX;
+      if (code == BUS_ADRERR)
+        return BUS_ADRERR_LINUX;
 #endif
 #ifdef BUS_OBJERR
-      if (code == BUS_OBJERR) return BUS_OBJERR_LINUX;
+      if (code == BUS_OBJERR)
+        return BUS_OBJERR_LINUX;
 #endif
 #ifdef BUS_OOMERR
-      if (code == BUS_OOMERR) return BUS_OOMERR_LINUX;
+      if (code == BUS_OOMERR)
+        return BUS_OOMERR_LINUX;
 #endif
 #ifdef BUS_MCEERR_AR
-      if (code == BUS_MCEERR_AR) return BUS_MCEERR_AR_LINUX;
+      if (code == BUS_MCEERR_AR)
+        return BUS_MCEERR_AR_LINUX;
 #endif
 #ifdef BUS_MCEERR_AO
-      if (code == BUS_MCEERR_AO) return BUS_MCEERR_AO_LINUX;
+      if (code == BUS_MCEERR_AO)
+        return BUS_MCEERR_AO_LINUX;
 #endif
       break;
     case SIGIO_LINUX:
 #ifdef POLL_IN
-      if (code == POLL_IN) return POLL_IN_LINUX;
+      if (code == POLL_IN)
+        return POLL_IN_LINUX;
 #endif
 #ifdef POLL_OUT
-      if (code == POLL_OUT) return POLL_OUT_LINUX;
+      if (code == POLL_OUT)
+        return POLL_OUT_LINUX;
 #endif
 #ifdef POLL_MSG
-      if (code == POLL_MSG) return POLL_MSG_LINUX;
+      if (code == POLL_MSG)
+        return POLL_MSG_LINUX;
 #endif
 #ifdef POLL_ERR
-      if (code == POLL_ERR) return POLL_ERR_LINUX;
+      if (code == POLL_ERR)
+        return POLL_ERR_LINUX;
 #endif
 #ifdef POLL_PRI
-      if (code == POLL_PRI) return POLL_PRI_LINUX;
+      if (code == POLL_PRI)
+        return POLL_PRI_LINUX;
 #endif
 #ifdef POLL_HUP
-      if (code == POLL_HUP) return POLL_HUP_LINUX;
+      if (code == POLL_HUP)
+        return POLL_HUP_LINUX;
 #endif
       break;
     default:
@@ -540,10 +710,14 @@ int XlatSocketFamily(int x) {
 }
 
 int UnXlatSocketFamily(int x) {
-  if (x == AF_UNSPEC) return AF_UNSPEC_LINUX;
-  if (x == AF_UNIX) return AF_UNIX_LINUX;
-  if (x == AF_INET) return AF_INET_LINUX;
-  if (x == AF_INET6) return AF_INET6_LINUX;
+  if (x == AF_UNSPEC)
+    return AF_UNSPEC_LINUX;
+  if (x == AF_UNIX)
+    return AF_UNIX_LINUX;
+  if (x == AF_INET)
+    return AF_INET_LINUX;
+  if (x == AF_INET6)
+    return AF_INET6_LINUX;
   LOGF("don't know how to translate %s %d", "socket family", x);
   return x;
 }
@@ -715,18 +889,26 @@ int XlatSocketOptname(int level, int optname) {
 
 int XlatAccess(int x) {
   int r = 0;
-  if (x == F_OK_LINUX) return F_OK;
-  if (x & X_OK_LINUX) r |= X_OK, x &= ~X_OK_LINUX;
-  if (x & W_OK_LINUX) r |= W_OK, x &= ~W_OK_LINUX;
-  if (x & R_OK_LINUX) r |= R_OK, x &= ~R_OK_LINUX;
-  if (x) return einval();
+  if (x == F_OK_LINUX)
+    return F_OK;
+  if (x & X_OK_LINUX)
+    r |= X_OK, x &= ~X_OK_LINUX;
+  if (x & W_OK_LINUX)
+    r |= W_OK, x &= ~W_OK_LINUX;
+  if (x & R_OK_LINUX)
+    r |= R_OK, x &= ~R_OK_LINUX;
+  if (x)
+    return einval();
   return r;
 }
 
 int XlatShutdown(int x) {
-  if (x == SHUT_RD_LINUX) return SHUT_RD;
-  if (x == SHUT_WR_LINUX) return SHUT_WR;
-  if (x == SHUT_RDWR_LINUX) return SHUT_RDWR;
+  if (x == SHUT_RD_LINUX)
+    return SHUT_RD;
+  if (x == SHUT_WR_LINUX)
+    return SHUT_WR;
+  if (x == SHUT_RDWR_LINUX)
+    return SHUT_RDWR;
   return einval();
 }
 
@@ -820,27 +1002,36 @@ int XlatOpenFlags(int x) {
   int res;
   res = XlatAccMode(x);
   x &= ~O_ACCMODE_LINUX;
-  if (x & O_APPEND_LINUX) res |= O_APPEND, x &= ~O_APPEND_LINUX;
-  if (x & O_CREAT_LINUX) res |= O_CREAT, x &= ~O_CREAT_LINUX;
-  if (x & O_EXCL_LINUX) res |= O_EXCL, x &= ~O_EXCL_LINUX;
-  if (x & O_TRUNC_LINUX) res |= O_TRUNC, x &= ~O_TRUNC_LINUX;
+  if (x & O_APPEND_LINUX)
+    res |= O_APPEND, x &= ~O_APPEND_LINUX;
+  if (x & O_CREAT_LINUX)
+    res |= O_CREAT, x &= ~O_CREAT_LINUX;
+  if (x & O_EXCL_LINUX)
+    res |= O_EXCL, x &= ~O_EXCL_LINUX;
+  if (x & O_TRUNC_LINUX)
+    res |= O_TRUNC, x &= ~O_TRUNC_LINUX;
 #ifdef O_PATH
-  if (x & O_PATH_LINUX) res |= O_PATH, x &= ~O_PATH_LINUX;
+  if (x & O_PATH_LINUX)
+    res |= O_PATH, x &= ~O_PATH_LINUX;
 #elif defined(O_EXEC)
-  if (x & O_PATH_LINUX) res |= O_EXEC, x &= ~O_PATH_LINUX;
+  if (x & O_PATH_LINUX)
+    res |= O_EXEC, x &= ~O_PATH_LINUX;
 #else
   x &= ~O_PATH_LINUX;
 #endif
 #ifdef O_LARGEFILE
-  if (x & O_LARGEFILE_LINUX) res |= O_LARGEFILE, x &= ~O_LARGEFILE_LINUX;
+  if (x & O_LARGEFILE_LINUX)
+    res |= O_LARGEFILE, x &= ~O_LARGEFILE_LINUX;
 #else
   x &= ~O_LARGEFILE_LINUX;
 #endif
 #ifdef O_NDELAY
-  if (x & O_NDELAY_LINUX) res |= O_NDELAY, x &= ~O_NDELAY_LINUX;
+  if (x & O_NDELAY_LINUX)
+    res |= O_NDELAY, x &= ~O_NDELAY_LINUX;
 #endif
 #ifdef O_DIRECT
-  if (x & O_DIRECT_LINUX) res |= O_DIRECT, x &= ~O_DIRECT_LINUX;
+  if (x & O_DIRECT_LINUX)
+    res |= O_DIRECT, x &= ~O_DIRECT_LINUX;
 #endif
 #ifdef O_SYNC
   if ((x & O_SYNC_LINUX) == O_SYNC_LINUX) {
@@ -869,18 +1060,23 @@ int XlatOpenFlags(int x) {
     x &= ~O_DIRECTORY_LINUX;
   }
 #ifdef O_NOFOLLOW
-  if (x & O_NOFOLLOW_LINUX) res |= O_NOFOLLOW, x &= ~O_NOFOLLOW_LINUX;
+  if (x & O_NOFOLLOW_LINUX)
+    res |= O_NOFOLLOW, x &= ~O_NOFOLLOW_LINUX;
 #endif
-  if (x & O_CLOEXEC_LINUX) res |= O_CLOEXEC, x &= ~O_CLOEXEC_LINUX;
-  if (x & O_NOCTTY_LINUX) res |= O_NOCTTY, x &= ~O_NOCTTY_LINUX;
+  if (x & O_CLOEXEC_LINUX)
+    res |= O_CLOEXEC, x &= ~O_CLOEXEC_LINUX;
+  if (x & O_NOCTTY_LINUX)
+    res |= O_NOCTTY, x &= ~O_NOCTTY_LINUX;
 #ifndef DISABLE_NONPOSIX
 #ifdef O_ASYNC
-  if (x & O_ASYNC_LINUX) res |= O_ASYNC, x &= ~O_ASYNC_LINUX;
+  if (x & O_ASYNC_LINUX)
+    res |= O_ASYNC, x &= ~O_ASYNC_LINUX;
 #endif
 #endif
 #ifndef DISABLE_NONPOSIX
 #ifdef O_NOATIME
-  if (x & O_NOATIME_LINUX) res |= O_NOATIME, x &= ~O_NOATIME_LINUX;
+  if (x & O_NOATIME_LINUX)
+    res |= O_NOATIME, x &= ~O_NOATIME_LINUX;
 #endif
 #endif
   if (x) {
@@ -1039,7 +1235,8 @@ int XlatSockaddrToHost(struct sockaddr_storage *dst,
       }
       memset(dst_un, 0, sizeof(*dst_un));
       dst_un->sun_family = AF_UNIX;
-      if (n) memcpy(dst_un->sun_path, src_un->path, n);
+      if (n)
+        memcpy(dst_un->sun_path, src_un->path, n);
       dst_un->sun_path[n] = 0;
       return sizeof(struct sockaddr_un);
     }
@@ -1107,7 +1304,8 @@ int XlatSockaddrToLinux(struct sockaddr_storage_linux *dst,
     }
     memset(dst_un, 0, sizeof(*dst_un));
     Write16(dst_un->family, AF_UNIX_LINUX);
-    if (n) memcpy(dst_un->path, src_un->sun_path, n);
+    if (n)
+      memcpy(dst_un->path, src_un->sun_path, n);
     dst_un->path[n] = 0;
     return offsetof(struct sockaddr_un, sun_path) + n + 1;
   } else if (src->sa_family == AF_INET) {
@@ -1188,7 +1386,8 @@ void XlatRusageToLinux(struct rusage_linux *dst, const struct rusage *src) {
 }
 
 static u64 XlatRlimitToLinuxScalar(u64 x) {
-  if (x == RLIM_INFINITY) x = RLIM_INFINITY_LINUX;
+  if (x == RLIM_INFINITY)
+    x = RLIM_INFINITY_LINUX;
   return x;
 }
 
@@ -1275,12 +1474,18 @@ void XlatLinuxToSigset(sigset_t *dst, u64 set) {
 
 static int XlatTermiosCflag(int x) {
   int r = 0;
-  if (x & CSTOPB_LINUX) r |= CSTOPB;
-  if (x & CREAD_LINUX) r |= CREAD;
-  if (x & PARENB_LINUX) r |= PARENB;
-  if (x & PARODD_LINUX) r |= PARODD;
-  if (x & HUPCL_LINUX) r |= HUPCL;
-  if (x & CLOCAL_LINUX) r |= CLOCAL;
+  if (x & CSTOPB_LINUX)
+    r |= CSTOPB;
+  if (x & CREAD_LINUX)
+    r |= CREAD;
+  if (x & PARENB_LINUX)
+    r |= PARENB;
+  if (x & PARODD_LINUX)
+    r |= PARODD;
+  if (x & HUPCL_LINUX)
+    r |= HUPCL;
+  if (x & CLOCAL_LINUX)
+    r |= CLOCAL;
   if ((x & CSIZE_LINUX) == CS5_LINUX) {
     r |= CS5;
   } else if ((x & CSIZE_LINUX) == CS6_LINUX) {
@@ -1295,12 +1500,18 @@ static int XlatTermiosCflag(int x) {
 
 static int UnXlatTermiosCflag(int x) {
   int r = 0;
-  if (x & CSTOPB) r |= CSTOPB_LINUX;
-  if (x & CREAD) r |= CREAD_LINUX;
-  if (x & PARENB) r |= PARENB_LINUX;
-  if (x & PARODD) r |= PARODD_LINUX;
-  if (x & HUPCL) r |= HUPCL_LINUX;
-  if (x & CLOCAL) r |= CLOCAL_LINUX;
+  if (x & CSTOPB)
+    r |= CSTOPB_LINUX;
+  if (x & CREAD)
+    r |= CREAD_LINUX;
+  if (x & PARENB)
+    r |= PARENB_LINUX;
+  if (x & PARODD)
+    r |= PARODD_LINUX;
+  if (x & HUPCL)
+    r |= HUPCL_LINUX;
+  if (x & CLOCAL)
+    r |= CLOCAL_LINUX;
   if ((x & CSIZE) == CS5) {
     r |= CS5_LINUX;
   } else if ((x & CSIZE) == CS6) {
@@ -1315,144 +1526,211 @@ static int UnXlatTermiosCflag(int x) {
 
 static int XlatTermiosLflag(int x) {
   int r = 0;
-  if (x & ISIG_LINUX) r |= ISIG;
-  if (x & ICANON_LINUX) r |= ICANON;
-  if (x & ECHO_LINUX) r |= ECHO;
-  if (x & ECHOE_LINUX) r |= ECHOE;
-  if (x & ECHOK_LINUX) r |= ECHOK;
-  if (x & ECHONL_LINUX) r |= ECHONL;
-  if (x & NOFLSH_LINUX) r |= NOFLSH;
-  if (x & TOSTOP_LINUX) r |= TOSTOP;
-  if (x & IEXTEN_LINUX) r |= IEXTEN;
+  if (x & ISIG_LINUX)
+    r |= ISIG;
+  if (x & ICANON_LINUX)
+    r |= ICANON;
+  if (x & ECHO_LINUX)
+    r |= ECHO;
+  if (x & ECHOE_LINUX)
+    r |= ECHOE;
+  if (x & ECHOK_LINUX)
+    r |= ECHOK;
+  if (x & ECHONL_LINUX)
+    r |= ECHONL;
+  if (x & NOFLSH_LINUX)
+    r |= NOFLSH;
+  if (x & TOSTOP_LINUX)
+    r |= TOSTOP;
+  if (x & IEXTEN_LINUX)
+    r |= IEXTEN;
 #ifdef ECHOCTL
-  if (x & ECHOCTL_LINUX) r |= ECHOCTL;
+  if (x & ECHOCTL_LINUX)
+    r |= ECHOCTL;
 #endif
 #ifdef ECHOPRT
-  if (x & ECHOPRT_LINUX) r |= ECHOPRT;
+  if (x & ECHOPRT_LINUX)
+    r |= ECHOPRT;
 #endif
 #ifdef ECHOKE
-  if (x & ECHOKE_LINUX) r |= ECHOKE;
+  if (x & ECHOKE_LINUX)
+    r |= ECHOKE;
 #endif
 #ifdef FLUSHO
-  if (x & FLUSHO_LINUX) r |= FLUSHO;
+  if (x & FLUSHO_LINUX)
+    r |= FLUSHO;
 #endif
 #ifdef PENDIN
-  if (x & PENDIN_LINUX) r |= PENDIN;
+  if (x & PENDIN_LINUX)
+    r |= PENDIN;
 #endif
 #ifdef XCASE
-  if (x & XCASE_LINUX) r |= XCASE;
+  if (x & XCASE_LINUX)
+    r |= XCASE;
 #endif
   return r;
 }
 
 static int UnXlatTermiosLflag(int x) {
   int r = 0;
-  if (x & ISIG) r |= ISIG_LINUX;
-  if (x & ICANON) r |= ICANON_LINUX;
-  if (x & ECHO) r |= ECHO_LINUX;
-  if (x & ECHOE) r |= ECHOE_LINUX;
-  if (x & ECHOK) r |= ECHOK_LINUX;
-  if (x & ECHONL) r |= ECHONL_LINUX;
-  if (x & NOFLSH) r |= NOFLSH_LINUX;
-  if (x & TOSTOP) r |= TOSTOP_LINUX;
-  if (x & IEXTEN) r |= IEXTEN_LINUX;
+  if (x & ISIG)
+    r |= ISIG_LINUX;
+  if (x & ICANON)
+    r |= ICANON_LINUX;
+  if (x & ECHO)
+    r |= ECHO_LINUX;
+  if (x & ECHOE)
+    r |= ECHOE_LINUX;
+  if (x & ECHOK)
+    r |= ECHOK_LINUX;
+  if (x & ECHONL)
+    r |= ECHONL_LINUX;
+  if (x & NOFLSH)
+    r |= NOFLSH_LINUX;
+  if (x & TOSTOP)
+    r |= TOSTOP_LINUX;
+  if (x & IEXTEN)
+    r |= IEXTEN_LINUX;
 #ifdef ECHOCTL
-  if (x & ECHOCTL) r |= ECHOCTL_LINUX;
+  if (x & ECHOCTL)
+    r |= ECHOCTL_LINUX;
 #endif
 #ifdef ECHOPRT
-  if (x & ECHOPRT) r |= ECHOPRT_LINUX;
+  if (x & ECHOPRT)
+    r |= ECHOPRT_LINUX;
 #endif
 #ifdef ECHOKE
-  if (x & ECHOKE) r |= ECHOKE_LINUX;
+  if (x & ECHOKE)
+    r |= ECHOKE_LINUX;
 #endif
 #ifdef FLUSHO
-  if (x & FLUSHO) r |= FLUSHO_LINUX;
+  if (x & FLUSHO)
+    r |= FLUSHO_LINUX;
 #endif
 #ifdef PENDIN
-  if (x & PENDIN) r |= PENDIN_LINUX;
+  if (x & PENDIN)
+    r |= PENDIN_LINUX;
 #endif
 #ifdef XCASE
-  if (x & XCASE) r |= XCASE_LINUX;
+  if (x & XCASE)
+    r |= XCASE_LINUX;
 #endif
   return r;
 }
 
 static int XlatTermiosIflag(int x) {
   int r = 0;
-  if (x & IGNBRK_LINUX) r |= IGNBRK;
-  if (x & BRKINT_LINUX) r |= BRKINT;
-  if (x & IGNPAR_LINUX) r |= IGNPAR;
-  if (x & PARMRK_LINUX) r |= PARMRK;
-  if (x & INPCK_LINUX) r |= INPCK;
-  if (x & ISTRIP_LINUX) r |= ISTRIP;
-  if (x & INLCR_LINUX) r |= INLCR;
-  if (x & IGNCR_LINUX) r |= IGNCR;
-  if (x & ICRNL_LINUX) r |= ICRNL;
-  if (x & IXON_LINUX) r |= IXON;
+  if (x & IGNBRK_LINUX)
+    r |= IGNBRK;
+  if (x & BRKINT_LINUX)
+    r |= BRKINT;
+  if (x & IGNPAR_LINUX)
+    r |= IGNPAR;
+  if (x & PARMRK_LINUX)
+    r |= PARMRK;
+  if (x & INPCK_LINUX)
+    r |= INPCK;
+  if (x & ISTRIP_LINUX)
+    r |= ISTRIP;
+  if (x & INLCR_LINUX)
+    r |= INLCR;
+  if (x & IGNCR_LINUX)
+    r |= IGNCR;
+  if (x & ICRNL_LINUX)
+    r |= ICRNL;
+  if (x & IXON_LINUX)
+    r |= IXON;
 #ifdef IXANY
-  if (x & IXANY_LINUX) r |= IXANY;
+  if (x & IXANY_LINUX)
+    r |= IXANY;
 #endif
-  if (x & IXOFF_LINUX) r |= IXOFF;
+  if (x & IXOFF_LINUX)
+    r |= IXOFF;
 #ifdef IMAXBEL
-  if (x & IMAXBEL_LINUX) r |= IMAXBEL;
+  if (x & IMAXBEL_LINUX)
+    r |= IMAXBEL;
 #endif
 #ifdef IUTF8
-  if (x & IUTF8_LINUX) r |= IUTF8;
+  if (x & IUTF8_LINUX)
+    r |= IUTF8;
 #endif
 #ifdef IUCLC
-  if (x & IUCLC_LINUX) r |= IUCLC;
+  if (x & IUCLC_LINUX)
+    r |= IUCLC;
 #endif
   return r;
 }
 
 static int UnXlatTermiosIflag(int x) {
   int r = 0;
-  if (x & IGNBRK) r |= IGNBRK_LINUX;
-  if (x & BRKINT) r |= BRKINT_LINUX;
-  if (x & IGNPAR) r |= IGNPAR_LINUX;
-  if (x & PARMRK) r |= PARMRK_LINUX;
-  if (x & INPCK) r |= INPCK_LINUX;
-  if (x & ISTRIP) r |= ISTRIP_LINUX;
-  if (x & INLCR) r |= INLCR_LINUX;
-  if (x & IGNCR) r |= IGNCR_LINUX;
-  if (x & ICRNL) r |= ICRNL_LINUX;
-  if (x & IXON) r |= IXON_LINUX;
+  if (x & IGNBRK)
+    r |= IGNBRK_LINUX;
+  if (x & BRKINT)
+    r |= BRKINT_LINUX;
+  if (x & IGNPAR)
+    r |= IGNPAR_LINUX;
+  if (x & PARMRK)
+    r |= PARMRK_LINUX;
+  if (x & INPCK)
+    r |= INPCK_LINUX;
+  if (x & ISTRIP)
+    r |= ISTRIP_LINUX;
+  if (x & INLCR)
+    r |= INLCR_LINUX;
+  if (x & IGNCR)
+    r |= IGNCR_LINUX;
+  if (x & ICRNL)
+    r |= ICRNL_LINUX;
+  if (x & IXON)
+    r |= IXON_LINUX;
 #ifdef IXANY
-  if (x & IXANY) r |= IXANY_LINUX;
+  if (x & IXANY)
+    r |= IXANY_LINUX;
 #endif
-  if (x & IXOFF) r |= IXOFF_LINUX;
+  if (x & IXOFF)
+    r |= IXOFF_LINUX;
 #ifdef IMAXBEL
-  if (x & IMAXBEL) r |= IMAXBEL_LINUX;
+  if (x & IMAXBEL)
+    r |= IMAXBEL_LINUX;
 #endif
 #ifdef IUTF8
-  if (x & IUTF8) r |= IUTF8_LINUX;
+  if (x & IUTF8)
+    r |= IUTF8_LINUX;
 #endif
 #ifdef IUCLC
-  if (x & IUCLC) r |= IUCLC_LINUX;
+  if (x & IUCLC)
+    r |= IUCLC_LINUX;
 #endif
   return r;
 }
 
 static int XlatTermiosOflag(int x) {
   int r = 0;
-  if (x & OPOST_LINUX) r |= OPOST;
+  if (x & OPOST_LINUX)
+    r |= OPOST;
 #ifdef ONLCR
-  if (x & ONLCR_LINUX) r |= ONLCR;
+  if (x & ONLCR_LINUX)
+    r |= ONLCR;
 #endif
 #ifdef OCRNL
-  if (x & OCRNL_LINUX) r |= OCRNL;
+  if (x & OCRNL_LINUX)
+    r |= OCRNL;
 #endif
 #ifdef ONOCR
-  if (x & ONOCR_LINUX) r |= ONOCR;
+  if (x & ONOCR_LINUX)
+    r |= ONOCR;
 #endif
 #ifdef ONLRET
-  if (x & ONLRET_LINUX) r |= ONLRET;
+  if (x & ONLRET_LINUX)
+    r |= ONLRET;
 #endif
 #ifdef OFILL
-  if (x & OFILL_LINUX) r |= OFILL;
+  if (x & OFILL_LINUX)
+    r |= OFILL;
 #endif
 #ifdef OFDEL
-  if (x & OFDEL_LINUX) r |= OFDEL;
+  if (x & OFDEL_LINUX)
+    r |= OFDEL;
 #endif
 #ifdef NLDLY
   if ((x & NLDLY_LINUX) == NL0_LINUX) {
@@ -1509,31 +1787,39 @@ static int XlatTermiosOflag(int x) {
   }
 #endif
 #ifdef OLCUC
-  if (x & 0x0002) r |= OLCUC;
+  if (x & 0x0002)
+    r |= OLCUC;
 #endif
   return r;
 }
 
 static int UnXlatTermiosOflag(int x) {
   int r = 0;
-  if (x & OPOST) r |= OPOST_LINUX;
+  if (x & OPOST)
+    r |= OPOST_LINUX;
 #ifdef ONLCR
-  if (x & ONLCR) r |= ONLCR_LINUX;
+  if (x & ONLCR)
+    r |= ONLCR_LINUX;
 #endif
 #ifdef OCRNL
-  if (x & OCRNL) r |= OCRNL_LINUX;
+  if (x & OCRNL)
+    r |= OCRNL_LINUX;
 #endif
 #ifdef ONOCR
-  if (x & ONOCR) r |= ONOCR_LINUX;
+  if (x & ONOCR)
+    r |= ONOCR_LINUX;
 #endif
 #ifdef ONLRET
-  if (x & ONLRET) r |= ONLRET_LINUX;
+  if (x & ONLRET)
+    r |= ONLRET_LINUX;
 #endif
 #ifdef OFILL
-  if (x & OFILL) r |= OFILL_LINUX;
+  if (x & OFILL)
+    r |= OFILL_LINUX;
 #endif
 #ifdef OFDEL
-  if (x & OFDEL) r |= OFDEL_LINUX;
+  if (x & OFDEL)
+    r |= OFDEL_LINUX;
 #endif
 #ifdef NLDLY
   if ((x & NLDLY) == NL0) {
@@ -1598,7 +1884,8 @@ static int UnXlatTermiosOflag(int x) {
   }
 #endif
 #ifdef OLCUC
-  if (x & OLCUC) r |= OLCUC_LINUX;
+  if (x & OLCUC)
+    r |= OLCUC_LINUX;
 #endif
   return r;
 }

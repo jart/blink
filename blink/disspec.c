@@ -18,7 +18,6 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdbool.h>
 #include <string.h>
-
 #include "blink/builtin.h"
 #include "blink/case.h"
 #include "blink/rde.h"

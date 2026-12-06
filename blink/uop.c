@@ -19,7 +19,6 @@
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdlib.h>
-
 #include "blink/alu.h"
 #include "blink/assert.h"
 #include "blink/builtin.h"
@@ -1552,20 +1551,29 @@ static long GetInstructionLength(u8 *p) {
   // trivially relocatable i.e. opcodes which do PC-relative addressing;
   // but as exceptions, allow CBZ, CBNZ, TBZ, TBNZ, & B.cond
   u32 ins = Get32(p);
-  if ((ins & ~kArmDispMask) == kArmJmp) return -1;
-  if ((ins & ~kArmDispMask) == kArmCall) return -1;
-  if ((ins & kArmAdrMask) == kArmAdr) return -1;
-  if ((ins & kArmAdrpMask) == kArmAdrp) return -1;
-  if ((ins & kArmLdrPcMask) == kArmLdrPc) return -1;
-  if ((ins & kArmLdrswPcMask) == kArmLdrswPc) return -1;
-  if ((ins & kArmPrfmPcMask) == kArmPrfmPc) return -1;
+  if ((ins & ~kArmDispMask) == kArmJmp)
+    return -1;
+  if ((ins & ~kArmDispMask) == kArmCall)
+    return -1;
+  if ((ins & kArmAdrMask) == kArmAdr)
+    return -1;
+  if ((ins & kArmAdrpMask) == kArmAdrp)
+    return -1;
+  if ((ins & kArmLdrPcMask) == kArmLdrPc)
+    return -1;
+  if ((ins & kArmLdrswPcMask) == kArmLdrswPc)
+    return -1;
+  if ((ins & kArmPrfmPcMask) == kArmPrfmPc)
+    return -1;
   return 4;
 #elif defined(__x86_64__) /* !__aarch64__ */
   struct XedDecodedInst x;
   unassert(!DecodeInstruction(&x, p, 15, XED_MODE_LONG));
 #ifndef NDEBUG
-  if (ClassifyOp(x.op.rde) == kOpBranching) return -1;
-  if (UsesStaticMemory(x.op.rde)) return -1;
+  if (ClassifyOp(x.op.rde) == kOpBranching)
+    return -1;
+  if (UsesStaticMemory(x.op.rde))
+    return -1;
 #endif /* NDEBUG */
   return x.length;
 #else  /* !__x86_64__ */
@@ -1576,9 +1584,11 @@ static long GetInstructionLength(u8 *p) {
 static long GetMicroOpLengthImpl(void *uop) {
   long k, n = 0;
   for (;;) {
-    if (IsRet((u8 *)uop + n)) return n;
+    if (IsRet((u8 *)uop + n))
+      return n;
     k = GetInstructionLength((u8 *)uop + n);
-    if (k == -1) return -1;
+    if (k == -1)
+      return -1;
     n += k;
   }
 }
@@ -1595,7 +1605,8 @@ static long GetMicroOpLength(void *uop) {
   hash = ((uintptr_t)uop * 0x9e3779b1u) >> 16;
   do {
     i = (hash + step * (step + 1) / 2) & (kMaxOps - 1);
-    if (ops[i] == uop) return len[i];
+    if (ops[i] == uop)
+      return len[i];
     ++step;
   } while (ops[i]);
   res = GetMicroOpLengthImpl(uop);
@@ -2096,7 +2107,8 @@ static unsigned JitterImpl(P, const char *fmt, va_list va, unsigned k,
  */
 void Jitter(P, const char *fmt, ...) {
   va_list va;
-  if (!IsMakingPath(m)) return;
+  if (!IsMakingPath(m))
+    return;
   va_start(va, fmt);
   JitterImpl(A, fmt, va, 0, 0);
   unassert(!i);

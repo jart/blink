@@ -9,7 +9,6 @@
 #include <sys/statvfs.h>
 #include <sys/time.h>
 #include <termios.h>
-
 #include "blink/linux.h"
 
 int UnXlatSiCode(int, int);

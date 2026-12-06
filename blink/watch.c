@@ -17,10 +17,8 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/watch.h"
-
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/debug.h"
 #include "blink/endian.h"
 #include "blink/machine.h"
@@ -57,10 +55,12 @@ ssize_t IsAtWatchpoint(struct Watchpoints *wps, struct Machine *m) {
   i64 oldip;
   bool hasop;
   struct XedDecodedInst x;
-  if (!wps->i) return -1;
+  if (!wps->i)
+    return -1;
   hasop = !GetInstruction(m, GetPc(m), &x) && x.op.has_modrm;
   for (i = wps->i; i--;) {
-    if (wps->p[i].disable) continue;
+    if (wps->p[i].disable)
+      continue;
     oldip = m->ip;
     m->ip += Oplength(x.op.rde);
     if ((hasop && !IsModrmRegister(x.op.rde) &&

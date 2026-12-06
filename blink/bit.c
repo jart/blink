@@ -59,7 +59,8 @@ void OpBit(P) {
     v = MaskAddress(Eamode(rde), ComputeAddress(A) + bitdisp);
     p = ReserveAddress(m, v, 1 << w, op != 4);
   }
-  if (Lock(rde)) LockBus(p);
+  if (Lock(rde))
+    LockBus(p);
   y = 1;
   y <<= bit;
   if (Lock(rde)) {
@@ -84,5 +85,6 @@ void OpBit(P) {
       OpUdImpl(m);
   }
   WriteRegisterOrMemory(rde, p, z);
-  if (Lock(rde)) UnlockBus(p);
+  if (Lock(rde))
+    UnlockBus(p);
 }

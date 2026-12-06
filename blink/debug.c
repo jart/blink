@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/debug.h"
-
 #include <errno.h>
 #include <fcntl.h>
 #include <setjmp.h>
@@ -27,7 +26,6 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/builtin.h"
 #include "blink/bus.h"
@@ -82,7 +80,8 @@ const char *GetBlinkBacktrace(void) {
   APPEND("blink backtrace");
   while (unw_step(&cursor) > 0) {
     unw_get_reg(&cursor, UNW_REG_IP, &pc);
-    if (!pc) break;
+    if (!pc)
+      break;
     APPEND("\n\t%lx ", pc);
     if (unw_get_proc_name(&cursor, sym, sizeof(sym), &offset) == 0) {
       APPEND("%s+%ld", sym, offset);
@@ -173,13 +172,15 @@ static int AppendDwarfBacktrace(struct Machine *m, char *b, int o, int n) {
   precise = true;
   UnwindGetMachineRegs(m, &regs);
   for (i = 0; i < MAX_BACKTRACE_LINES; ++i) {
-    if (i) APPEND("\n\t");
+    if (i)
+      APPEND("\n\t");
     rp = regs.r[UNWIND_RIP];
     sp = regs.r[UNWIND_RSP];
     bp = regs.r[UNWIND_RBP];
     sym = DisFindSym(d, precise ? rp : rp - 1);
     rc = UnwindStep(d, &regs, &precise, ReadGuestSafely, m, &frame);
-    if (frame.trampoline) sym = DisFindSym(d, rp);
+    if (frame.trampoline)
+      sym = DisFindSym(d, rp);
     APPEND("%012" PRIx64 " %012" PRIx64 " %s", frame.cfa ? frame.cfa : bp, rp,
            sym != -1 ? d->syms.p[sym].name : "UNKNOWN");
     if (sym != -1 && rp != d->syms.p[sym].addr) {
@@ -193,7 +194,8 @@ static int AppendDwarfBacktrace(struct Machine *m, char *b, int o, int n) {
     } else if (rc == kUnwindError) {
       APPEND(" [UNWIND FAILED]");
     }
-    if (rc <= 0) break;
+    if (rc <= 0)
+      break;
   }
   return o;
 }
@@ -291,7 +293,8 @@ const char *GetBacktrace(struct Machine *m) {
   char kAlignmentMask[] = {3, 3, 15};
 #endif
 
-  if (!m) return "<machine state unavailable>";
+  if (!m)
+    return "<machine state unavailable>";
 
   BEGIN_NO_PAGE_FAULTS;
 
@@ -343,14 +346,16 @@ const char *GetBacktrace(struct Machine *m) {
     i = 0;
   }
   for (; i < MAX_BACKTRACE_LINES;) {
-    if (i) APPEND("\n\t");
+    if (i)
+      APPEND("\n\t");
     sym = DisFindSym(m->system->dis, rp);
     APPEND("%012" PRIx64 " %012" PRIx64 " %s", m->ss.base + bp, rp,
            sym != -1 ? m->system->dis->syms.p[sym].name : "UNKNOWN");
     if (sym != -1 && rp != m->system->dis->syms.p[sym].addr) {
       APPEND("+%#" PRIx64 "", rp - m->system->dis->syms.p[sym].addr);
     }
-    if (!bp) break;
+    if (!bp)
+      break;
     if (bp < sp) {
       APPEND(" [STRAY]");
     } else if (bp - sp <= 0x1000) {
@@ -360,7 +365,8 @@ const char *GetBacktrace(struct Machine *m) {
       APPEND(" [MISALIGN]");
     }
     ++i;
-    if (((m->ss.base + bp) & 0xfff) > 0xff0) break;
+    if (((m->ss.base + bp) & 0xfff) > 0xff0)
+      break;
     if (!(r = SpyAddress(m, m->ss.base + bp))) {
       APPEND(" [CORRUPT FRAME POINTER]");
       break;

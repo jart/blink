@@ -35,23 +35,33 @@ void TestDataSeemsRandom(void) {
   for (i = 0; i < TRIES; ++i) {
     unsigned char x[BYTES] = {0};
     rc = syscall(SYS_getrandom, x, BYTES, 0);
-    if (rc == -1) exit(1);
-    if (rc != BYTES) exit(2);
+    if (rc == -1)
+      exit(1);
+    if (rc != BYTES)
+      exit(2);
     for (haszero = j = 0; j < BYTES; ++j) {
-      if (!x[j]) haszero = 1;
+      if (!x[j])
+        haszero = 1;
     }
-    if (haszero) ++fails;
+    if (haszero)
+      ++fails;
   }
-  if (fails >= TRIES) exit(3);
+  if (fails >= TRIES)
+    exit(3);
 }
 
 void TestApi(void) {
   long x;
-  if (syscall(SYS_getrandom, 0, 0, 0) != 0) exit(4);
-  if (syscall(SYS_getrandom, (void *)-1, 1, 0) != -1) exit(5);
-  if (errno != EFAULT) exit(6);
-  if (syscall(SYS_getrandom, &x, sizeof(x), -1) != -1) exit(7);
-  if (errno != EINVAL) exit(8);
+  if (syscall(SYS_getrandom, 0, 0, 0) != 0)
+    exit(4);
+  if (syscall(SYS_getrandom, (void *)-1, 1, 0) != -1)
+    exit(5);
+  if (errno != EFAULT)
+    exit(6);
+  if (syscall(SYS_getrandom, &x, sizeof(x), -1) != -1)
+    exit(7);
+  if (errno != EINVAL)
+    exit(8);
 }
 
 int main(int argc, char *argv[]) {

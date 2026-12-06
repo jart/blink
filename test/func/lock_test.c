@@ -16,7 +16,8 @@ static void Lock(void) {
   int x;
   for (;;) {
     x = atomic_exchange_explicit(&lock, 1, memory_order_acquire);
-    if (!x) break;
+    if (!x)
+      break;
   }
 }
 

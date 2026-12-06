@@ -22,7 +22,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/assert.h"
 #include "blink/debug.h"
 #include "blink/endian.h"

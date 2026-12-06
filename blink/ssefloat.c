@@ -18,7 +18,6 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <math.h>
 #include <string.h>
-
 #include "blink/builtin.h"
 #include "blink/endian.h"
 #include "blink/flags.h"
@@ -263,7 +262,8 @@ void OpSqrtpsd(P) {
       u[1].i = Read32(p + 1 * 4);
       u[2].i = Read32(p + 2 * 4);
       u[3].i = Read32(p + 3 * 4);
-      for (i = 0; i < 4; ++i) u[i].f = sqrtf(u[i].f);
+      for (i = 0; i < 4; ++i)
+        u[i].f = sqrtf(u[i].f);
       p = XmmRexrReg(m, rde);
       Write32(p + 0 * 4, u[0].i);
       Write32(p + 1 * 4, u[1].i);
@@ -278,7 +278,8 @@ void OpSqrtpsd(P) {
       p = GetModrmRegisterXmmPointerRead16(A);
       u[0].i = Read32(p + 0 * 8);
       u[1].i = Read32(p + 1 * 8);
-      for (i = 0; i < 2; ++i) u[i].f = sqrt(u[i].f);
+      for (i = 0; i < 2; ++i)
+        u[i].f = sqrt(u[i].f);
       p = XmmRexrReg(m, rde);
       Write32(p + 0 * 8, u[0].i);
       Write32(p + 1 * 8, u[1].i);
@@ -315,7 +316,8 @@ void OpRsqrtps(P) {
     u[1].i = Read32(p + 1 * 4);
     u[2].i = Read32(p + 2 * 4);
     u[3].i = Read32(p + 3 * 4);
-    for (i = 0; i < 4; ++i) u[i].f = 1.f / sqrtf(u[i].f);
+    for (i = 0; i < 4; ++i)
+      u[i].f = 1.f / sqrtf(u[i].f);
     p = XmmRexrReg(m, rde);
     Write32(p + 0 * 4, u[0].i);
     Write32(p + 1 * 4, u[1].i);
@@ -341,7 +343,8 @@ void OpRcpps(P) {
     u[1].i = Read32(p + 1 * 4);
     u[2].i = Read32(p + 2 * 4);
     u[3].i = Read32(p + 3 * 4);
-    for (i = 0; i < 4; ++i) u[i].f = 1.f / u[i].f;
+    for (i = 0; i < 4; ++i)
+      u[i].f = 1.f / u[i].f;
     p = XmmRexrReg(m, rde);
     Write32(p + 0 * 4, u[0].i);
     Write32(p + 1 * 4, u[1].i);

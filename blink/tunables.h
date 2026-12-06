@@ -1,7 +1,6 @@
 #ifndef BLINK_TUNABLES_H_
 #define BLINK_TUNABLES_H_
 #include <stdint.h>
-
 #include "blink/builtin.h"
 
 #define BLINK_MAJOR 1

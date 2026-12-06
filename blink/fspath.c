@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/fspath.h"
-
 #include <stdlib.h>
 #include <string.h>
 
@@ -32,7 +31,8 @@ char *JoinPath(const char *x, const char *y) {
   }
   n = strlen(x);
   m = strlen(y);
-  if (!(z = (char *)malloc(n + 1 + m + 1))) return 0;
+  if (!(z = (char *)malloc(n + 1 + m + 1)))
+    return 0;
   memcpy(z, x, n);
   p = z + n;
   if (x[n - 1] != '/') {

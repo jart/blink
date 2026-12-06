@@ -20,7 +20,6 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/atomic.h"
 #include "blink/debug.h"
@@ -57,7 +56,8 @@ static int CloseFds(struct Dll *fds) {
 }
 
 static int FinishClose(struct Machine *m, int rc) {
-  if (rc == -1 && errno == EINTR && !CheckInterrupt(m, true)) rc = 0;
+  if (rc == -1 && errno == EINTR && !CheckInterrupt(m, true))
+    rc = 0;
   return rc;
 }
 
@@ -68,7 +68,8 @@ int SysClose(struct Machine *m, i32 fildes) {
     dll_remove(&m->system->fds.list, &fd->elem);
   }
   UNLOCK(&m->system->fds.lock);
-  if (!fd) return -1;
+  if (!fd)
+    return -1;
   return FinishClose(m, CloseFd(fd));
 }
 

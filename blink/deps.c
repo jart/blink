@@ -63,7 +63,8 @@ static int CrawlFlags(struct Machine *m,  //
       pc += m->xedd->op.disp;
     } else if (IsConditionalJump(m->xedd->op.rde)) {
       need |= CrawlFlags(m, pc + m->xedd->op.disp, myflags, look, depth + 1);
-      if (need == -1) return -1;
+      if (need == -1)
+        return -1;
     } else if (ClassifyOp(m->xedd->op.rde) != kOpNormal) {
       WriteCod("/\tspeculated abnormal op at %" PRIx64 "\n", place);
       return -1;

@@ -21,7 +21,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/assert.h"
 #include "blink/bus.h"
 #include "blink/endian.h"
@@ -139,7 +138,8 @@ static void FormatEndPage(struct Machine *m, struct MapMaker *u, i64 end) {
   char size[16];
   bool isreading, iswriting, isexecuting, isfault;
   u->t = false;
-  if (u->lines++) APPEND("\n");
+  if (u->lines++)
+    APPEND("\n");
   isexecuting = m->xedd && MAX(u->start, m->ip) <
                                MIN(m->ip + Oplength(m->xedd->op.rde), end);
   isreading =
@@ -152,9 +152,12 @@ static void FormatEndPage(struct Machine *m, struct MapMaker *u, i64 end) {
        MAX(u->start, Read64(m->sp)) < MIN(Read64(m->sp) + 8, end));
   isfault = MAX(u->start, m->faultaddr) < MIN(m->faultaddr + 1, end);
   if (g_high.enabled) {
-    if (isexecuting) APPEND("\033[7m");
-    if (isreading) APPEND("\033[1m");
-    if (iswriting) APPEND("\033[31m");
+    if (isexecuting)
+      APPEND("\033[7m");
+    if (isreading)
+      APPEND("\033[1m");
+    if (iswriting)
+      APPEND("\033[31m");
   }
   APPEND("%012" PRIx64 "-%012" PRIx64, u->start, end - 1);
   if (g_high.enabled && (isreading || iswriting || isexecuting)) {
@@ -218,7 +221,8 @@ char *FormatPml4t(struct Machine *m) {
   struct MapMaker u = {.b = b};
   u16 range[][2] = {{256, 512}, {0, 256}};
   b[0] = 0;
-  if (m->mode.omode != XED_MODE_LONG) return b;
+  if (m->mode.omode != XED_MODE_LONG)
+    return b;
   unassert(m->system->cr3);
   pd[0] = GetPt(m, m->system->cr3, true);
   for (i = 0; i < ARRAYLEN(range); ++i) {
@@ -227,7 +231,8 @@ char *FormatPml4t(struct Machine *m) {
       a[1] = a[2] = a[3] = 0;
       entry = LoadPte(pd[0] + a[0] * 8);
       if (!(entry & PAGE_V)) {
-        if (u.t) FormatEndPage(m, &u, MakeAddress(a));
+        if (u.t)
+          FormatEndPage(m, &u, MakeAddress(a));
       } else if (entry & PAGE_PS) {
         FormatPdeOrPte(m, &u, entry, a, 1 << 27);
       } else {
@@ -236,7 +241,8 @@ char *FormatPml4t(struct Machine *m) {
           a[2] = a[3] = 0;
           entry = LoadPte(pd[1] + a[1] * 8);
           if (!(entry & PAGE_V)) {
-            if (u.t) FormatEndPage(m, &u, MakeAddress(a));
+            if (u.t)
+              FormatEndPage(m, &u, MakeAddress(a));
           } else if (entry & PAGE_PS) {
             FormatPdeOrPte(m, &u, entry, a, 1 << 18);
           } else {
@@ -245,7 +251,8 @@ char *FormatPml4t(struct Machine *m) {
               a[3] = 0;
               entry = LoadPte(pd[2] + a[2] * 8);
               if (!(entry & PAGE_V)) {
-                if (u.t) FormatEndPage(m, &u, MakeAddress(a));
+                if (u.t)
+                  FormatEndPage(m, &u, MakeAddress(a));
               } else if (entry & PAGE_PS) {
                 FormatPdeOrPte(m, &u, entry, a, 1 << 9);
               } else {
@@ -253,7 +260,8 @@ char *FormatPml4t(struct Machine *m) {
                 do {
                   entry = LoadPte(pd[3] + a[3] * 8);
                   if (~entry & PAGE_V) {
-                    if (u.t) FormatEndPage(m, &u, MakeAddress(a));
+                    if (u.t)
+                      FormatEndPage(m, &u, MakeAddress(a));
                   } else {
                     FormatPdeOrPte(m, &u, entry, a, 1);
                   }

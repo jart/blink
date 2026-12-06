@@ -23,7 +23,6 @@
 #include <sys/mman.h>
 #include <sys/param.h>
 #include <sys/statvfs.h>
-
 #include "blink/endian.h"
 #include "blink/errno.h"
 #include "blink/linux.h"
@@ -52,64 +51,88 @@ struct FsId {
 static unsigned long XlatStatvfsFlags(unsigned long flags) {
   unsigned long res = 0;
 #ifdef MNT_RDONLY
-  if ((flags & MNT_RDONLY) == MNT_RDONLY) res |= ST_RDONLY_LINUX;
+  if ((flags & MNT_RDONLY) == MNT_RDONLY)
+    res |= ST_RDONLY_LINUX;
 #elif defined(ST_RDONLY)
-  if ((flags & ST_RDONLY) == ST_RDONLY) res |= ST_RDONLY_LINUX;
+  if ((flags & ST_RDONLY) == ST_RDONLY)
+    res |= ST_RDONLY_LINUX;
 #endif
 #ifdef MNT_NOSUID
-  if ((flags & MNT_NOSUID) == MNT_NOSUID) res |= ST_NOSUID_LINUX;
+  if ((flags & MNT_NOSUID) == MNT_NOSUID)
+    res |= ST_NOSUID_LINUX;
 #elif defined(ST_NOSUID)
-  if ((flags & ST_NOSUID) == ST_NOSUID) res |= ST_NOSUID_LINUX;
+  if ((flags & ST_NOSUID) == ST_NOSUID)
+    res |= ST_NOSUID_LINUX;
 #endif
 #ifdef MNT_NODEV
-  if ((flags & MNT_NODEV) == MNT_NODEV) res |= ST_NODEV_LINUX;
+  if ((flags & MNT_NODEV) == MNT_NODEV)
+    res |= ST_NODEV_LINUX;
 #elif defined(ST_NODEV)
-  if ((flags & ST_NODEV) == ST_NODEV) res |= ST_NODEV_LINUX;
+  if ((flags & ST_NODEV) == ST_NODEV)
+    res |= ST_NODEV_LINUX;
 #endif
 #ifdef MNT_NOEXEC
-  if ((flags & MNT_NOEXEC) == MNT_NOEXEC) res |= ST_NOEXEC_LINUX;
+  if ((flags & MNT_NOEXEC) == MNT_NOEXEC)
+    res |= ST_NOEXEC_LINUX;
 #elif defined(ST_NOEXEC)
-  if ((flags & ST_NOEXEC) == ST_NOEXEC) res |= ST_NOEXEC_LINUX;
+  if ((flags & ST_NOEXEC) == ST_NOEXEC)
+    res |= ST_NOEXEC_LINUX;
 #endif
 #ifdef MNT_SYNCHRONOUS
-  if ((flags & MNT_SYNCHRONOUS) == MNT_SYNCHRONOUS) res |= ST_SYNCHRONOUS_LINUX;
+  if ((flags & MNT_SYNCHRONOUS) == MNT_SYNCHRONOUS)
+    res |= ST_SYNCHRONOUS_LINUX;
 #elif defined(ST_SYNCHRONOUS)
-  if ((flags & ST_SYNCHRONOUS) == ST_SYNCHRONOUS) res |= ST_SYNCHRONOUS_LINUX;
+  if ((flags & ST_SYNCHRONOUS) == ST_SYNCHRONOUS)
+    res |= ST_SYNCHRONOUS_LINUX;
 #endif
 #ifdef MNT_NOATIME
-  if ((flags & MNT_NOATIME) == MNT_NOATIME) res |= ST_NOATIME_LINUX;
+  if ((flags & MNT_NOATIME) == MNT_NOATIME)
+    res |= ST_NOATIME_LINUX;
 #elif defined(ST_NOATIME)
-  if ((flags & ST_NOATIME) == ST_NOATIME) res |= ST_NOATIME_LINUX;
+  if ((flags & ST_NOATIME) == ST_NOATIME)
+    res |= ST_NOATIME_LINUX;
 #endif
 #ifdef MNT_RELATIME
-  if ((flags & MNT_RELATIME) == MNT_RELATIME) res |= ST_RELATIME_LINUX;
+  if ((flags & MNT_RELATIME) == MNT_RELATIME)
+    res |= ST_RELATIME_LINUX;
 #elif defined(ST_RELATIME)
-  if ((flags & ST_RELATIME) == ST_RELATIME) res |= ST_RELATIME_LINUX;
+  if ((flags & ST_RELATIME) == ST_RELATIME)
+    res |= ST_RELATIME_LINUX;
 #endif
 #ifdef MNT_APPEND
-  if ((flags & MNT_APPEND) == MNT_APPEND) res |= ST_APPEND_LINUX;
+  if ((flags & MNT_APPEND) == MNT_APPEND)
+    res |= ST_APPEND_LINUX;
 #elif defined(ST_APPEND)
-  if ((flags & ST_APPEND) == ST_APPEND) res |= ST_APPEND_LINUX;
+  if ((flags & ST_APPEND) == ST_APPEND)
+    res |= ST_APPEND_LINUX;
 #endif
 #ifdef MNT_IMMUTABLE
-  if ((flags & MNT_IMMUTABLE) == MNT_IMMUTABLE) res |= ST_IMMUTABLE_LINUX;
+  if ((flags & MNT_IMMUTABLE) == MNT_IMMUTABLE)
+    res |= ST_IMMUTABLE_LINUX;
 #elif defined(ST_IMMUTABLE)
-  if ((flags & ST_IMMUTABLE) == ST_IMMUTABLE) res |= ST_IMMUTABLE_LINUX;
+  if ((flags & ST_IMMUTABLE) == ST_IMMUTABLE)
+    res |= ST_IMMUTABLE_LINUX;
 #endif
 #ifdef MNT_MANDLOCK
-  if ((flags & MNT_MANDLOCK) == MNT_MANDLOCK) res |= ST_MANDLOCK_LINUX;
+  if ((flags & MNT_MANDLOCK) == MNT_MANDLOCK)
+    res |= ST_MANDLOCK_LINUX;
 #elif defined(ST_MANDLOCK)
-  if ((flags & ST_MANDLOCK) == ST_MANDLOCK) res |= ST_MANDLOCK_LINUX;
+  if ((flags & ST_MANDLOCK) == ST_MANDLOCK)
+    res |= ST_MANDLOCK_LINUX;
 #endif
 #ifdef MNT_NODIRATIME
-  if ((flags & MNT_NODIRATIME) == MNT_NODIRATIME) res |= ST_NODIRATIME_LINUX;
+  if ((flags & MNT_NODIRATIME) == MNT_NODIRATIME)
+    res |= ST_NODIRATIME_LINUX;
 #elif defined(ST_NODIRATIME)
-  if ((flags & ST_NODIRATIME) == ST_NODIRATIME) res |= ST_NODIRATIME_LINUX;
+  if ((flags & ST_NODIRATIME) == ST_NODIRATIME)
+    res |= ST_NODIRATIME_LINUX;
 #endif
 #ifdef MNT_WRITE
-  if ((flags & MNT_WRITE) == MNT_WRITE) res |= ST_WRITE_LINUX;
+  if ((flags & MNT_WRITE) == MNT_WRITE)
+    res |= ST_WRITE_LINUX;
 #elif defined(ST_WRITE)
-  if ((flags & ST_WRITE) == ST_WRITE) res |= ST_WRITE_LINUX;
+  if ((flags & ST_WRITE) == ST_WRITE)
+    res |= ST_WRITE_LINUX;
 #endif
   return res;
 }
@@ -218,7 +241,8 @@ static int SysStatfsImpl(struct Machine *m, uintptr_t arg, i64 addr,
   int rc;
   struct statfs vfs;
   struct statfs_linux sf;
-  if (!IsValidMemory(m, addr, sizeof(sf), PROT_WRITE)) return efault();
+  if (!IsValidMemory(m, addr, sizeof(sf), PROT_WRITE))
+    return efault();
   RESTARTABLE(rc = thunk(arg, &vfs));
   if (rc != -1) {
     XlatStatvfsToLinux(&sf, &vfs);
@@ -238,7 +262,8 @@ static int SysStatfsImpl(struct Machine *m, uintptr_t arg, i64 addr,
   int rc;
   struct statvfs vfs;
   struct statfs_linux sf;
-  if (!IsValidMemory(m, addr, sizeof(sf), PROT_WRITE)) return efault();
+  if (!IsValidMemory(m, addr, sizeof(sf), PROT_WRITE))
+    return efault();
   RESTARTABLE(rc = thunk(arg, &vfs));
   if (rc != -1) {
     XlatStatvfsToLinux(&sf, &vfs);

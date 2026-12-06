@@ -22,7 +22,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
-
 #include "blink/buffer.h"
 #include "blink/lines.h"
 #include "blink/log.h"
@@ -52,9 +51,11 @@ void PrintMessageBox(int fd, const char *msg, long tyn, long txn) {
   y = rint(tyn / 2. - h / 2.);
   memset(&b, 0, sizeof(b));
   AppendFmt(&b, "\033[%d;%dH", y++, x);
-  for (i = 0; i < w; ++i) AppendStr(&b, " ");
+  for (i = 0; i < w; ++i)
+    AppendStr(&b, " ");
   AppendFmt(&b, "\033[%d;%dH ╔", y++, x);
-  for (i = 0; i < w - 4; ++i) AppendStr(&b, "═");
+  for (i = 0; i < w - 4; ++i)
+    AppendStr(&b, "═");
   AppendStr(&b, "╗ ");
   AppendFmt(&b, "\033[%d;%dH ║  %-*s  ║ ", y++, x, w - 8, "");
   for (i = 0; i < lines->n; ++i) {
@@ -65,10 +66,12 @@ void PrintMessageBox(int fd, const char *msg, long tyn, long txn) {
   FreeLines(lines);
   AppendFmt(&b, "\033[%d;%dH ║  %-*s  ║ ", y++, x, w - 8, "");
   AppendFmt(&b, "\033[%d;%dH ╚", y++, x);
-  for (i = 0; i < w - 4; ++i) AppendStr(&b, "═");
+  for (i = 0; i < w - 4; ++i)
+    AppendStr(&b, "═");
   AppendStr(&b, "╝ ");
   AppendFmt(&b, "\033[%d;%dH", y++, x);
-  for (i = 0; i < w; ++i) AppendStr(&b, " ");
+  for (i = 0; i < w; ++i)
+    AppendStr(&b, " ");
   AppendFmt(&b, "\033[%ld;%ldH", tyn, txn);
   UninterruptibleWrite(fd, b.p, b.i);
   free(b.p);

@@ -18,7 +18,6 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/macros.h"
 #include "blink/types.h"
 #include "blink/util.h"
@@ -57,7 +56,8 @@
 long Magikarp(u8 *p, long n) {
   u8 *q;
   long h, i;
-  if (n < 2) return n;
+  if (n < 2)
+    return n;
   q = (u8 *)malloc(3 + n + 4);
   q[0] = p[0];
   q[1] = p[0];

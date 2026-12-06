@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/vfs.h"
-
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -25,7 +24,6 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
-
 #include "blink/assert.h"
 #include "blink/atomic.h"
 #include "blink/devfs.h"
@@ -2278,7 +2276,8 @@ static int VfsMapSplit(struct VfsMap *map, void *addr, size_t len,
   if ((uintptr_t)map->addr + map->len > (uintptr_t)addr &&
       (uintptr_t)map->addr < (uintptr_t)addr) {
     l = (struct VfsMap *)malloc(sizeof(*l));
-    if (!l) return enomem();
+    if (!l)
+      return enomem();
     l->addr = map->addr;
     l->len = (uintptr_t)addr - (uintptr_t)map->addr;
     l->offset = map->offset;
@@ -2331,7 +2330,8 @@ static int VfsMapListExtractAffectedRange(struct Dll **maps, void *addr,
   while (e && (map = VFS_MAP_CONTAINER(e)) &&
          VfsMemoryRangeOverlap(map->addr, map->len, addr, len)) {
     newmap = (struct VfsMap *)malloc(sizeof(*newmap));
-    if (!newmap) return enomem();
+    if (!newmap)
+      return enomem();
     newmap->addr = map->addr;
     newmap->len = map->len;
     newmap->offset = map->offset;

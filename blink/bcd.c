@@ -73,7 +73,8 @@ relegated void OpAas(P) {
 
 relegated void OpAam(P) {
   u8 imm = m->xedd->op.uimm0;
-  if (!imm) RaiseDivideError(m);
+  if (!imm)
+    RaiseDivideError(m);
   m->ah = m->al / imm;
   m->al = m->al % imm;
   BcdFlags(m, 0, 0);

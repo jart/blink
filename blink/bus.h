@@ -2,7 +2,6 @@
 #define BLINK_MOP_H_
 #include <limits.h>
 #include <stdbool.h>
-
 #include "blink/assert.h"
 #include "blink/atomic.h"
 #include "blink/builtin.h"

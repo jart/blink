@@ -17,10 +17,8 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/breakpoint.h"
-
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/builtin.h"
 
 void PopBreakpoint(struct Breakpoints *bps) {
@@ -48,7 +46,8 @@ ssize_t PushBreakpoint(struct Breakpoints *bps, struct Breakpoint *b) {
 ssize_t IsAtBreakpoint(struct Breakpoints *bps, i64 addr) {
   int i;
   for (i = bps->i; i--;) {
-    if (bps->p[i].disable) continue;
+    if (bps->p[i].disable)
+      continue;
     if (bps->p[i].addr == addr) {
       if (bps->p[i].oneshot) {
         bps->p[i].disable = true;

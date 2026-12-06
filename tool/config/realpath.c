@@ -4,6 +4,7 @@
 
 int main(int argc, char *argv[]) {
   char path[PATH_MAX];
-  if (!realpath("/tmp", path)) return 1;
+  if (!realpath("/tmp", path))
+    return 1;
   return 0;
 }

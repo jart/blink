@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-
 #include "blink/bus.h"
 #include "blink/endian.h"
 #include "blink/machine.h"
@@ -57,7 +56,8 @@ static relegated bool IsNullSelector(u16 sel) {
 
 static relegated void ChangeMachineMode(struct Machine *m,
                                         struct XedMachineMode mode) {
-  if (memcmp(&mode, &m->mode, sizeof(mode)) == 0) return;
+  if (memcmp(&mode, &m->mode, sizeof(mode)) == 0)
+    return;
   ResetInstructionCache(m);
   SetMachineMode(m, mode);
 #ifdef HAVE_JIT
@@ -69,7 +69,8 @@ static relegated void ChangeMachineMode(struct Machine *m,
 
 static relegated void SetSegment(P, unsigned sr, u16 sel, bool jumping) {
   u64 descriptor;
-  if (sr == SREG_CS && !jumping) OpUdImpl(m);
+  if (sr == SREG_CS && !jumping)
+    OpUdImpl(m);
   if (!IsProtectedMode(m)) {
     m->seg[sr].sel = sel;
     m->seg[sr].base = sel << 4;
@@ -85,7 +86,8 @@ static relegated void SetSegment(P, unsigned sr, u16 sel, bool jumping) {
         ThrowProtectionFault(m);
         break;
       case SREG_SS:
-        if (Cpl(m) == 3) ThrowProtectionFault(m);
+        if (Cpl(m) == 3)
+          ThrowProtectionFault(m);
     }
     m->seg[sr].sel = sel;
   } else {

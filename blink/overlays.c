@@ -17,14 +17,12 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/overlays.h"
-
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/builtin.h"
 #include "blink/debug.h"
@@ -44,7 +42,8 @@ static char **g_overlays;
 
 static void FreeStrings(char **ss) {
   size_t i;
-  if (!ss) return;
+  if (!ss)
+    return;
   for (i = 0; ss[i]; ++i) {
     free(ss[i]);
   }
@@ -90,7 +89,8 @@ int SetOverlays(const char *config, bool cd_into_chroot) {
   static int once;
   bool has_real_root;
   char *path, *path2, **paths;
-  if (!config) return efault();
+  if (!config)
+    return efault();
   if (!(paths = SplitString(config, ':'))) {
     return -1;
   }
@@ -156,7 +156,8 @@ static bool IsUnrecoverableErrno(void) {
 char *OverlaysGetcwd(char *output, size_t size) {
   size_t n, m;
   char *cwd, buf[PATH_MAX];
-  if (!(cwd = (getcwd)(buf, sizeof(buf)))) return 0;
+  if (!(cwd = (getcwd)(buf, sizeof(buf))))
+    return 0;
   n = strlen(cwd);
   if (IsRestrictedRoot(g_overlays)) {
     m = strlen(g_overlays[0]);
@@ -173,7 +174,8 @@ char *OverlaysGetcwd(char *output, size_t size) {
     }
     n = strlen(cwd);
   }
-  if (n + 1 > size) return 0;
+  if (n + 1 > size)
+    return 0;
   memcpy(output, cwd, n + 1);
   return output;
 }
@@ -185,8 +187,10 @@ static int Chdir(const char *path) {
 int OverlaysChdir(const char *path) {
   size_t n, m;
   char buf[PATH_MAX];
-  if (!path) return efault();
-  if (!path[0]) return enoent();
+  if (!path)
+    return efault();
+  if (!path[0])
+    return enoent();
   if (IsRestrictedRoot(g_overlays) && path[0] == '/') {
     if (!path[1]) {
       return Chdir(g_overlays[0]);
@@ -210,8 +214,10 @@ int OverlaysOpen(int dirfd, const char *path, int flags, int mode) {
   int fd;
   size_t i;
   int err = -1;
-  if (!path) return efault();
-  if (!*path) return enoent();
+  if (!path)
+    return efault();
+  if (!*path)
+    return enoent();
   if (path[0] != '/' && path[0]) {
     return openat(dirfd, path, flags, mode);
   }
@@ -264,8 +270,10 @@ static ssize_t OverlaysGeneric(int dirfd, const char *path, void *args,
   size_t i;
   ssize_t rc;
   int err = -1;
-  if (!path) return efault();
-  if (!*path) return enoent();
+  if (!path)
+    return efault();
+  if (!*path)
+    return enoent();
   if (path[0] != '/' && path[0]) {
     return fgenericat(dirfd, path, args);
   }
@@ -488,8 +496,10 @@ static ssize_t OverlaysGeneric2(int srcdirfd, const char *srcpath, int dstdirfd,
   ssize_t i, j;
   const char *sp, *dp;
   int srccloseme, dstcloseme;
-  if (!srcpath || !dstpath) return efault();
-  if (!*srcpath || !*dstpath) return enoent();
+  if (!srcpath || !dstpath)
+    return efault();
+  if (!*srcpath || !*dstpath)
+    return enoent();
   for (j = 0; j >= 0 && g_overlays[j]; ++j) {
     if (srcpath[0] != '/' && srcpath[0]) {
       j = -2;
@@ -527,7 +537,8 @@ static ssize_t OverlaysGeneric2(int srcdirfd, const char *srcpath, int dstdirfd,
             open(g_overlays[i], O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0);
         if (dstdirfd == -1) {
           if (IsUnrecoverableErrno()) {
-            if (srccloseme != -1) close(srccloseme);
+            if (srccloseme != -1)
+              close(srccloseme);
             return -1;
           } else {
             LOGF("bad overlay %s: %s", g_overlays[i], DescribeHostErrno(errno));
@@ -536,20 +547,25 @@ static ssize_t OverlaysGeneric2(int srcdirfd, const char *srcpath, int dstdirfd,
         }
       }
       if ((rc = fgenericat(srcdirfd, sp, dstdirfd, dp, args)) != -1) {
-        if (dstcloseme != -1) close(dstcloseme);
-        if (srccloseme != -1) close(srccloseme);
+        if (dstcloseme != -1)
+          close(dstcloseme);
+        if (srccloseme != -1)
+          close(srccloseme);
         return rc;
       }
       if (err == -1) {
         err = errno;
       }
-      if (dstcloseme != -1) close(dstcloseme);
+      if (dstcloseme != -1)
+        close(dstcloseme);
       if (errno != ENOENT && errno != ENOTDIR) {
-        if (srccloseme != -1) close(srccloseme);
+        if (srccloseme != -1)
+          close(srccloseme);
         return -1;
       }
     }
-    if (srccloseme != -1) close(srccloseme);
+    if (srccloseme != -1)
+      close(srccloseme);
   }
   unassert(err != -1);
   errno = err;

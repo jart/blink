@@ -21,7 +21,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
-
 #include "blink/assert.h"
 #include "blink/biosrom.h"
 #include "blink/bus.h"
@@ -166,7 +165,8 @@ static bool HasOutdatedPageLocks(struct Machine *m) {
 void CollectPageLocks(struct Machine *m) {
   if (HasOutdatedPageLocks(m)) {
     LOCK(&m->system->pagelocks_lock);
-    do ReleasePageLock(m->pagelocks.p[--m->pagelocks.i].pslot);
+    do
+      ReleasePageLock(m->pagelocks.p[--m->pagelocks.i].pslot);
     while (HasOutdatedPageLocks(m));
     unassert(!pthread_cond_broadcast(&m->system->pagelocks_cond));
     UNLOCK(&m->system->pagelocks_lock);
@@ -207,9 +207,11 @@ TryAgain:
     table = entry;
     index = (page >> level) & 511;
     pslot = GetPageAddress(m->system, table, level == 39) + index * 8;
-    if (!pslot) goto MapError;
+    if (!pslot)
+      goto MapError;
     entry = LoadPte(pslot);
-    if (!(entry & PAGE_V)) goto MapError;
+    if (!(entry & PAGE_V))
+      goto MapError;
     if (m->metal) {
       entry &= ~(u64)(PAGE_RSRV | PAGE_HOST | PAGE_MAP | PAGE_GROW | PAGE_MUG |
                       PAGE_FILE);
@@ -297,12 +299,14 @@ u8 *LookupAddress2(struct Machine *m, i64 virt, u64 mask, u64 need) {
 
 u8 *LookupAddress(struct Machine *m, i64 virt) {
   u64 need = 0;
-  if (Cpl(m) == 3) need = PAGE_U;
+  if (Cpl(m) == 3)
+    need = PAGE_U;
   return LookupAddress2(m, virt, need, need);
 }
 
 flattencalls u8 *GetAddress(struct Machine *m, i64 v) {
-  if (HasLinearMapping()) return ToHost(v);
+  if (HasLinearMapping())
+    return ToHost(v);
   return LookupAddress(m, v);
 }
 
@@ -328,7 +332,8 @@ u8 *SpyAddress(struct Machine *m, i64 virt) {
 
 u8 *ResolveAddress(struct Machine *m, i64 v) {
   u8 *r;
-  if ((r = GetAddress(m, v))) return r;
+  if ((r = GetAddress(m, v)))
+    return r;
   ThrowSegmentationFault(m, v);
 }
 
@@ -373,7 +378,8 @@ int VirtualCopy(struct Machine *m, i64 v, char *r, u64 n, bool d) {
   k = 4096 - (v & 4095);
   while (n) {
     k = MIN(k, n);
-    if (!(p = LookupAddress(m, v))) return -1;
+    if (!(p = LookupAddress(m, v)))
+      return -1;
     if (d) {
       memcpy(r, p, k);
     } else if (!IsRomAddress(m, p)) {
@@ -392,7 +398,8 @@ int CopyFromUser(struct Machine *m, void *dst, i64 src, u64 n) {
 }
 
 int CopyFromUserRead(struct Machine *m, void *dst, i64 addr, u64 n) {
-  if (CopyFromUser(m, dst, addr, n) == -1) return -1;
+  if (CopyFromUser(m, dst, addr, n) == -1)
+    return -1;
   SetReadAddr(m, addr, n);
   return 0;
 }
@@ -402,7 +409,8 @@ int CopyToUser(struct Machine *m, i64 dst, void *src, u64 n) {
 }
 
 int CopyToUserWrite(struct Machine *m, i64 addr, void *src, u64 n) {
-  if (CopyToUser(m, addr, src, n) == -1) return -1;
+  if (CopyToUser(m, addr, src, n) == -1)
+    return -1;
   SetWriteAddr(m, addr, n);
   return 0;
 }
@@ -442,7 +450,8 @@ u8 *ReserveAddress(struct Machine *m, i64 v, size_t n, bool writable) {
   }
   if ((v & 4095) + n <= 4096) {
     if ((res = LookupAddress2(m, v, mask, need))) {
-      if (!IsRomAddress(m, res)) return res;
+      if (!IsRomAddress(m, res))
+        return res;
       p1 = res;
       m->stashaddr = v;
       m->opcache->stashsize = n;
@@ -485,8 +494,10 @@ static u8 *AccessRam2(struct Machine *m, i64 v, size_t n, void *p[2], u8 *tmp,
   unassert(n <= 4096);
   if ((v & 4095) + n <= 4096) {
     a = ResolveAddress(m, v);
-    if (!protect_rom || !IsRomAddress(m, a)) return a;
-    if (copy) memcpy(tmp, a, n);
+    if (!protect_rom || !IsRomAddress(m, a))
+      return a;
+    if (copy)
+      memcpy(tmp, a, n);
     return tmp;
   }
   STATISTIC(++page_overlaps);
@@ -500,8 +511,10 @@ static u8 *AccessRam2(struct Machine *m, i64 v, size_t n, void *p[2], u8 *tmp,
     memcpy(tmp + k, b, n - k);
   }
   if (protect_rom) {
-    if (IsRomAddress(m, a)) a = NULL;
-    if (IsRomAddress(m, b)) b = NULL;
+    if (IsRomAddress(m, a))
+      a = NULL;
+    if (IsRomAddress(m, b))
+      b = NULL;
   }
   p[0] = a;
   p[1] = b;
@@ -524,7 +537,8 @@ u8 *BeginStore(struct Machine *m, i64 v, size_t n, void *p[2], u8 *b) {
 }
 
 u8 *BeginStoreNp(struct Machine *m, i64 v, size_t n, void *p[2], u8 *b) {
-  if (!v) return NULL;
+  if (!v)
+    return NULL;
   return BeginStore(m, v, n, p, b);
 }
 
@@ -538,7 +552,8 @@ u8 *BeginLoadStore(struct Machine *m, i64 v, size_t n, void *p[2], u8 *b) {
 void EndStore(struct Machine *m, i64 v, size_t n, void *p[2], u8 *b) {
   unsigned k;
   unassert(n <= 4096);
-  if ((v & 4095) + n <= 4096) return;
+  if ((v & 4095) + n <= 4096)
+    return;
   k = 4096;
   k -= v & 4095;
   unassert(n > k);
@@ -548,13 +563,16 @@ void EndStore(struct Machine *m, i64 v, size_t n, void *p[2], u8 *b) {
   memcpy(p[0], b, k);
   memcpy(p[1], b + k, n - k);
 #else
-  if (p[0]) memcpy(p[0], b, k);
-  if (p[1]) memcpy(p[1], b + k, n - k);
+  if (p[0])
+    memcpy(p[0], b, k);
+  if (p[1])
+    memcpy(p[1], b + k, n - k);
 #endif
 }
 
 void EndStoreNp(struct Machine *m, i64 v, size_t n, void *p[2], u8 *b) {
-  if (v) EndStore(m, v, n, p, b);
+  if (v)
+    EndStore(m, v, n, p, b);
 }
 
 void *AddToFreeList(struct Machine *m, void *mem) {
@@ -581,13 +599,16 @@ void *Schlep(struct Machine *m, i64 addr, size_t size, u64 mask, u64 need) {
   char *copy;
   size_t have;
   void *res, *page;
-  if (!size) return 0;
-  if (!(page = LookupAddress2(m, addr, mask, need))) return 0;
+  if (!size)
+    return 0;
+  if (!(page = LookupAddress2(m, addr, mask, need)))
+    return 0;
   have = 4096 - (addr & 4095);
   if (size <= have) {
     res = page;
   } else {
-    if (!(copy = (char *)malloc(size))) return 0;
+    if (!(copy = (char *)malloc(size)))
+      return 0;
     memcpy(copy, page, have);
     for (; have < size; have += 4096) {
       if (!(page = LookupAddress2(m, addr + have, mask, need))) {
@@ -624,22 +645,27 @@ char *LoadStr(struct Machine *m, i64 addr) {
   size_t have;
   char *copy, *page, *p;
   have = 4096 - (addr & 4095);
-  if (!addr) return 0;
-  if (!(page = (char *)LookupAddress2(m, addr, PAGE_U, PAGE_U))) return 0;
+  if (!addr)
+    return 0;
+  if (!(page = (char *)LookupAddress2(m, addr, PAGE_U, PAGE_U)))
+    return 0;
   if ((p = (char *)memchr(page, '\0', have))) {
     SetReadAddr(m, addr, p - page + 1);
     return page;
   }
-  if (!(copy = (char *)malloc(have + 4096))) return 0;
+  if (!(copy = (char *)malloc(have + 4096)))
+    return 0;
   memcpy(copy, page, have);
   for (;;) {
-    if (!(page = (char *)LookupAddress2(m, addr + have, PAGE_U, PAGE_U))) break;
+    if (!(page = (char *)LookupAddress2(m, addr + have, PAGE_U, PAGE_U)))
+      break;
     if ((p = (char *)memccpy(copy + have, page, '\0', 4096))) {
       SetReadAddr(m, addr, have + (p - (copy + have)) + 1);
       return (char *)AddToFreeList(m, copy);
     }
     have += 4096;
-    if (!(p = (char *)realloc(copy, have + 4096))) break;
+    if (!(p = (char *)realloc(copy, have + 4096)))
+      break;
     copy = p;
   }
   free(copy);
@@ -650,7 +676,8 @@ char *LoadStr(struct Machine *m, i64 addr) {
 // machine free list. NULL w/ ENOMEM is returned if we're out of memory.
 char *CopyStr(struct Machine *m, i64 addr) {
   char *s;
-  if (!(s = LoadStr(m, addr))) return 0;
+  if (!(s = LoadStr(m, addr)))
+    return 0;
   return (char *)AddToFreeList(m, strdup(s));
 }
 

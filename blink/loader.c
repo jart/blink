@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/loader.h"
-
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
@@ -28,7 +27,6 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/biosrom.h"
 #include "blink/builtin.h"
@@ -60,7 +58,8 @@ static void LoaderCopy(struct Machine *m, i64 vaddr, size_t amt, void *image,
                        i64 offset, int prot) {
   i64 base;
   bool memory_might_be_write_protected;
-  if (!amt) return;
+  if (!amt)
+    return;
   ELF_LOGF("copy %" PRIx64 "-%" PRIx64 " from %" PRIx64 "-%" PRIx64, vaddr,
            vaddr + amt, offset, offset + amt);
   base = ROUNDDOWN(vaddr, 4096);
@@ -586,12 +585,17 @@ static bool HasShebang(struct Machine *m, const char *p, size_t n, char **prog,
   char *b;
   size_t i, j, t;
   n = MIN(n, kMaxShebang);
-  if (n < 4) return false;
-  if (p[0] != '#') return false;
-  if (p[1] != '!') return false;
-  if (!(b = (char *)AddToFreeList(m, calloc(1, n + 1)))) return false;
+  if (n < 4)
+    return false;
+  if (p[0] != '#')
+    return false;
+  if (p[1] != '!')
+    return false;
+  if (!(b = (char *)AddToFreeList(m, calloc(1, n + 1))))
+    return false;
   for (t = 0, j = 0, i = 2; i < n; ++i) {
-    if (!(32 <= p[i] && p[i] < 0177) && p[i] != '\n') return false;
+    if (!(32 <= p[i] && p[i] < 0177) && p[i] != '\n')
+      return false;
     if (!t) {
       // STATE 0: COPY INTERPRETER FILENAME
       if (p[i] == ' ') {
@@ -615,7 +619,8 @@ static bool HasShebang(struct Machine *m, const char *p, size_t n, char **prog,
         *args = 0;
         return true;
       } else {
-        if (!(b = (char *)AddToFreeList(m, calloc(1, n + 1)))) return false;
+        if (!(b = (char *)AddToFreeList(m, calloc(1, n + 1))))
+          return false;
         b[j++] = p[i];
         b[j] = 0;
         t = 2;
@@ -638,7 +643,8 @@ static bool HasShebang(struct Machine *m, const char *p, size_t n, char **prog,
 
 static size_t CountStrList(char **a) {
   size_t n = 0;
-  while (*a++) ++n;
+  while (*a++)
+    ++n;
   return n;
 }
 
@@ -649,8 +655,10 @@ static char **ConcatStrLists(struct Machine *m, char **a, char **b) {
            m, malloc(((n = CountStrList(a) + CountStrList(b)) + 2) *
                      sizeof(*c))))) {
     i = 0;
-    while ((e = *a++)) c[i++] = e;
-    while ((e = *b++)) c[i++] = e;
+    while ((e = *a++))
+      c[i++] = e;
+    while ((e = *b++))
+      c[i++] = e;
     unassert(i == n);
     c[i++] = 0;
     c[i] = 0;
@@ -681,10 +689,12 @@ static bool IsApeBinary(const char *path) {
   ssize_t rc;
   char buf[8];
   fd = open(path, O_RDONLY | O_CLOEXEC | O_NOCTTY);
-  if (fd == -1) return false;
+  if (fd == -1)
+    return false;
   rc = pread(fd, buf, 8, 0);
   close(fd);
-  if (rc != 8) return false;
+  if (rc != 8)
+    return false;
   return !memcmp(buf, "MZqFpD='", 8) ||  //
          !memcmp(buf, "jartsr='", 8);
 }
@@ -791,7 +801,8 @@ error: unsupported executable; we need:\n\
       m->system->iscosmo = true;
       // Cosmopolitan programs pretty much require at least 47-bit virtual
       // addresses; if the host lacks these, then emulate them w/ software
-      if (FLAG_vabits < 47) FLAG_nolinear = true;
+      if (FLAG_vabits < 47)
+        FLAG_nolinear = true;
       if (GetElfHeader(tmp, prog, (const char *)map) == -1)
         exit(EXIT_FAILURE_EXEC_FAILED);
       memcpy(map, tmp, 64);
@@ -849,7 +860,8 @@ static bool CanEmulateImpl(struct Machine *m, char **prog, char ***argv,
   }
   img = VfsMmap(0, st.st_size, PROT_READ, MAP_SHARED, fd, 0);
   VfsClose(fd);
-  if (img == MAP_FAILED) goto CantEmulate;
+  if (img == MAP_FAILED)
+    goto CantEmulate;
   res = !!CanEmulateData(m, prog, argv, isfirst, (char *)img, st.st_size);
   unassert(!VfsMunmap(img, st.st_size));
   return res;

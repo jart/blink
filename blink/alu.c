@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/alu.h"
-
 #include "blink/endian.h"
 #include "blink/flags.h"
 #include "blink/log.h"
@@ -491,7 +490,8 @@ i64 Ror64(struct Machine *m, u64 x, u64 y) {
 i64 Rol8(struct Machine *m, u64 x64, u64 y) {
   u8 x = x64;
   if (y & 31) {
-    if ((y &= 7)) x = x << y | x >> (8 - y);
+    if ((y &= 7))
+      x = x << y | x >> (8 - y);
     return RotateFlags(m, x, x & 1, ((x >> 7) ^ x) & 1);
   } else {
     return x;
@@ -501,7 +501,8 @@ i64 Rol8(struct Machine *m, u64 x64, u64 y) {
 i64 Ror8(struct Machine *m, u64 x64, u64 y) {
   u8 x = x64;
   if (y & 31) {
-    if ((y &= 7)) x = x >> y | x << (8 - y);
+    if ((y &= 7))
+      x = x >> y | x << (8 - y);
     return RotateFlags(m, x, x >> 7, ((x >> 7) ^ (x >> 6)) & 1);
   } else {
     return x;
@@ -741,7 +742,8 @@ i64 Sar16(struct Machine *m, u64 x64, u64 y) {
 i64 Rol16(struct Machine *m, u64 x64, u64 y) {
   u16 x = x64;
   if (y & 31) {
-    if ((y &= 15)) x = x << y | x >> (16 - y);
+    if ((y &= 15))
+      x = x << y | x >> (16 - y);
     return RotateFlags(m, x, x & 1, ((x >> 15) ^ x) & 1);
   } else {
     return x;
@@ -751,7 +753,8 @@ i64 Rol16(struct Machine *m, u64 x64, u64 y) {
 i64 Ror16(struct Machine *m, u64 x64, u64 y) {
   u16 x = x64;
   if (y & 31) {
-    if ((y &= 15)) x = x >> y | x << (16 - y);
+    if ((y &= 15))
+      x = x >> y | x << (16 - y);
     return RotateFlags(m, x, x >> 15, ((x >> 15) ^ (x >> 14)) & 1);
   } else {
     return x;

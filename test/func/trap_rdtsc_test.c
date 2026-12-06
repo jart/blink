@@ -29,15 +29,22 @@ static void OnSigSegv(int sig, siginfo_t *si, void *vctx) {
 
 int main(int argc, char *argv[]) {
   uint64_t x, y;
-  if (prctl(PR_SET_TSC, PR_TSC_ENABLE)) return 1;
+  if (prctl(PR_SET_TSC, PR_TSC_ENABLE))
+    return 1;
   x = rdtsc();
   y = rdtsc();
-  if (x == y) return 2;
-  if (y < x) return 3;
+  if (x == y)
+    return 2;
+  if (y < x)
+    return 3;
   struct sigaction sa = {.sa_sigaction = OnSigSegv};
-  if (sigaction(SIGSEGV, &sa, 0)) return 4;
-  if (prctl(PR_SET_TSC, PR_TSC_SIGSEGV)) return 5;
-  if (rdtsc() != 0x313370000) return 6;
-  if (rdtsc() != 0x313370000) return 7;
+  if (sigaction(SIGSEGV, &sa, 0))
+    return 4;
+  if (prctl(PR_SET_TSC, PR_TSC_SIGSEGV))
+    return 5;
+  if (rdtsc() != 0x313370000)
+    return 6;
+  if (rdtsc() != 0x313370000)
+    return 7;
   return 0;
 }

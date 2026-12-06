@@ -3,6 +3,7 @@
 
 int main(int argc, char *argv[]) {
   struct sysinfo si;
-  if (sysinfo(&si)) return 1;
+  if (sysinfo(&si))
+    return 1;
   return 0;
 }

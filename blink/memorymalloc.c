@@ -20,7 +20,6 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/atomic.h"
 #include "blink/bitscan.h"
@@ -111,7 +110,8 @@ static void FreeFileMap(struct FileMap *fm) {
 }
 
 void FreeBig(void *p, size_t n) {
-  if (!p) return;
+  if (!p)
+    return;
   unassert(!Munmap(p, n));
 }
 
@@ -196,7 +196,8 @@ int GetFileDescriptorLimit(struct System *s) {
   LOCK(&s->mmap_lock);
   lim = Read64(s->rlim[RLIMIT_NOFILE_LINUX].cur);
   UNLOCK(&s->mmap_lock);
-  if (lim > INT_MAX) lim = INT_MAX;
+  if (lim > INT_MAX)
+    lim = INT_MAX;
   return lim;
 }
 
@@ -465,7 +466,8 @@ u64 AllocateAnonymousPage(struct System *s) {
   n = 64;
   page = (u8 *)AllocateBig(n * 4096, PROT_READ | PROT_WRITE,
                            MAP_ANONYMOUS_ | MAP_PRIVATE, -1, 0);
-  if (!page) return -1;
+  if (!page)
+    return -1;
   LOCK(&g_allocator.lock);
   for (i = n; i-- > 1;) {
     unassert((h = NewHostPage()));
@@ -523,7 +525,8 @@ struct FileMap *AddFileMap(struct System *s, i64 virt, i64 size,
                            const char *path, u64 offset) {
   struct FileMap *fm;
   size_t pages, words;
-  if (!path) return 0;
+  if (!path)
+    return 0;
   if ((fm = (struct FileMap *)calloc(1, sizeof(struct FileMap)))) {
     fm->virt = virt;
     fm->size = size;
@@ -627,7 +630,8 @@ static bool FreePage(struct System *s, i64 virt, u64 entry, u64 size,
   u8 *page;
   long pagesize;
   unassert(entry & PAGE_V);
-  if (entry & PAGE_FILE) UnmarkFilePage(s, virt);
+  if (entry & PAGE_FILE)
+    UnmarkFilePage(s, virt);
   if (!(entry & PAGE_XD) && !(entry & PAGE_RSRV)) {
     *executable_code_was_made_non_executable = true;
 #ifndef DISABLE_JIT
@@ -648,7 +652,8 @@ static bool FreePage(struct System *s, i64 virt, u64 entry, u64 size,
     u8 *real, *mug;
     pagesize = FLAG_pagesize;
     real = mug = FindHostPage(entry);
-    while ((uintptr_t)mug & (pagesize - 1)) mug -= 4096;
+    while ((uintptr_t)mug & (pagesize - 1))
+      mug -= 4096;
     unassert(!Munmap(mug, real - mug + size));
     if (entry & PAGE_RSRV) {
       s->memstat.reserved -= 1;
@@ -708,10 +713,13 @@ static void RemoveVirtual(struct System *s, i64 virt, i64 size,
     for (pt = s->cr3, i = 39;; i -= 9) {
       pi = p1 = (virt >> i) & 511;
       pp = GetPageAddress(s, pt, i == 39) + pi * 8;
-      if (i == 12 + 9) pde = pp;
+      if (i == 12 + 9)
+        pde = pp;
       pt = LoadPte(pp);
-      if (i > 12 && !(pt & PAGE_V)) break;
-      if (i > 12) continue;
+      if (i > 12 && !(pt & PAGE_V))
+        break;
+      if (i > 12)
+        continue;
     LastLevel:
       if (pt & PAGE_V) {
         for (;;) {
@@ -1026,7 +1034,8 @@ i64 ReserveVirtual(struct System *s, i64 virt, i64 size, u64 flags, int fd,
                            executable_code_was_made_non_executable);
           return result;
         }
-        if (++ti == 512) break;
+        if (++ti == 512)
+          break;
         mi += 8;
       }
     }
@@ -1048,7 +1057,8 @@ StartOver:
     for (i = 39, pt = s->cr3;; i -= 9) {
       pt = LoadPte(GetPageAddress(s, pt, i == 39) +
                    (((virt + got) >> i) & 511) * 8);
-      if (i == 12 || !(pt & PAGE_V)) break;
+      if (i == 12 || !(pt & PAGE_V))
+        break;
     }
     got += (u64)1 << i;
     if ((pt & PAGE_V)) {
@@ -1099,17 +1109,23 @@ int FreeVirtual(struct System *s, i64 virt, i64 size) {
 
 int GetProtection(u64 key) {
   int prot = 0;
-  if (key & PAGE_U) prot |= PROT_READ;
-  if (key & PAGE_RW) prot |= PROT_WRITE;
-  if (!(key & PAGE_XD)) prot |= PROT_EXEC;
+  if (key & PAGE_U)
+    prot |= PROT_READ;
+  if (key & PAGE_RW)
+    prot |= PROT_WRITE;
+  if (!(key & PAGE_XD))
+    prot |= PROT_EXEC;
   return prot;
 }
 
 u64 SetProtection(int prot) {
   u64 key = 0;
-  if (prot & PROT_READ) key |= PAGE_U;
-  if (prot & PROT_WRITE) key |= PAGE_RW;
-  if (~prot & PROT_EXEC) key |= PAGE_XD;
+  if (prot & PROT_READ)
+    key |= PAGE_U;
+  if (prot & PROT_WRITE)
+    key |= PAGE_RW;
+  if (~prot & PROT_EXEC)
+    key |= PAGE_XD;
   return key;
 }
 
@@ -1135,7 +1151,8 @@ bool IsFullyMapped(struct System *s, i64 virt, i64 size) {
         if ((virt += 4096) >= end) {
           return true;
         }
-        if (++ti == 512) break;
+        if (++ti == 512)
+          break;
         pt = LoadPte((mi += 8));
       }
     }
@@ -1219,7 +1236,8 @@ int ProtectVirtual(struct System *s, i64 virt, i64 size, int prot,
         } else if ((pt & (PAGE_HOST | PAGE_MAP | PAGE_MUG)) ==
                    (PAGE_HOST | PAGE_MAP | PAGE_MUG)) {
           u8 *real = FindHostPage(pt);
-          while ((uintptr_t)real & (pagesize - 1)) real -= 4096;
+          while ((uintptr_t)real & (pagesize - 1))
+            real -= 4096;
           if (Mprotect(real, pagesize, sysprot, "mug")) {
             LOGF("mprotect(pt=%#" PRIx64
                  ", real=%p, size=%#lx, prot=%d) failed: %s",
@@ -1230,7 +1248,8 @@ int ProtectVirtual(struct System *s, i64 virt, i64 size, int prot,
         if (!hostonly) {
           for (;;) {
             pt2 = (pt & ~(PAGE_U | PAGE_RW | PAGE_XD)) | key;
-            if (CasPte(mi, pt, pt2)) break;
+            if (CasPte(mi, pt, pt2))
+              break;
             pt = LoadPte(mi);
             if (!(pt & PAGE_V)) {
               goto MemoryDisappeared;
@@ -1249,7 +1268,8 @@ int ProtectVirtual(struct System *s, i64 virt, i64 size, int prot,
         if ((virt += 4096) >= end) {
           goto FinishedCrawling;
         }
-        if (++ti == 512) break;
+        if (++ti == 512)
+          break;
         pt = LoadPte((mi += 8));
       }
     }
@@ -1338,7 +1358,8 @@ int SyncVirtual(struct System *s, i64 virt, i64 size, int sysflags) {
                    (PAGE_HOST | PAGE_MAP | PAGE_MUG)) {
           u8 *page, *real;
           page = real = FindHostPage(pt);
-          while ((uintptr_t)page & (pagesize - 1)) page -= 4096;
+          while ((uintptr_t)page & (pagesize - 1))
+            page -= 4096;
           long lilsize = (real - page) + MIN(4096, end - virt);
           if (Msync(page, lilsize, sysflags, "mug")) {
             LOGF("msync(%p [pt=%#" PRIx64
@@ -1351,7 +1372,8 @@ int SyncVirtual(struct System *s, i64 virt, i64 size, int sysflags) {
         if ((virt += 4096) >= end) {
           goto FinishedCrawling;
         }
-        if (++ti == 512) break;
+        if (++ti == 512)
+          break;
         pt = LoadPte((mi += 8));
       }
     }
@@ -1410,13 +1432,16 @@ static i64 FindGuestAddr(struct System *s, uintptr_t hp, u64 pt, long lvl,
 i64 ConvertHostToGuestAddress(struct System *s, void *ha, u64 *out_pte) {
   i64 g48;
   uintptr_t base;
-  if (out_pte) *out_pte = 0;
+  if (out_pte)
+    *out_pte = 0;
   if (s->mode.omode != XED_MODE_LONG &&
       (!(s->cr0 & CR0_PG) || s->mode.genmode == XED_GEN_MODE_REAL)) {
     return (uintptr_t)ha;
   }
-  if ((uintptr_t)ha < kNullSize) return (uintptr_t)ha;
-  if (HasLinearMapping() && !out_pte) return ToGuest(ha);
+  if ((uintptr_t)ha < kNullSize)
+    return (uintptr_t)ha;
+  if (HasLinearMapping() && !out_pte)
+    return ToGuest(ha);
   base = (uintptr_t)ha & -4096;
   if ((g48 = FindGuestAddr(s, base, s->cr3, 1, out_pte)) != -1) {
     return ((i64)((u64)g48 << 16) >> 16) | ((uintptr_t)ha & 4095);

@@ -46,7 +46,8 @@ static void WaitForOriginalOwnerThreadToDie(pthread_t thr) {
   int rc;
   for (;;) {
     rc = pthread_kill(thr, 0);
-    if (rc == ESRCH) break;
+    if (rc == ESRCH)
+      break;
     assert(!rc);
   }
 }

@@ -18,7 +18,6 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <math.h>
 #include <string.h>
-
 #include "blink/flags.h"
 #include "blink/machine.h"
 #include "blink/stats.h"

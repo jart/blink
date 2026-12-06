@@ -22,7 +22,6 @@
 #include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/bitscan.h"
 #include "blink/linux.h"

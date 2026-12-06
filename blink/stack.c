@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-
 #include "blink/builtin.h"
 #include "blink/bus.h"
 #include "blink/endian.h"
@@ -221,7 +220,8 @@ void OpEnter(P) {
   u16 allocsz = (u16)uimm0;
   u8 nesting = (u8)(uimm0 >> 16);
   unsigned osz = kStackOsz[Osz(rde)][Mode(rde)];
-  if (nesting != 0) OpUdImpl(m);
+  if (nesting != 0)
+    OpUdImpl(m);
   Push(A, Get64(m->bp));
   switch (osz) {
     case 8:

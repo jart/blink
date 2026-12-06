@@ -17,13 +17,11 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/machine.h"
-
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/alu.h"
 #include "blink/assert.h"
 #include "blink/atomic.h"
@@ -186,7 +184,8 @@ static void OpMovslGdqpEd(P) {
 
 static relegated u64 GetDescriptorLimit(u64 d) {
   u64 lim = (d & 0x000f000000000000) >> 32 | (d & 0xffff);
-  if ((d & 0x0080000000000000) != 0) lim = (lim << 12) | 0xfff;
+  if ((d & 0x0080000000000000) != 0)
+    lim = (lim << 12) | 0xfff;
   return lim;
 }
 
@@ -196,7 +195,8 @@ relegated int GetDescriptor(struct Machine *m, int selector,
   selector &= -8;
   if (8 <= selector && selector + 7 <= m->system->gdt_limit) {
     daddr = base + selector;
-    if (daddr >= kRealSize || daddr + 8 > kRealSize) return -1;
+    if (daddr >= kRealSize || daddr + 8 > kRealSize)
+      return -1;
     SetReadAddr(m, daddr, 8);
     *out_descriptor = Load64(m->system->real + daddr);
     return 0;
@@ -241,7 +241,8 @@ static void OpCmpxchg8b(P) {
   uint8_t *p;
   uint32_t d, a;
   p = GetModrmRegisterXmmPointerRead8(A);
-  if (Lock(rde)) LockBus(p);
+  if (Lock(rde))
+    LockBus(p);
   a = Read32(p + 0);
   d = Read32(p + 4);
   if (a == Read32(m->ax) && d == Read32(m->dx)) {
@@ -253,14 +254,16 @@ static void OpCmpxchg8b(P) {
     Write32(m->ax, a);
     Write32(m->dx, d);
   }
-  if (Lock(rde)) UnlockBus(p);
+  if (Lock(rde))
+    UnlockBus(p);
 }
 
 static void OpCmpxchg16b(P) {
   uint8_t *p;
   uint64_t d, a;
   p = GetModrmRegisterXmmPointerRead16(A);
-  if (Lock(rde)) LockBus(p);
+  if (Lock(rde))
+    LockBus(p);
   a = Read64(p + 0);
   d = Read64(p + 8);
   if (a == Read64(m->ax) && d == Read64(m->dx)) {
@@ -272,7 +275,8 @@ static void OpCmpxchg16b(P) {
     Write64(m->ax, a);
     Write64(m->dx, d);
   }
-  if (Lock(rde)) UnlockBus(p);
+  if (Lock(rde))
+    UnlockBus(p);
 }
 
 static void Op1c7(P) {
@@ -523,7 +527,8 @@ static void OpAluFlip(P) {
     switch (GetNeededFlags(m, m->ip, CF | ZF | SF | OF | AF | PF)) {
       case 0:
         STATISTIC(++alu_unflagged);
-        if (GetFlagDeps(rde)) Jitter(A, "q");  // arg0 = sav0 (machine)
+        if (GetFlagDeps(rde))
+          Jitter(A, "q");  // arg0 = sav0 (machine)
         Jitter(A,
                "m"     // call micro-op
                "r0C",  // PutReg(RexrReg, res0)
@@ -866,7 +871,8 @@ static void OpInterrupt3(P) {
 #ifndef DISABLE_METAL
 static void OpInto(P) {
   if (Mode(rde) != XED_MODE_LONG) {
-    if (GetFlag(m->flags, FLAGS_OF)) HaltMachine(m, 4);
+    if (GetFlag(m->flags, FLAGS_OF))
+      HaltMachine(m, 4);
   } else {
     OpUdImpl(m);
   }
@@ -2105,7 +2111,8 @@ void JitlessDispatch(P) {
   m->oplen = Oplength(rde);
   m->ip += Oplength(rde);
   GetOp(Mopcode(rde))(A);
-  if (m->stashaddr) CommitStash(m);
+  if (m->stashaddr)
+    CommitStash(m);
   m->oplen = 0;
 }
 

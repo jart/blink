@@ -19,7 +19,6 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "blink/assert.h"
 #include "blink/dis.h"
 #include "blink/high.h"
@@ -86,7 +85,8 @@ static char *DisName(struct Dis *d, char *bp, const char *name,
   bool notbyte, notlong, wantsuffix, wantsuffixsd;
   p = bp;
   rde = d->xedd->op.rde;
-  if (Lock(d->xedd->op.rde)) p = stpcpy(p, "lock ");
+  if (Lock(d->xedd->op.rde))
+    p = stpcpy(p, "lock ");
   p = DisRepPrefix(d, p);
   if (strcmp(name, "BIT") == 0) {
     p = stpcpy(p, kBitOp[ModrmReg(rde)]);
@@ -106,12 +106,16 @@ static char *DisName(struct Dis *d, char *bp, const char *name,
       *p = '\0';
     }
   } else if (strcmp(name, "cwtl") == 0) {
-    if (Osz(rde)) name = "cbtw";
-    if (Rexw(rde)) name = "cltq";
+    if (Osz(rde))
+      name = "cbtw";
+    if (Rexw(rde))
+      name = "cltq";
     p = stpcpy(p, name);
   } else if (strcmp(name, "cltd") == 0) {
-    if (Osz(rde)) name = "cwtd";
-    if (Rexw(rde)) name = "cqto";
+    if (Osz(rde))
+      name = "cwtd";
+    if (Rexw(rde))
+      name = "cqto";
     p = stpcpy(p, name);
   } else {
     notbyte = false;
@@ -141,7 +145,8 @@ static char *DisName(struct Dis *d, char *bp, const char *name,
       notbyte = true;
       wantsuffixsd = true;
     } else if (strcmp(np, "ABS") == 0) {
-      if (Rexw(rde)) p = stpcpy(p, "abs");
+      if (Rexw(rde))
+        p = stpcpy(p, "abs");
     }
     if (wantsuffixsd) {
       if (Osz(rde)) {
@@ -196,7 +201,8 @@ char *DisInst(struct Dis *d, char *p, const char *spec) {
     hasregister |= *s == '%';
     hasmemory |= *s == 'O';
     m = DisArg(d, args[n], s) - args[n];
-    if (m >= sizeof(args[n])) Abort();
+    if (m >= sizeof(args[n]))
+      Abort();
   }
   p = HighStart(p, g_high.keyword);
   p = DisName(d, p, name, hasarg && !hasregister && hasmemory);

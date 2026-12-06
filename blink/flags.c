@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/flags.h"
-
 #include "blink/builtin.h"
 #include "blink/debug.h"
 #include "blink/log.h"

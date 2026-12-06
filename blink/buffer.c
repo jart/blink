@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/buffer.h"
-
 #include <errno.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -25,7 +24,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
 #include "blink/macros.h"
 #include "blink/memcpy.h"
 #include "blink/stats.h"
@@ -36,20 +34,23 @@ static bool GrowBuffer(struct Buffer *b, int need) {
   char *p;
   unsigned n;
   n = MAX(b->i + need, MAX(16, b->n + (b->n >> 1)));
-  if (!(p = (char *)realloc(b->p, n))) return false;
+  if (!(p = (char *)realloc(b->p, n)))
+    return false;
   b->p = p;
   b->n = n;
   return true;
 }
 
 void AppendData(struct Buffer *b, const char *data, int len) {
-  if (b->i + len + 1 > b->n && !GrowBuffer(b, len + 1)) return;
+  if (b->i + len + 1 > b->n && !GrowBuffer(b, len + 1))
+    return;
   memcpy(b->p + b->i, data, len);
   b->p[b->i += len] = 0;
 }
 
 int AppendChar(struct Buffer *b, char c) {
-  if (b->i + 2 > b->n && !GrowBuffer(b, 2)) return 0;
+  if (b->i + 2 > b->n && !GrowBuffer(b, 2))
+    return 0;
   b->p[b->i++] = c;
   b->p[b->i] = 0;
   return 1;
@@ -66,7 +67,8 @@ int AppendWide(struct Buffer *b, wint_t wc) {
   if (0 <= wc && wc <= 0x7f) {
     AppendChar(b, wc);
   } else {
-    if (b->i + 8 > b->n && !GrowBuffer(b, 8)) return 0;
+    if (b->i + 8 > b->n && !GrowBuffer(b, 8))
+      return 0;
     wb = tpenc(wc);
     do {
       b->p[b->i++] = wb & 0xFF;
@@ -105,8 +107,10 @@ ssize_t UninterruptibleWrite(int fd, const void *p, size_t n) {
   for (i = 0; i < n; i += rc) {
   TryAgain:
     rc = VfsWrite(fd, (const char *)p + i, n - i);
-    if (rc == -1 && errno == EINTR) goto TryAgain;
-    if (rc == -1) return -1;
+    if (rc == -1 && errno == EINTR)
+      goto TryAgain;
+    if (rc == -1)
+      return -1;
   }
   return n;
 }

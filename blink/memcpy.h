@@ -2,7 +2,6 @@
 #define BLINK_MEMCPY_H_
 #include <stddef.h>
 #include <stdint.h>
-
 #include "blink/builtin.h"
 
 #if !defined(TINY) && defined(__x86_64__) && defined(__GNUC__) && \
@@ -81,7 +80,8 @@ static inline void *BetterMemcpyX86(void *dst, const void *src, size_t n) {
           asm volatile("" ::: "memory");
           __builtin_memcpy(d + i, &a, 8);
         } while ((i += 8) + 8 <= n);
-        for (; i < n; ++i) d[i] = s[i];
+        for (; i < n; ++i)
+          d[i] = s[i];
         return d;
       } else {
         RepMovsb(d, s, n);

@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/log.h"
-
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -27,7 +26,6 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/fspath.h"
 #include "blink/machine.h"
@@ -107,7 +105,8 @@ static char *GetTimestamp(void) {
 
 static void OpenLog(void) {
   int fd;
-  if (!g_log.path) return;
+  if (!g_log.path)
+    return;
   if (!strcmp(g_log.path, "-") ||  //
       !strcmp(g_log.path, "/dev/stderr")) {
     fd = 2;

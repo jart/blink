@@ -17,14 +17,12 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/map.h"
-
 #include <errno.h>
 #include <inttypes.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/bitscan.h"
 #include "blink/bus.h"
@@ -107,7 +105,8 @@ static int GetBitsInAddressSpace(void) {
   uint64_t want;
   for (i = 16; i < 40; ++i) {
     want = UINT64_C(0x8123000000000000) >> i;
-    if (want > UINTPTR_MAX) continue;
+    if (want > UINTPTR_MAX)
+      continue;
     if (Msync((void *)(uintptr_t)want, 1, MS_ASYNC, "vabits") == 0 ||
         errno == EBUSY) {
       return 64 - i;
@@ -137,7 +136,8 @@ static u64 ScaleAddress(u64 address) {
   vaspace = FLAG_vaspace;
   pagesize = FLAG_pagesize;
   result = address;
-  do result &= ~(pagesize - 1);
+  do
+    result &= ~(pagesize - 1);
   while ((result & ~vaspace) && (result >>= 1));
   return result;
 }
@@ -233,7 +233,8 @@ int Msync(void *addr,     //
           int flags,      //
           const char *owner) {
 #if defined(__FILC__)
-  if (1) return 0;
+  if (1)
+    return 0;
 #endif
   int res = VfsMsync(addr, length, flags);
 #if LOG_MEM

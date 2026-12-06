@@ -20,7 +20,6 @@
 #include <sys/param.h>
 #include <sys/time.h>
 #include <sys/types.h>
-
 #include "blink/builtin.h"
 #include "blink/endian.h"
 #include "blink/linux.h"
@@ -41,7 +40,8 @@ static i64 GetUptime(void) {
   struct timeval x;
   size_t n = sizeof(x);
   int mib[] = {CTL_KERN, KERN_BOOTTIME};
-  if (sysctl(mib, ARRAYLEN(mib), &x, &n, 0, 0) == -1) return 0;
+  if (sysctl(mib, ARRAYLEN(mib), &x, &n, 0, 0) == -1)
+    return 0;
   return GetTime().tv_sec - x.tv_sec;
 }
 
@@ -56,7 +56,8 @@ static i64 GetPhysmem(void) {
       HW_PHYSMEM,
 #endif
   };
-  if (sysctl(mib, ARRAYLEN(mib), &x, &n, 0, 0) == -1) return 0;
+  if (sysctl(mib, ARRAYLEN(mib), &x, &n, 0, 0) == -1)
+    return 0;
   return x;
 }
 
@@ -66,7 +67,8 @@ int sysinfo_linux(struct sysinfo_linux *si) {
   memset(si, 0, sizeof(*si));
 #ifdef HAVE_SYSINFO
   struct sysinfo syssi;
-  if (sysinfo(&syssi) == -1) return -1;
+  if (sysinfo(&syssi) == -1)
+    return -1;
   Write64(si->uptime, syssi.uptime);
   Write64(si->loads[0], syssi.loads[0]);
   Write64(si->loads[1], syssi.loads[1]);

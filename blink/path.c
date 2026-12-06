@@ -21,7 +21,6 @@
 #include <stdarg.h>
 #include <string.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/builtin.h"
 #include "blink/debug.h"
@@ -172,7 +171,8 @@ void(WriteCod)(const char *fmt, ...) {
   int n;
   va_list va;
   char buf[256];
-  if (!g_cod) return;
+  if (!g_cod)
+    return;
   va_start(va, fmt);
   n = vsnprintf(buf, sizeof(buf), fmt, va);
   va_end(va);
@@ -185,7 +185,8 @@ void BeginCod(struct Machine *m, i64 pc) {
   char b[256];
   char spec[64];
   int i, o = 0, n = sizeof(b);
-  if (!g_cod) return;
+  if (!g_cod)
+    return;
   DISABLE_HIGHLIGHT_BEGIN;
   APPEND("/\t");
   unassert(!GetInstruction(m, pc, g_dis.xedd));
@@ -206,7 +207,8 @@ void FlushCod(struct JitBlock *jb) {
 #if LOG_COD
   char b[256];
   char spec[64];
-  if (!g_cod) return;
+  if (!g_cod)
+    return;
   if (jb->index == jb->blocksize + 1) {
     WriteCod("/\tOOM!\n");
     jb->cod = jb->index;
@@ -518,9 +520,11 @@ static bool IsPure(u64 rde) {
 
 static bool MustUpdateIp(P) {
   u64 next;
-  if (!IsPure(rde)) return true;
+  if (!IsPure(rde))
+    return true;
   next = m->ip + Oplength(rde);
-  if (GetJitHook(&m->system->jit, next)) return true;
+  if (GetJitHook(&m->system->jit, next))
+    return true;
   return false;
 }
 

@@ -20,7 +20,9 @@
 
 char *strchrnul_(const char *s, int c) {
   for (;; ++s) {
-    if ((*s & 255) == (c & 255)) return (char *)s;
-    if (!*s) return (char *)s;
+    if ((*s & 255) == (c & 255))
+      return (char *)s;
+    if (!*s)
+      return (char *)s;
   }
 }

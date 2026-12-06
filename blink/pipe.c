@@ -22,7 +22,6 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/atomic.h"
 #include "blink/endian.h"
@@ -50,11 +49,13 @@ int SysPipe2(struct Machine *m, i64 pipefds_addr, i32 flags) {
   if (!IsValidMemory(m, pipefds_addr, sizeof(fds_linux), PROT_WRITE)) {
     return efault();
   }
-  if (!(lim = GetFileDescriptorLimit(m->system))) return emfile();
+  if (!(lim = GetFileDescriptorLimit(m->system)))
+    return emfile();
 #ifdef HAVE_PIPE2
   if ((rc = VfsPipe2(fds, (oflags = XlatOpenFlags(flags)))) != -1) {
 #else
-  if (flags) LOCK(&m->system->exec_lock);
+  if (flags)
+    LOCK(&m->system->exec_lock);
   if (VfsPipe(fds) != -1) {
     oflags = 0;
     if (flags & O_CLOEXEC_LINUX) {
@@ -86,7 +87,8 @@ int SysPipe2(struct Machine *m, i64 pipefds_addr, i32 flags) {
     rc = -1;
   }
 #ifndef HAVE_PIPE2
-  if (flags) UNLOCK(&m->system->exec_lock);
+  if (flags)
+    UNLOCK(&m->system->exec_lock);
 #endif
   return rc;
 }

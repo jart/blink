@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/x86.h"
-
 #include "blink/modrm.h"
 #include "test/test.h"
 

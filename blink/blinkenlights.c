@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/blinkenlights.h"
-
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -38,7 +37,6 @@
 #include <unistd.h>
 #include <wchar.h>
 #include <wctype.h>
-
 #include "blink/assert.h"
 #include "blink/atomic.h"
 #include "blink/bda.h"
@@ -576,8 +574,10 @@ static void AppendPanel(struct Panel *p, i64 line, const char *s) {
 static int CompareProfSyms(const void *p, const void *q) {
   const struct ProfSym *a = (const struct ProfSym *)p;
   const struct ProfSym *b = (const struct ProfSym *)q;
-  if (a->hits > b->hits) return -1;
-  if (a->hits < b->hits) return +1;
+  if (a->hits > b->hits)
+    return -1;
+  if (a->hits < b->hits)
+    return +1;
   return 0;
 }
 
@@ -586,7 +586,8 @@ static void SortProfSyms(void) {
 }
 
 static int AddProfSym(int sym, unsigned long hits) {
-  if (!hits) return -1;
+  if (!hits)
+    return -1;
   if (profsyms.i == profsyms.n) {
     profsyms.p = (struct ProfSym *)realloc(profsyms.p,
                                            ++profsyms.n * sizeof(*profsyms.p));
@@ -608,7 +609,8 @@ static unsigned long TallyHits(i64 addr, int size) {
 static void GenerateProfile(void) {
   int sym;
   profsyms.i = 0;
-  if (!ophits) return;
+  if (!ophits)
+    return;
   profsyms.toto = TallyHits(m->system->codestart, m->system->codesize);
   for (sym = 0; sym < dis->syms.i; ++sym) {
     if (dis->syms.p[sym].addr >= m->system->codestart &&
@@ -689,7 +691,8 @@ static int VirtualShadow(i64 v) {
   int rc;
   char *p;
   jmp_buf busted;
-  if (IsShadow(v)) return -2;
+  if (IsShadow(v))
+    return -2;
   onbusted = &busted;
   if ((p = (char *)SpyAddress(m, (v >> 3) + 0x7fff8000))) {
     if (!setjmp(busted)) {
@@ -891,7 +894,8 @@ static void BreakAtNextInstruction(void) {
 
 static void BreakAtCurrentInstruction(void) {
   struct Breakpoint b;
-  if (IsAtBreakpoint(&breakpoints, m->ip) != -1) return;
+  if (IsAtBreakpoint(&breakpoints, m->ip) != -1)
+    return;
   memset(&b, 0, sizeof(b));
   b.addr = m->ip;
   PushBreakpoint(&breakpoints, &b);
@@ -903,9 +907,12 @@ static int DrainInput(int fd) {
   for (;;) {
     fds[0].fd = fd;
     fds[0].events = POLLIN;
-    if (VfsPoll(fds, ARRAYLEN(fds), 0) == -1) return -1;
-    if (!(fds[0].revents & POLLIN)) break;
-    if (VfsRead(fd, buf, sizeof(buf)) == -1) return -1;
+    if (VfsPoll(fds, ARRAYLEN(fds), 0) == -1)
+      return -1;
+    if (!(fds[0].revents & POLLIN))
+      break;
+    if (VfsRead(fd, buf, sizeof(buf)) == -1)
+      return -1;
   }
   return 0;
 }
@@ -913,19 +920,25 @@ static int DrainInput(int fd) {
 static int ReadCursorPosition(int *out_y, int *out_x) {
   int y, x;
   char *p, buf[32];
-  if (readansi(ttyin, buf, sizeof(buf)) == 1) return -1;
+  if (readansi(ttyin, buf, sizeof(buf)) == 1)
+    return -1;
   p = buf;
-  if (*p == 033) ++p;
-  if (*p == '[') ++p;
+  if (*p == 033)
+    ++p;
+  if (*p == '[')
+    ++p;
   y = strtol(p, &p, 10);
-  if (*p == ';') ++p;
+  if (*p == ';')
+    ++p;
   x = strtol(p, &p, 10);
   if (*p != 'R') {
     errno = EBADMSG;
     return -1;
   }
-  if (out_y) *out_y = MAX(1, y) - 1;
-  if (out_x) *out_x = MAX(1, x) - 1;
+  if (out_y)
+    *out_y = MAX(1, y) - 1;
+  if (out_x)
+    *out_x = MAX(1, x) - 1;
   return 0;
 }
 
@@ -995,16 +1008,19 @@ static void ExecSetup(void) {
   it.it_interval.tv_usec = 1. / FPS * 1e6;
   it.it_value.tv_sec = 0;
   it.it_value.tv_usec = 1. / FPS * 1e6;
-  if (!m->metal) setitimer(ITIMER_REAL, &it, 0);
+  if (!m->metal)
+    setitimer(ITIMER_REAL, &it, 0);
 }
 
 static void pcmpeqb(u8 x[16], const u8 y[16]) {
-  for (int i = 0; i < 16; ++i) x[i] = -(x[i] == y[i]);
+  for (int i = 0; i < 16; ++i)
+    x[i] = -(x[i] == y[i]);
 }
 
 static unsigned pmovmskb(const u8 p[16]) {
   unsigned i, m;
-  for (m = i = 0; i < 16; ++i) m |= !!(p[i] & 0x80) << i;
+  for (m = i = 0; i < 16; ++i)
+    m |= !!(p[i] & 0x80) << i;
   return m;
 }
 
@@ -1084,8 +1100,10 @@ static int GetAddrHexWidth(void) {
 }
 
 bool ShouldShowDisplay(void) {
-  if (vidya != kModePty) return true;  // in bios video mode
-  if (displayexec) return true;
+  if (vidya != kModePty)
+    return true;  // in bios video mode
+  if (displayexec)
+    return true;
   return ptyisenabled;
 }
 
@@ -1093,17 +1111,21 @@ static void SetupDraw(void) {
   int i, j, n, a, b, yn, fit, cpuy, ssey, dx[2], c2y[3], c3y[5];
 
   cpuy = 9;
-  if (IsSegNonZero()) cpuy += 2;
+  if (IsSegNonZero())
+    cpuy += 2;
   ssey = PickNumberOfXmmRegistersToShow();
-  if (ssey) ++ssey;
+  if (ssey)
+    ++ssey;
 
   int column[3] = {
       GetAddrHexWidth() + 1 + ASMWIDTH,
       DISPWIDTH,
       GetAddrHexWidth() + 1 + DUMPWIDTH,
   };
-  if (!showcolumn2) column[1] = 0;
-  if (!showcolumn3) column[2] = 0;
+  if (!showcolumn2)
+    column[1] = 0;
+  if (!showcolumn3)
+    column[2] = 0;
   bool growable[3] = {
       true,
       false,
@@ -1332,30 +1354,36 @@ static void DrawDisassembly(struct Panel *p) {
   for (i = 0; i < p->bottom - p->top; ++i) {
     j = opstart + i;
     if (0 <= j && j < dis->ops.i) {
-      if (j == opline) AppendPanel(p, i, "\033[7m");
+      if (j == opline)
+        AppendPanel(p, i, "\033[7m");
       AppendPanel(p, i, DisGetLine(dis, m, j));
-      if (j == opline) AppendPanel(p, i, "\033[27m");
+      if (j == opline)
+        AppendPanel(p, i, "\033[27m");
     }
   }
 }
 
 static void DrawHr(struct Panel *p, const char *s) {
   i64 i, wp, ws, wl, wr;
-  if (p->bottom - p->top < 1) return;
+  if (p->bottom - p->top < 1)
+    return;
   wp = p->right - p->left;
   ws = 8;
   wl = wp / 4 - ws / 2;
   wr = wp - (wl + strwidth(s, 0));
-  for (i = 0; i < wl; ++i) AppendWide(&p->lines[0], HR);
+  for (i = 0; i < wl; ++i)
+    AppendWide(&p->lines[0], HR);
   AppendStr(&p->lines[0], s);
-  for (i = 0; i < wr; ++i) AppendWide(&p->lines[0], HR);
+  for (i = 0; i < wr; ++i)
+    AppendWide(&p->lines[0], HR);
   AppendStr(&p->lines[0], "\033[0m");
 }
 
 static void DrawTerminalHr(struct Panel *p) {
   i64 i, wp, ws, wl;
   struct itimerval it;
-  if (p->bottom == p->top) return;
+  if (p->bottom == p->top)
+    return;
   if (pty->conf & kPtyBell) {
     if (!alarmed) {
       alarmed = true;
@@ -1370,7 +1398,8 @@ static void DrawTerminalHr(struct Panel *p) {
   wp = p->right - p->left;
   ws = 8;
   wl = wp / 4 - ws / 2;
-  for (i = 0; i < wl; ++i) AppendWide(&p->lines[0], HR);
+  for (i = 0; i < wl; ++i)
+    AppendWide(&p->lines[0], HR);
   AppendFmt(&p->lines[0], "%sTELETYPEWRITER%s──%s──%s──%s──%s",
             readingteletype ? "\033[1m" : "", readingteletype ? "\033[22m" : "",
             (pty->conf & kPtyLed1) ? "\033[1;31m" BULB "\033[0m" : "○",
@@ -1384,7 +1413,8 @@ static void DrawTerminalHr(struct Panel *p) {
 
 static void DrawTerminal(struct Panel *p) {
   i64 y, yn;
-  if (p->top == p->bottom) return;
+  if (p->top == p->bottom)
+    return;
   for (yn = MIN(pty->yn, p->bottom - p->top), y = 0; y < yn; ++y) {
     PtyAppendLine(pty, p->lines + y, y);
     AppendStr(p->lines + y, "\033[0m");
@@ -1414,7 +1444,8 @@ static void DrawDisplay(struct Panel *p) {
 
 static void DrawFlag(struct Panel *p, i64 i, char name, bool value) {
   char str[3] = "  ";
-  if (value) str[1] = name;
+  if (value)
+    str[1] = name;
   AppendPanel(p, i, str);
 }
 
@@ -1423,13 +1454,15 @@ static void DrawRegister(struct Panel *p, i64 i, i64 r, bool first) {
   u64 value, previous;
   value = Read64(m->weg[r]);
   previous = Read64(laststate.weg[r]);
-  if (value != previous) AppendPanel(p, i, "\033[7m");
+  if (value != previous)
+    AppendPanel(p, i, "\033[7m");
   snprintf(buf, sizeof(buf), "%-3s", kRegisterNames[m->mode.omode][r]);
   AppendPanel(p, i, buf);
   AppendPanel(p, i, " ");
   snprintf(buf, sizeof(buf), "%0*" PRIx64, GetRegHexWidth(), value);
   AppendPanel(p, i, buf);
-  if (value != previous) AppendPanel(p, i, "\033[27m");
+  if (value != previous)
+    AppendPanel(p, i, "\033[27m");
   AppendPanel(p, i, "  ");
 }
 
@@ -1438,7 +1471,8 @@ static void DrawSegment(struct Panel *p, i64 i, struct DescriptorCache value,
                         bool fsgs) {
   bool changed = value.sel != previous.sel || value.base != previous.base;
   char buf[32];
-  if (changed) AppendPanel(p, i, "\033[7m");
+  if (changed)
+    AppendPanel(p, i, "\033[7m");
   snprintf(buf, sizeof(buf), "%-3s", name);
   AppendPanel(p, i, buf);
   AppendPanel(p, i, " ");
@@ -1451,7 +1485,8 @@ static void DrawSegment(struct Panel *p, i64 i, struct DescriptorCache value,
              value.base);
   }
   AppendPanel(p, i, buf);
-  if (changed) AppendPanel(p, i, "\033[27m");
+  if (changed)
+    AppendPanel(p, i, "\033[27m");
   AppendPanel(p, i, "  ");
 }
 
@@ -1461,22 +1496,27 @@ static void DrawSt(struct Panel *p, i64 i, i64 r) {
   bool isempty, chg;
   long double value;
   isempty = FpuGetTag(m, r) == kFpuTagEmpty;
-  if (isempty) AppendPanel(p, i, "\033[38;5;241m");
+  if (isempty)
+    AppendPanel(p, i, "\033[38;5;241m");
   value = m->fpu.st[(r + ((m->fpu.sw & kFpuSwSp) >> 11)) & 7];
   chg = value != laststate.fpu.st[(r + ((m->fpu.sw & kFpuSwSp) >> 11)) & 7];
-  if (!isempty && chg) AppendPanel(p, i, "\033[7m");
+  if (!isempty && chg)
+    AppendPanel(p, i, "\033[7m");
   snprintf(buf, sizeof(buf), "ST%" PRId64 " ", r);
   AppendPanel(p, i, buf);
   AppendPanel(p, i, FormatLongDouble(buf, value));
-  if (chg) AppendPanel(p, i, "\033[27m");
+  if (chg)
+    AppendPanel(p, i, "\033[27m");
   AppendPanel(p, i, "  ");
-  if (isempty) AppendPanel(p, i, "\033[39m");
+  if (isempty)
+    AppendPanel(p, i, "\033[39m");
 #endif
 }
 
 static void DrawCpu(struct Panel *p) {
   char buf[48];
-  if (p->top == p->bottom) return;
+  if (p->top == p->bottom)
+    return;
   DrawRegister(p, 0, 7, 1), DrawRegister(p, 0, 0, 0), DrawSt(p, 0, 0);
   DrawRegister(p, 1, 6, 1), DrawRegister(p, 1, 3, 0), DrawSt(p, 1, 1);
   DrawRegister(p, 2, 2, 1), DrawRegister(p, 2, 5, 0), DrawSt(p, 2, 2);
@@ -1498,18 +1538,30 @@ static void DrawCpu(struct Panel *p) {
   DrawFlag(p, 8, 'O', GetFlag(m->flags, FLAGS_OF));
   AppendPanel(p, 8, "    ");
 #ifndef DISABLE_X87
-  if (m->fpu.sw & kFpuSwIe) AppendPanel(p, 8, " IE");
-  if (m->fpu.sw & kFpuSwDe) AppendPanel(p, 8, " DE");
-  if (m->fpu.sw & kFpuSwZe) AppendPanel(p, 8, " ZE");
-  if (m->fpu.sw & kFpuSwOe) AppendPanel(p, 8, " OE");
-  if (m->fpu.sw & kFpuSwUe) AppendPanel(p, 8, " UE");
-  if (m->fpu.sw & kFpuSwPe) AppendPanel(p, 8, " PE");
-  if (m->fpu.sw & kFpuSwSf) AppendPanel(p, 8, " SF");
-  if (m->fpu.sw & kFpuSwEs) AppendPanel(p, 8, " ES");
-  if (m->fpu.sw & kFpuSwC0) AppendPanel(p, 8, " C0");
-  if (m->fpu.sw & kFpuSwC1) AppendPanel(p, 8, " C1");
-  if (m->fpu.sw & kFpuSwC2) AppendPanel(p, 8, " C2");
-  if (m->fpu.sw & kFpuSwBf) AppendPanel(p, 8, " BF");
+  if (m->fpu.sw & kFpuSwIe)
+    AppendPanel(p, 8, " IE");
+  if (m->fpu.sw & kFpuSwDe)
+    AppendPanel(p, 8, " DE");
+  if (m->fpu.sw & kFpuSwZe)
+    AppendPanel(p, 8, " ZE");
+  if (m->fpu.sw & kFpuSwOe)
+    AppendPanel(p, 8, " OE");
+  if (m->fpu.sw & kFpuSwUe)
+    AppendPanel(p, 8, " UE");
+  if (m->fpu.sw & kFpuSwPe)
+    AppendPanel(p, 8, " PE");
+  if (m->fpu.sw & kFpuSwSf)
+    AppendPanel(p, 8, " SF");
+  if (m->fpu.sw & kFpuSwEs)
+    AppendPanel(p, 8, " ES");
+  if (m->fpu.sw & kFpuSwC0)
+    AppendPanel(p, 8, " C0");
+  if (m->fpu.sw & kFpuSwC1)
+    AppendPanel(p, 8, " C1");
+  if (m->fpu.sw & kFpuSwC2)
+    AppendPanel(p, 8, " C2");
+  if (m->fpu.sw & kFpuSwBf)
+    AppendPanel(p, 8, " BF");
 #endif
   DrawSegment(p, 9, m->fs, laststate.fs, "FS", true);
   DrawSegment(p, 9, m->ds, laststate.ds, "DS", false);
@@ -1531,7 +1583,8 @@ static void DrawXmm(struct Panel *p, i64 i, i64 r) {
   int cells, left, cellwidth, panwidth;
   memcpy(xmm, m->xmm[r], sizeof(xmm));
   changed = memcmp(xmm, laststate.xmm[r], sizeof(xmm)) != 0;
-  if (changed) AppendPanel(p, i, "\033[7m");
+  if (changed)
+    AppendPanel(p, i, "\033[7m");
   left = sprintf(buf, "XMM%-2" PRId64 "", r);
   AppendPanel(p, i, buf);
   cells = GetXmmTypeCellCount(r);
@@ -1581,7 +1634,8 @@ static void DrawXmm(struct Panel *p, i64 i, i64 r) {
       AppendPanel(p, i, " ");
     }
   }
-  if (changed) AppendPanel(p, i, "\033[27m");
+  if (changed)
+    AppendPanel(p, i, "\033[27m");
 }
 
 static void DrawSse(struct Panel *p) {
@@ -1767,7 +1821,8 @@ static void DrawMemoryUnzoomed(struct Panel *p, struct MemoryView *view,
 
 static void DrawMemory(struct Panel *p, struct MemoryView *view, i64 histart,
                        i64 hiend) {
-  if (p->top == p->bottom) return;
+  if (p->top == p->bottom)
+    return;
   if (view->zoom) {
     DrawMemoryZoomed(p, view, histart, hiend);
   } else {
@@ -1778,10 +1833,12 @@ static void DrawMemory(struct Panel *p, struct MemoryView *view, i64 histart,
 static void DrawMaps(struct Panel *p) {
   int i;
   char *p1, *p2;
-  if (p->top == p->bottom) return;
+  if (p->top == p->bottom)
+    return;
   p1 = FormatPml4t(m);
   for (i = 0; p1; ++i, p1 = p2) {
-    if ((p2 = strchr(p1, '\n'))) *p2++ = '\0';
+    if ((p2 = strchr(p1, '\n')))
+      *p2++ = '\0';
     if (i >= mapsstart) {
       AppendPanel(p, i - mapsstart, p1);
     }
@@ -1793,9 +1850,11 @@ static void DrawBreakpoints(struct Panel *p) {
   const char *name;
   char *s, buf[256];
   i64 i, sym, line = 0;
-  if (p->top == p->bottom) return;
+  if (p->top == p->bottom)
+    return;
   for (i = watchpoints.i; i--;) {
-    if (watchpoints.p[i].disable) continue;
+    if (watchpoints.p[i].disable)
+      continue;
     if (line >= breakpointsstart) {
       addr = watchpoints.p[i].addr;
       sym = DisFindSym(dis, addr);
@@ -1815,14 +1874,16 @@ static void DrawBreakpoints(struct Panel *p) {
     ++line;
   }
   for (i = breakpoints.i; i--;) {
-    if (breakpoints.p[i].disable) continue;
+    if (breakpoints.p[i].disable)
+      continue;
     if (line >= breakpointsstart) {
       addr = breakpoints.p[i].addr;
       sym = DisFindSym(dis, addr);
       if (!(name = breakpoints.p[i].symbol)) {
         name = sym != -1 ? dis->syms.p[sym].name : "UNKNOWN";
       }
-      if (addr == m->ip) AppendPanel(p, line - breakpointsstart, "\033[7m");
+      if (addr == m->ip)
+        AppendPanel(p, line - breakpointsstart, "\033[7m");
       s = buf;
       s += sprintf(s, "%0*" PRIx64 " ", GetAddrHexWidth(), addr);
       strcpy(s, name);
@@ -1831,7 +1892,8 @@ static void DrawBreakpoints(struct Panel *p) {
         snprintf(buf, sizeof(buf), "+%#" PRIx64, addr - dis->syms.p[sym].addr);
         AppendPanel(p, line - breakpointsstart, buf);
       }
-      if (addr == m->ip) AppendPanel(p, line - breakpointsstart, "\033[27m");
+      if (addr == m->ip)
+        AppendPanel(p, line - breakpointsstart, "\033[27m");
     }
     ++line;
   }
@@ -1884,7 +1946,8 @@ static void DrawDwarfFrames(struct Panel *p) {
     // function for calls to noreturn functions, so symbolize rp-1
     sym = DisFindSym(dis, precise ? rp : rp - 1);
     rc = UnwindStep(dis, &regs, &precise, ReadGuestForUnwind, 0, &frame);
-    if (frame.trampoline) sym = DisFindSym(dis, rp);
+    if (frame.trampoline)
+      sym = DisFindSym(dis, rp);
     base = frame.cfa ? frame.cfa : bp;
     name = sym != -1 ? dis->syms.p[sym].name : "UNKNOWN";
     s = line;
@@ -1905,7 +1968,8 @@ static void DrawDwarfFrames(struct Panel *p) {
     } else if (rc == kUnwindError) {
       AppendPanel(p, i - framesstart, " [UNWIND FAILED]");
     }
-    if (rc <= 0) break;
+    if (rc <= 0)
+      break;
   }
 }
 
@@ -1916,7 +1980,8 @@ static void DrawFrames(struct Panel *p) {
   const char *name;
   char *s, line[256];
   i64 sp, bp, rp;
-  if (p->top == p->bottom) return;
+  if (p->top == p->bottom)
+    return;
   if (m->mode.omode == XED_MODE_LONG && !m->bofram[0]) {
     DrawDwarfFrames(p);
     return;
@@ -1936,7 +2001,8 @@ static void DrawFrames(struct Panel *p) {
       snprintf(line, sizeof(line), "+%#" PRIx64 "", rp - dis->syms.p[sym].addr);
       AppendPanel(p, i - framesstart, line);
     }
-    if (!bp) break;
+    if (!bp)
+      break;
     if (bp < sp) {
       AppendPanel(p, i - framesstart, " [STRAY]");
     } else if (bp - sp <= 0x1000) {
@@ -1947,7 +2013,8 @@ static void DrawFrames(struct Panel *p) {
       AppendPanel(p, i - framesstart, " [MISALIGN]");
     }
     ++i;
-    if (((m->ss.base + bp) & 0xfff) > 0xff0) break;
+    if (((m->ss.base + bp) & 0xfff) > 0xff0)
+      break;
     if (!(r = SpyAddress(m, m->ss.base + bp))) {
       AppendPanel(p, i - framesstart, "CORRUPT FRAME POINTER");
       break;
@@ -1963,7 +2030,8 @@ static void CheckFramePointerImpl(void) {
   i64 bp, rp;
   static i64 lastbp;
   bp = Read64(m->bp);
-  if (bp && bp == lastbp) return;
+  if (bp && bp == lastbp)
+    return;
   lastbp = bp;
   rp = m->ip;
   while (bp) {
@@ -1996,10 +2064,12 @@ static int AppendStat(struct Buffer *b, int width, const char *name, i64 value,
                       bool changed) {
   char valbuf[27];
   AppendChar(b, ' ');
-  if (changed) AppendStr(b, "\033[31m");
+  if (changed)
+    AppendStr(b, "\033[31m");
   FormatInt64Thousands(valbuf, value);
   width = AppendFmt(b, "%*s %s", width, valbuf, name);
-  if (changed) AppendStr(b, "\033[39m");
+  if (changed)
+    AppendStr(b, "\033[39m");
   return 1 + width;
 }
 
@@ -2007,18 +2077,30 @@ static const char *DescribeAction(void) {
   static char buf[128];
   char *p = buf;
   buf[0] = 0;
-  if (action & RESTART) p = stpcpy(buf, "|RESTART");
-  if (action & REDRAW) p = stpcpy(p, "|REDRAW");
-  if (action & CONTINUE) p = stpcpy(p, "|CONTINUE");
-  if (action & STEP) p = stpcpy(p, "|STEP");
-  if (action & NEXT) p = stpcpy(p, "|NEXT");
-  if (action & FINISH) p = stpcpy(p, "|FINISH");
-  if (action & MODAL) p = stpcpy(p, "|MODAL");
-  if (action & WINCHED) p = stpcpy(p, "|WINCHED");
-  if (action & INT) p = stpcpy(p, "|INT");
-  if (action & QUIT) p = stpcpy(p, "|QUIT");
-  if (action & EXIT) p = stpcpy(p, "|EXIT");
-  if (action & ALARM) p = stpcpy(p, "|ALARM");
+  if (action & RESTART)
+    p = stpcpy(buf, "|RESTART");
+  if (action & REDRAW)
+    p = stpcpy(p, "|REDRAW");
+  if (action & CONTINUE)
+    p = stpcpy(p, "|CONTINUE");
+  if (action & STEP)
+    p = stpcpy(p, "|STEP");
+  if (action & NEXT)
+    p = stpcpy(p, "|NEXT");
+  if (action & FINISH)
+    p = stpcpy(p, "|FINISH");
+  if (action & MODAL)
+    p = stpcpy(p, "|MODAL");
+  if (action & WINCHED)
+    p = stpcpy(p, "|WINCHED");
+  if (action & INT)
+    p = stpcpy(p, "|INT");
+  if (action & QUIT)
+    p = stpcpy(p, "|QUIT");
+  if (action & EXIT)
+    p = stpcpy(p, "|EXIT");
+  if (action & ALARM)
+    p = stpcpy(p, "|ALARM");
   return buf + !!buf[0];
 }
 
@@ -2061,7 +2143,8 @@ static void DrawStatus(struct Panel *p) {
   rw = 0;
   yn = p->top - p->bottom;
   xn = p->right - p->left;
-  if (!yn || !xn) return;
+  if (!yn || !xn)
+    return;
   fds = CountFds(&m->system->fds);
   s = (struct Buffer *)malloc(sizeof(*s));
   memset(s, 0, sizeof(*s));
@@ -2205,7 +2288,8 @@ void Redraw(bool force) {
   size_t size;
   double execsecs;
   struct timespec start_draw, end_draw;
-  if (displayexec) return;
+  if (displayexec)
+    return;
   if (g_history.viewing) {
     ShowHistory();
     return;
@@ -2381,10 +2465,12 @@ static struct Mouse ParseMouse(char *p) {
   int e, x, y;
   struct Mouse m;
   e = strtol(p, &p, 10);
-  if (*p == ';') ++p;
+  if (*p == ';')
+    ++p;
   x = strtol(p, &p, 10);
   x = MIN(txn, MAX(1, x)) - 1;
-  if (*p == ';') ++p;
+  if (*p == ';')
+    ++p;
   y = strtol(p, &p, 10);
   y = MIN(tyn, MAX(1, y)) - 1;
   e |= (*p == 'm') << 2;
@@ -2537,7 +2623,8 @@ void DrawDisplayOnly(void) {
   }
   AppendStr(&b, "\033[0m\033[H");
   for (y = 0; y < tyn; ++y) {
-    if (displayexec && y) AppendStr(&b, "\r\n");
+    if (displayexec && y)
+      AppendStr(&b, "\r\n");
     if (tly <= y && y < tly + yn) {
       if (!displayexec) {
         sprintf(buf, "\033[%d;%dH", y + 1, tlx + 1);
@@ -2551,7 +2638,8 @@ void DrawDisplayOnly(void) {
       AppendData(&b, p->lines[y - tly].p, p->lines[y - tly].i);
     }
     AppendStr(&b, "\033[0m");
-    if (displayexec) AppendStr(&b, "\033[K");
+    if (displayexec)
+      AppendStr(&b, "\033[K");
   }
   UninterruptibleWrite(ttyout, b.p, b.i);
   free(b.p);
@@ -2636,9 +2724,12 @@ static int OnPtyTcgetattr(int fd, struct termios *c) {
 #ifdef VEOL2
   c->c_cc[VEOL2] = Ctrl('@');
 #endif
-  if (!(pty->conf & kPtyNocanon)) c->c_iflag |= ICANON;
-  if (!(pty->conf & kPtyNoecho)) c->c_iflag |= ECHO;
-  if (!(pty->conf & kPtyNoopost)) c->c_oflag |= OPOST;
+  if (!(pty->conf & kPtyNocanon))
+    c->c_iflag |= ICANON;
+  if (!(pty->conf & kPtyNoecho))
+    c->c_iflag |= ECHO;
+  if (!(pty->conf & kPtyNoopost))
+    c->c_oflag |= OPOST;
   return 0;
 }
 
@@ -2762,7 +2853,8 @@ bool HasPendingKeyboard(void) {
 static bool OnHalt(int interrupt) {
   SYS_LOGF("%" PRIx64 " %s OnHalt(%#x)", GetPc(m), tuimode ? "TUI" : "EXEC",
            interrupt);
-  if (interrupt >= 0) m->oplen = 0;
+  if (interrupt >= 0)
+    m->oplen = 0;
   ReactiveDraw();
   if (OnCallBios(interrupt)) {
     return true;
@@ -2812,9 +2904,12 @@ static void OnBinbase(struct Machine *m) {
   skew = m->xedd->op.disp * 512;
   LOGF("skew binbase %" PRId64 " @ %0*" PRIx64 "", skew, GetAddrHexWidth(),
        GetPc(m));
-  for (i = 0; i < dis->syms.i; ++i) dis->syms.p[i].addr += skew;
-  for (i = 0; i < dis->loads.i; ++i) dis->loads.p[i].addr += skew;
-  for (i = 0; i < breakpoints.i; ++i) breakpoints.p[i].addr += skew;
+  for (i = 0; i < dis->syms.i; ++i)
+    dis->syms.p[i].addr += skew;
+  for (i = 0; i < dis->loads.i; ++i)
+    dis->loads.p[i].addr += skew;
+  for (i = 0; i < breakpoints.i; ++i)
+    breakpoints.p[i].addr += skew;
   Disassemble();
 }
 
@@ -2907,7 +3002,8 @@ static void OnDown(void) {
 }
 
 static void OnStep(void) {
-  if (action & MODAL) return;
+  if (action & MODAL)
+    return;
   action |= STEP;
   action &= ~NEXT;
   action &= ~FINISH;
@@ -2915,7 +3011,8 @@ static void OnStep(void) {
 }
 
 static void OnNext(void) {
-  if (action & MODAL) return;
+  if (action & MODAL)
+    return;
   action ^= NEXT;
   action &= ~STEP;
   action &= ~FINISH;
@@ -2923,7 +3020,8 @@ static void OnNext(void) {
 }
 
 static void OnFinish(void) {
-  if (action & MODAL) return;
+  if (action & MODAL)
+    return;
   action ^= FINISH;
   action &= ~NEXT;
   action &= ~MODAL;
@@ -3039,10 +3137,12 @@ static void OnMouse(const char *p) {
   int e, x, y;
   struct Panel *ep;
   e = strtol(p, (char **)&p, 10);
-  if (*p == ';') ++p;
+  if (*p == ';')
+    ++p;
   x = strtol(p, (char **)&p, 10);
   x = MIN(txn, MAX(1, x)) - 1;
-  if (*p == ';') ++p;
+  if (*p == ';')
+    ++p;
   y = strtol(p, (char **)&p, 10);
   y = MIN(tyn, MAX(1, y)) - 1;
   e |= (*p == 'm') << 2;
@@ -3284,7 +3384,8 @@ static void Exec(void) {
     ReactToPoint:
       tuimode = true;
       LoadInstruction(m, GetPc(m));
-      if (verbose) LogInstruction();
+      if (verbose)
+        LogInstruction();
       Execute();
       CheckFramePointer();
     } else if (!(action & CONTINUE) &&
@@ -3307,7 +3408,8 @@ static void Exec(void) {
           EnterWatchpoint(bp);
           break;
         }
-        if (verbose) LogInstruction();
+        if (verbose)
+          LogInstruction();
         Execute();
       KeepGoing:
         CheckFramePointer();
@@ -3341,7 +3443,8 @@ static void Exec(void) {
     }
     // if sigsetjmp fake-returned 1, the actual trap number might have been
     // either 1 or 0; this should have been stored in m->trapno
-    if (interrupt == 1) interrupt = m->trapno;
+    if (interrupt == 1)
+      interrupt = m->trapno;
     if (OnHalt(interrupt)) {
       if (!tuimode) {
         if (displayexec) {
@@ -3468,7 +3571,8 @@ static void Tui(void) {
         }
         if (!IsDebugBreak() && IsAtWatchpoint(&watchpoints, m) == -1) {
           UpdateXmmType(m->xedd->op.rde, &xmmtype);
-          if (verbose) LogInstruction();
+          if (verbose)
+            LogInstruction();
           CopyMachineState(&laststate);
           Execute();
           ScrollOp(&pan.disassembly, GetDisIndex());
@@ -3488,7 +3592,8 @@ static void Tui(void) {
             }
           }
           if (!(action & CONTINUE) || interactive) {
-            if (!(action & CONTINUE)) ReactiveDraw();
+            if (!(action & CONTINUE))
+              ReactiveDraw();
             ScrollMemoryViews();
           }
         } else {
@@ -3501,7 +3606,8 @@ static void Tui(void) {
         CheckFramePointer();
         if (!(action & CONTINUE)) {
           ScrollOp(&pan.disassembly, GetDisIndex());
-          if ((action & FINISH) && IsRet()) action &= ~FINISH;
+          if ((action & FINISH) && IsRet())
+            action &= ~FINISH;
           if (((action & NEXT) && IsRet()) || (action & FINISH)) {
             action &= ~NEXT;
           }
@@ -3512,7 +3618,8 @@ static void Tui(void) {
     if (IsMakingPath(m)) {
       AbandonPath(m);
     }
-    if (interrupt == 1) interrupt = m->trapno;
+    if (interrupt == 1)
+      interrupt = m->trapno;
     if (OnHalt(interrupt)) {
       ReactiveDraw();
       ScrollMemoryViews();
@@ -3538,7 +3645,8 @@ static void GetOpts(int argc, char *argv[]) {
   FLAG_nologstderr = true;
 #ifndef DISABLE_OVERLAYS
   FLAG_overlays = getenv("BLINK_OVERLAYS");
-  if (!FLAG_overlays) FLAG_overlays = DEFAULT_OVERLAYS;
+  if (!FLAG_overlays)
+    FLAG_overlays = DEFAULT_OVERLAYS;
 #endif
 #ifndef DISABLE_VFS
   FLAG_prefix = getenv("BLINK_PREFIX");
@@ -3622,7 +3730,8 @@ static void GetOpts(int argc, char *argv[]) {
     }
   }
   LogInit(FLAG_logpath);
-  if (wantmetal) wantunsafe = false;
+  if (wantmetal)
+    wantunsafe = false;
   FLAG_nolinear = !wantunsafe;
 }
 
@@ -3733,7 +3842,8 @@ static void OnSigSegv(int sig, siginfo_t *si, void *uc) {
   sig = FixXnuSignal(m, sig, si);
 #endif
 #ifndef DISABLE_JIT
-  if (IsSelfModifyingCodeSegfault(m, si)) return;
+  if (IsSelfModifyingCodeSegfault(m, si))
+    return;
 #endif
   LOGF("OnSigSegv(%p)", si->si_addr);
   RestoreIp(m);
@@ -3829,7 +3939,8 @@ int main(int argc, char *argv[]) {
   m->system->blinksigs |= (u64)1 << (SIGINT_LINUX - 1) |   //
                           (u64)1 << (SIGALRM_LINUX - 1) |  //
                           (u64)1 << (SIGWINCH_LINUX - 1);  //
-  if (optind_ == argc) PrintUsage(48, stderr);
+  if (optind_ == argc)
+    PrintUsage(48, stderr);
   rc = VirtualMachine(argc, argv);
   FreeBig(ophits, m->system->codesize * sizeof(unsigned long));
   FreeMachine(m);

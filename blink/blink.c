@@ -23,7 +23,6 @@
 #include <string.h>
 #include <sys/resource.h>
 #include <unistd.h>
-
 #include "blink/assert.h"
 #include "blink/builtin.h"
 #include "blink/bus.h"
@@ -162,7 +161,8 @@ void TerminateSignal(struct Machine *m, int sig, int code) {
          DescribeSignal(sig), m->ip, code, m->faultaddr);
     PrintDiagnostics(m);
   }
-  if ((syssig = XlatSignal(sig)) == -1) syssig = SIGKILL;
+  if ((syssig = XlatSignal(sig)) == -1)
+    syssig = SIGKILL;
   FreeMachine(m);
 #ifdef HAVE_JIT
   ShutdownJit();
@@ -187,7 +187,8 @@ static void OnFatalSystemSignal(int sig, siginfo_t *si, void *ptr) {
   SIG_LOGF("OnFatalSystemSignal(%s, %p)", DescribeSignal(UnXlatSignal(sig)),
            si->si_addr);
 #ifndef DISABLE_JIT
-  if (IsSelfModifyingCodeSegfault(m, si)) return;
+  if (IsSelfModifyingCodeSegfault(m, si))
+    return;
 #endif
   g_siginfo = *si;
   unassert(m);
@@ -206,10 +207,12 @@ static int Exec(char *execfn, char *prog, char **argv, char **envp) {
   int i;
   sigset_t oldmask;
   struct Machine *m, *old;
-  if ((old = g_machine)) KillOtherThreads(old->system);
+  if ((old = g_machine))
+    KillOtherThreads(old->system);
   unassert((g_machine = m = NewMachine(NewSystem(XED_MACHINE_MODE_LONG), 0)));
 #ifdef HAVE_JIT
-  if (FLAG_nojit) DisableJit(&m->system->jit);
+  if (FLAG_nojit)
+    DisableJit(&m->system->jit);
 #endif
   m->system->exec = Exec;
   if (!old) {
@@ -268,7 +271,8 @@ static void GetOpts(int argc, char *argv[]) {
   FLAG_nolinear = !CanHaveLinearMemory();
 #ifndef DISABLE_OVERLAYS
   FLAG_overlays = getenv("BLINK_OVERLAYS");
-  if (!FLAG_overlays) FLAG_overlays = DEFAULT_OVERLAYS;
+  if (!FLAG_overlays)
+    FLAG_overlays = DEFAULT_OVERLAYS;
 #endif
 #ifndef DISABLE_VFS
   FLAG_prefix = getenv("BLINK_PREFIX");

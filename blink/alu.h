@@ -1,7 +1,6 @@
 #ifndef BLINK_ALU_H_
 #define BLINK_ALU_H_
 #include <stdbool.h>
-
 #include "blink/builtin.h"
 #include "blink/intrin.h"
 #include "blink/machine.h"

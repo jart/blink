@@ -1,7 +1,6 @@
 #ifndef BLINK_STATS_H_
 #define BLINK_STATS_H_
 #include <stdbool.h>
-
 #include "blink/builtin.h"
 #include "blink/tsan.h"
 

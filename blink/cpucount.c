@@ -19,7 +19,6 @@
 #include <sys/param.h>
 #include <sys/types.h>
 #include <unistd.h>
-
 #include "blink/atomic.h"
 #include "blink/builtin.h"
 #include "blink/macros.h"
@@ -38,13 +37,15 @@ static _Atomic(int) g_cpucount;
 static int GetCpuCountImpl(void) {
 #ifdef HAVE_SCHED_GETAFFINITY
   cpu_set_t s;
-  if (sched_getaffinity(0, sizeof(s), &s) == -1) return -1;
+  if (sched_getaffinity(0, sizeof(s), &s) == -1)
+    return -1;
   return CPU_COUNT(&s);
 #elif defined(HAVE_SYSCTL)
   int x;
   size_t n = sizeof(x);
   int mib[] = {CTL_HW, HW_NCPU};
-  if (sysctl(mib, ARRAYLEN(mib), &x, &n, 0, 0) == -1) return -1;
+  if (sysctl(mib, ARRAYLEN(mib), &x, &n, 0, 0) == -1)
+    return -1;
   return x;
 #elif defined(_SC_NPROCESSORS_ONLN)
   return sysconf(_SC_NPROCESSORS_ONLN);
@@ -56,7 +57,8 @@ static int GetCpuCountImpl(void) {
 int GetCpuCount(void) {
   int rc;
   if (!(rc = g_cpucount)) {
-    if ((rc = GetCpuCountImpl()) < 1) rc = 1;
+    if ((rc = GetCpuCountImpl()) < 1)
+      rc = 1;
     g_cpucount = rc;
   }
   return rc;
