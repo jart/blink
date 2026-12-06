@@ -1,2 +1,5 @@
 # Run this command to always ignore formatting commits in git blame
 # git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Run clang-format
+896ca6656928be13d0845eb75d488260c7297b15
