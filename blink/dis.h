@@ -5,6 +5,7 @@
 
 #include "blink/loader.h"
 #include "blink/types.h"
+#include "blink/unwind.h"
 #include "blink/x86.h"
 
 #define DIS_MAX_SYMBOL_LENGTH 128
@@ -64,6 +65,7 @@ struct Dis {
   struct DisLoads loads;
   struct DisSyms syms;
   struct DisEdges edges;
+  struct Unwinder unwind;
   struct XedDecodedInst xedd[1];
   struct Machine *m; /* for the segment registers */
   u64 addr;          /* current effective address */

@@ -48,5 +48,6 @@ void DisFree(struct Dis *d) {
   DisFreeSyms(&d->syms);
   free(d->edges.p);
   free(d->loads.p);
+  UnwindFree(&d->unwind);
   memset(d, 0, sizeof(*d));
 }

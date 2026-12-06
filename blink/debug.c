@@ -43,6 +43,7 @@
 #include "blink/stats.h"
 #include "blink/thread.h"
 #include "blink/tsan.h"
+#include "blink/unwind.h"
 #include "blink/util.h"
 #include "blink/x86.h"
 
@@ -134,6 +135,69 @@ i64 ReadWordSafely(int mode, u8 *p) {
   sigaction(SIGBUS, oldsa + 0, 0);
   return res;
 }
+
+#ifndef DISABLE_BACKTRACE
+static bool ReadGuestSafely(void *ctx, i64 addr, void *buf, size_t n) {
+  volatile bool ok;
+  sigset_t oldss, newss;
+  struct sigaction newsa, oldsa[2];
+  newsa.sa_flags = 0;
+  newsa.sa_handler = OnBusted;
+  sigemptyset(&newsa.sa_mask);
+  sigemptyset(&newss);
+  sigaddset(&newss, SIGBUS);
+  sigaddset(&newss, SIGSEGV);
+  sigaction(SIGBUS, &newsa, oldsa + 0);
+  sigaction(SIGSEGV, &newsa, oldsa + 1);
+  pthread_sigmask(SIG_UNBLOCK, &newss, &oldss);
+  if (!setjmp(g_busted)) {
+    ok = UnwindCopyFromGuest((struct Machine *)ctx, addr, buf, n);
+  } else {
+    ok = false;
+  }
+  pthread_sigmask(SIG_SETMASK, &oldss, 0);
+  sigaction(SIGSEGV, oldsa + 1, 0);
+  sigaction(SIGBUS, oldsa + 0, 0);
+  return ok;
+}
+
+static int AppendDwarfBacktrace(struct Machine *m, char *b, int o, int n) {
+  int i, rc;
+  long sym;
+  bool precise;
+  i64 sp, bp, rp;
+  struct Dis *d;
+  struct UnwindRegs regs;
+  struct UnwindFrame frame;
+  d = m->system->dis;
+  precise = true;
+  UnwindGetMachineRegs(m, &regs);
+  for (i = 0; i < MAX_BACKTRACE_LINES; ++i) {
+    if (i) APPEND("\n\t");
+    rp = regs.r[UNWIND_RIP];
+    sp = regs.r[UNWIND_RSP];
+    bp = regs.r[UNWIND_RBP];
+    sym = DisFindSym(d, precise ? rp : rp - 1);
+    rc = UnwindStep(d, &regs, &precise, ReadGuestSafely, m, &frame);
+    if (frame.trampoline) sym = DisFindSym(d, rp);
+    APPEND("%012" PRIx64 " %012" PRIx64 " %s", frame.cfa ? frame.cfa : bp, rp,
+           sym != -1 ? d->syms.p[sym].name : "UNKNOWN");
+    if (sym != -1 && rp != d->syms.p[sym].addr) {
+      APPEND("+%#" PRIx64 "", rp - d->syms.p[sym].addr);
+    }
+    if (frame.cfa > sp && frame.cfa - sp <= 0x10000) {
+      APPEND(" %" PRId64 " bytes", frame.cfa - sp);
+    }
+    if (rc == kUnwindSignal) {
+      APPEND(" [SIGNAL]");
+    } else if (rc == kUnwindError) {
+      APPEND(" [UNWIND FAILED]");
+    }
+    if (rc <= 0) break;
+  }
+  return o;
+}
+#endif
 
 // TODO(jart): This function should be immune to SIGSEGV and SIGBUS.
 int GetInstruction(struct Machine *m, i64 pc, struct XedDecodedInst *x) {
@@ -272,7 +336,13 @@ const char *GetBacktrace(struct Machine *m) {
   rp = m->ip;
   bp = Get64(m->bp);
   sp = Get64(m->sp);
-  for (i = 0; i < MAX_BACKTRACE_LINES;) {
+  if (m->mode.omode == XED_MODE_LONG) {
+    o = AppendDwarfBacktrace(m, b, o, n);
+    i = MAX_BACKTRACE_LINES;  // skip legacy frame pointer walk below
+  } else {
+    i = 0;
+  }
+  for (; i < MAX_BACKTRACE_LINES;) {
     if (i) APPEND("\n\t");
     sym = DisFindSym(m->system->dis, rp);
     APPEND("%012" PRIx64 " %012" PRIx64 " %s", m->ss.base + bp, rp,

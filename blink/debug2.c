@@ -38,39 +38,82 @@
 
 #define READ32(p) Read32((const u8 *)(p))
 
-static void LoadFileMapSymbols(struct System *s, struct FileMap *fm) {
+// figures out the difference between runtime and link addresses for a
+// file mapping. we can't assume the mapping is of the first segment,
+// since linkers often place the data segment at a file offset smaller
+// than a page, in which case it too gets mapped from file offset zero.
+static bool GetFileMapSkew(const Elf64_Ehdr_ *ehdr, size_t size,
+                           const struct FileMap *fm, i64 *out_skew) {
+  int i;
+  u64 off, delta;
+  bool found = false;
+  const Elf64_Phdr_ *ph;
+  for (i = 0; i < Read16(ehdr->phnum); ++i) {
+    if (!(ph = GetElfProgramHeaderAddress(ehdr, size, i))) continue;
+    if ((u8 *)ph + sizeof(*ph) > (u8 *)ehdr + size) continue;
+    if (Read32(ph->type) != PT_LOAD_) continue;
+    off = Read64(ph->offset);
+    if (off < (u64)fm->offset) continue;
+    if ((delta = off - fm->offset) >= 65536) continue;
+    if (!found || Read64(ph->filesz) + delta == (u64)fm->size) {
+      *out_skew = fm->virt - (i64)(Read64(ph->vaddr) - delta);
+      found = true;
+      if (Read64(ph->filesz) + delta == (u64)fm->size) break;
+    }
+  }
+  return found;
+}
+
+// maps elf file and either loads its symbols and unwind info, or only
+// loads its unwind info. returns false if file couldn't be loaded.
+static bool LoadElfFile(struct System *s, struct FileMap *fm, const char *path,
+                        bool unwindonly) {
   int fd;
-  i64 base;
+  i64 skew;
   void *map;
-  char *path;
-  int oflags;
+  bool ok = false;
   struct stat st;
-  char pathdbg[PATH_MAX];
-  if (fm->offset) return;
-  oflags = O_RDONLY | O_CLOEXEC | O_NOCTTY;
-  snprintf(pathdbg, sizeof(pathdbg), "%s.dbg", fm->path);
-  if ((fd = VfsOpen(AT_FDCWD, (path = pathdbg), oflags, 0)) != -1 ||
-      (fd = VfsOpen(AT_FDCWD, (path = fm->path), oflags, 0)) != -1) {
-    if (VfsFstat(fd, &st) != -1 &&
-        (map = Mmap(0, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0, "debug")) !=
-            MAP_FAILED) {
-      if (st.st_size >= sizeof(Elf64_Ehdr_) &&
-          READ32(map) == READ32("\177ELF") &&
-          GetElfMemorySize((Elf64_Ehdr_ *)map, st.st_size, &base) != -1) {
-        DisLoadElf(s->dis, (Elf64_Ehdr_ *)map, st.st_size, fm->virt - base);
+  int oflags = O_RDONLY | O_CLOEXEC | O_NOCTTY;
+  if ((fd = VfsOpen(AT_FDCWD, path, oflags, 0)) == -1) {
+    if (errno != ENOENT)
+      ELF_LOGF("%s: open failed: %s", path, DescribeHostErrno(errno));
+    return false;
+  }
+  if (VfsFstat(fd, &st) != -1 &&
+      (map = Mmap(0, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0, "debug")) !=
+          MAP_FAILED) {
+    if (st.st_size >= sizeof(Elf64_Ehdr_) && READ32(map) == READ32("\177ELF") &&
+        GetFileMapSkew((Elf64_Ehdr_ *)map, st.st_size, fm, &skew)) {
+      if (unwindonly) {
+        UnwindLoadElf(&s->dis->unwind, (Elf64_Ehdr_ *)map, st.st_size, skew);
+      } else {
+        DisLoadElf(s->dis, (Elf64_Ehdr_ *)map, st.st_size, skew);
         if (s->onsymbols) {
           s->onsymbols(s);
         }
-      } else {
-        ELF_LOGF("%s: not a valid elf image", path);
       }
-      unassert(!Munmap(map, st.st_size));
+      ok = true;
     } else {
-      ELF_LOGF("%s: mmap failed: %s", path, DescribeHostErrno(errno));
+      ELF_LOGF("%s: not a valid elf image", path);
     }
-    unassert(!VfsClose(fd));
+    unassert(!Munmap(map, st.st_size));
   } else {
-    ELF_LOGF("%s: open failed: %s", path, DescribeHostErrno(errno));
+    ELF_LOGF("%s: mmap failed: %s", path, DescribeHostErrno(errno));
+  }
+  unassert(!VfsClose(fd));
+  return ok;
+}
+
+static void LoadFileMapSymbols(struct System *s, struct FileMap *fm) {
+  char pathdbg[PATH_MAX];
+  if (fm->offset) return;
+  snprintf(pathdbg, sizeof(pathdbg), "%s.dbg", fm->path);
+  if (LoadElfFile(s, fm, pathdbg, false)) {
+    // objcopy --only-keep-debug turns .eh_frame into SHT_NOBITS, so we
+    // still need to get it from the original executable or library
+    LoadElfFile(s, fm, fm->path, true);
+  } else {
+    LoadElfFile(s, fm, fm->path, false);
   }
 }
 

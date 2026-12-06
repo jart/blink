@@ -36,13 +36,6 @@
 #include "blink/util.h"
 #include "blink/xlat.h"
 
-struct SignalFrame {
-  u8 ret[8];
-  struct siginfo_linux si;
-  struct ucontext_linux uc;
-  struct fpstate_linux fp;
-};
-
 bool IsSignalIgnoredByDefault(int sig) {
   return sig == SIGURG_LINUX ||   //
          sig == SIGCONT_LINUX ||  //
