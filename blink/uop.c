@@ -751,7 +751,6 @@ MICRO_OP static void PutReg64_13(u64 x, struct Machine *m) {
 }
 MICRO_OP static void PutReg64_14(u64 x, struct Machine *m) {
   Put64(m->weg[14], x);
-  1
 }
 MICRO_OP static void PutReg64_15(u64 x, struct Machine *m) {
   Put64(m->weg[15], x);

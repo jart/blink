@@ -193,8 +193,9 @@
 #endif
 
 #ifndef noubsan
-#if (__GNUC__ + 0) * 100 + (__GNUC_MINOR__ + 0) >= 408 || \
-    __has_attribute(__no_sanitize_undefined__)
+#if defined(__SANITIZE_UNDEFINED__) &&                     \
+    ((__GNUC__ + 0) * 100 + (__GNUC_MINOR__ + 0) >= 408 || \
+     __has_attribute(__no_sanitize_undefined__))
 #define noubsan __attribute__((__no_sanitize_undefined__))
 #else
 #define noubsan
