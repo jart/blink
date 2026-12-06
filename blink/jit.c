@@ -129,6 +129,7 @@ static struct JitGlobals {
   pthread_mutex_t_ lock;
   _Atomic(long) prot;
   int freecount;
+  bool carved;  // g_code has been divided into JitBlocks
   struct Dll *freeblocks;
 } g_jit = {
     PTHREAD_MUTEX_INITIALIZER_,
@@ -780,10 +781,21 @@ int InitJit(struct Jit *jit, uintptr_t opt_staging_function) {
   unassert(funcs = (_Atomic(int) *)Calloc(n, sizeof(*funcs)));
   atomic_store_explicit(&jit->hooks.virts, virts, memory_order_relaxed);
   atomic_store_explicit(&jit->hooks.funcs, funcs, memory_order_relaxed);
-  for (brk = 0; (jb = InitJitBlock(jit, &brk));) {
-    dll_make_last(&g_jit.freeblocks, &jb->elem);
-    ++g_jit.freecount;
+  // g_code must only be divided into blocks once per process. execve()
+  // creates the new System (and hence calls this) while the old System
+  // still owns its blocks, which DestroyJit() later returns to the free
+  // list. carving g_code again would put two JitBlocks for each region
+  // of g_code on the free list, so the new program would eventually end
+  // up overwriting jit code that's still live, causing random crashes.
+  LOCK(&g_jit.lock);
+  if (!g_jit.carved) {
+    for (brk = 0; (jb = InitJitBlock(jit, &brk));) {
+      dll_make_last(&g_jit.freeblocks, &jb->elem);
+      ++g_jit.freecount;
+    }
+    g_jit.carved = true;
   }
+  UNLOCK(&g_jit.lock);
   JIT_LOGF("initialized jit %p", jit);
   return 0;
 }
@@ -837,6 +849,7 @@ int ShutdownJit(void) {
     --g_jit.freecount;
   }
   unassert(!g_jit.freecount);
+  g_jit.carved = false;
   return 0;
 }
 
