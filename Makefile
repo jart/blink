@@ -60,7 +60,7 @@ o/ok:	o/$(MODE)/blink
 	@echo "You may also want to run:"
 	@echo ""
 	@echo "  make check"
-	@echo "  doas make install"
+	@echo "  sudo make install"
 	@echo ""
 
 test:	o/$(MODE)/blink				\

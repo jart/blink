@@ -1,7 +1,7 @@
 /*-*- mode:c;indent-tabs-mode:nil;c-basic-offset:2;tab-width:8;coding:utf-8 -*-│
 │ vi: set et ft=c ts=2 sts=2 sw=2 fenc=utf-8                               :vi │
 ╞══════════════════════════════════════════════════════════════════════════════╡
-│ Copyright 2022 Justine Alexandra Roberts Tunney                              │
+│ Copyright 2022 Justin Alexander Roberts Tunney                               │
 │                                                                              │
 │ Permission to use, copy, modify, and/or distribute this software for         │
 │ any purpose with or without fee is hereby granted, provided that the         │
@@ -79,6 +79,7 @@
 #include "blink/timespec.h"
 #include "blink/tsan.h"
 #include "blink/types.h"
+#include "blink/unwind.h"
 #include "blink/util.h"
 #include "blink/vfs.h"
 #include "blink/watch.h"
@@ -116,7 +117,7 @@
 
 #define VERSION \
   "Blinkenlights " BLINK_VERSION " (" BUILD_TIMESTAMP ")\n\
-Copyright (c) 2023 Justine Alexandra Roberts Tunney\n\
+Copyright (c) 2023 Justin Alexander Roberts Tunney\n\
 Blinkenlights comes with absolutely NO WARRANTY of any kind.\n\
 You may redistribute copies of Blinkenlights under the ISC License.\n\
 For more information, see the file named LICENSE.\n\
@@ -1849,6 +1850,65 @@ static int GetPreferredStackAlignmentMask(void) {
   }
 }
 
+static bool ReadGuestForUnwind(void *ctx, i64 addr, void *buf, size_t n) {
+  volatile bool ok;
+  jmp_buf busted;
+  onbusted = &busted;
+  if (!setjmp(busted)) {
+    ok = UnwindCopyFromGuest(m, addr, buf, n);
+  } else {
+    ok = false;
+  }
+  onbusted = NULL;
+  return ok;
+}
+
+// draws backtrace using .eh_frame / .debug_frame when available, with
+// fallbacks to heuristics and the %rbp chain for code that lacks cfi
+static void DrawDwarfFrames(struct Panel *p) {
+  int i, rc;
+  i64 sym;
+  bool precise;
+  const char *name;
+  char *s, line[256];
+  i64 sp, bp, rp, base;
+  struct UnwindRegs regs;
+  struct UnwindFrame frame;
+  precise = true;
+  UnwindGetMachineRegs(m, &regs);
+  for (i = 0; i < framesstart + (p->bottom - p->top); ++i) {
+    rp = regs.r[UNWIND_RIP];
+    sp = regs.r[UNWIND_RSP];
+    bp = regs.r[UNWIND_RBP];
+    // return addresses point after the call, which could be outside the
+    // function for calls to noreturn functions, so symbolize rp-1
+    sym = DisFindSym(dis, precise ? rp : rp - 1);
+    rc = UnwindStep(dis, &regs, &precise, ReadGuestForUnwind, 0, &frame);
+    if (frame.trampoline) sym = DisFindSym(dis, rp);
+    base = frame.cfa ? frame.cfa : bp;
+    name = sym != -1 ? dis->syms.p[sym].name : "UNKNOWN";
+    s = line;
+    s += sprintf(s, "%0*" PRIx64 " %0*" PRIx64 " ", GetAddrHexWidth(), base,
+                 GetAddrHexWidth(), rp);
+    s = Demangle(s, name, DIS_MAX_SYMBOL_LENGTH);
+    AppendPanel(p, i - framesstart, line);
+    if (sym != -1 && rp != dis->syms.p[sym].addr) {
+      snprintf(line, sizeof(line), "+%#" PRIx64 "", rp - dis->syms.p[sym].addr);
+      AppendPanel(p, i - framesstart, line);
+    }
+    if (frame.cfa > sp && frame.cfa - sp <= 0x10000) {
+      snprintf(line, sizeof(line), " %" PRId64 " bytes", frame.cfa - sp);
+      AppendPanel(p, i - framesstart, line);
+    }
+    if (rc == kUnwindSignal) {
+      AppendPanel(p, i - framesstart, " [SIGNAL]");
+    } else if (rc == kUnwindError) {
+      AppendPanel(p, i - framesstart, " [UNWIND FAILED]");
+    }
+    if (rc <= 0) break;
+  }
+}
+
 static void DrawFrames(struct Panel *p) {
   int i;
   i64 sym;
@@ -1857,6 +1917,10 @@ static void DrawFrames(struct Panel *p) {
   char *s, line[256];
   i64 sp, bp, rp;
   if (p->top == p->bottom) return;
+  if (m->mode.omode == XED_MODE_LONG && !m->bofram[0]) {
+    DrawDwarfFrames(p);
+    return;
+  }
   rp = m->ip;
   bp = Read64(m->bp);
   sp = Read64(m->sp);

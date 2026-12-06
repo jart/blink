@@ -2,7 +2,7 @@
 set -ex
 # e.g. deploy-ltp chmod01
 
-T=/mnt/videos/website/justine.lol/ltp/bin
+T=/mnt/videos/website/justin.lol/ltp/bin
 L=/opt/ltp/testcases/bin/
 V=1
 mkdir -p $T/$V
@@ -20,12 +20,12 @@ for f; do
   mkdir -p ~/blink/third_party/ltp/bin/$V
   cp $T/$V/${f##*/}.elf.gz.sha256 ~/blink/third_party/ltp/bin/$V/${f##*/}.elf.gz.sha256
 
-  sed -i -e 's!/mnt/videos/website/justine.lol/ltp/bin!third_party/ltp/bin!' \
+  sed -i -e 's!/mnt/videos/website/jart.dev/ltp/bin!third_party/ltp/bin!' \
       ~/blink/third_party/ltp/bin/$V/${f##*/}.elf.gz.sha256
 done
 
 syncweb
 
 ssh debian gsutil -m -h Cache-Control:public,max-age=31536000 cp -r -a public-read \
-    /mnt/videos/website/justine.lol/ltp/bin/$V/${f##*/}.elf.gz \
+    /mnt/videos/website/jart.dev/ltp/bin/$V/${f##*/}.elf.gz \
     gs://justine/ltp/bin/$V/

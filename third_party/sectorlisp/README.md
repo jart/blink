@@ -1,6 +1,6 @@
 # Running SectorLISP in Blinkenlights
 
-[SectorLISP](https://justine.lol/sectorlisp2/) is an tiniest garbage
+[SectorLISP](https://jart.dev/sectorlisp2/) is an tiniest garbage
 collected programming environment in the world. It's written as an i8086
 BIOS program that's compatible with the original IBM PC. You can run
 SectorLISP in Blink, by passing the `-r` (REAL MODE) flag.

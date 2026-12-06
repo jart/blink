@@ -1,7 +1,7 @@
 /*-*- mode:c;indent-tabs-mode:nil;c-basic-offset:2;tab-width:8;coding:utf-8 -*-│
 │ vi: set et ft=c ts=2 sts=2 sw=2 fenc=utf-8                               :vi │
 ╞══════════════════════════════════════════════════════════════════════════════╡
-│ Copyright 2022 Justine Alexandra Roberts Tunney                              │
+│ Copyright 2022 Justin Alexander Roberts Tunney                               │
 │                                                                              │
 │ Permission to use, copy, modify, and/or distribute this software for         │
 │ any purpose with or without fee is hereby granted, provided that the         │
@@ -82,7 +82,7 @@
 
 #define VERSION \
   "Blink Virtual Machine " BLINK_VERSION " (" BUILD_TIMESTAMP ")\n\
-Copyright (c) 2023 Justine Alexandra Roberts Tunney\n\
+Copyright (c) 2023 Justin Alexander Roberts Tunney\n\
 Blink comes with absolutely NO WARRANTY of any kind.\n\
 You may redistribute copies of Blink under the ISC License.\n\
 For more information, see the file named LICENSE.\n\

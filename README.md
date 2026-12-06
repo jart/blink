@@ -18,7 +18,7 @@ do the same thing as the `qemu-x86_64` command, except that
    integer / floating point math. Blink is also much faster at running
    ephemeral programs such as compilers.
 
-[`blinkenlights`](https://justine.lol/blinkenlights) is a terminal user
+[`blinkenlights`](https://jart.dev/blinkenlights) is  a terminal user
 interface that may be used for debugging x86_64-linux or i8086 programs
 across platforms. Unlike GDB, Blinkenlights focuses on visualizing
 program execution. It uses UNICODE IBM Code Page 437 characters to

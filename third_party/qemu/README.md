@@ -47,7 +47,7 @@ freely available on Google Cloud Storage.
 #!/bin/sh
 set -ex
 
-T=/mnt/videos/website/justine.lol/qemu
+T=/mnt/videos/website/jart.dev/qemu
 Q=/opt/qemu-static-best
 V=4
 mkdir -p $T/$V
@@ -62,13 +62,13 @@ for f in $(ls -1 $Q/bin | grep -v -- -system- | grep -v daemon); do
   sha256sum -b $T/$V/${f##*/}.gz >$T/$V/${f##*/}.gz.sha256
   cp $T/$V/${f##*/}.gz.sha256 ~/blink/third_party/qemu/$V/${f##*/}.gz.sha256
 
-  sed -i -e 's!/mnt/videos/website/justine.lol!third_party!' \
+  sed -i -e 's!/mnt/videos/website/jart.dev!third_party!' \
       ~/blink/third_party/qemu/$V/${f##*/}.gz.sha256
 
   ssh debian gsutil -m -h Cache-Control:public,max-age=31536000 cp -r -a public-read \
-      /mnt/videos/website/justine.lol/qemu/$V/${f##*/}.gz \
+      /mnt/videos/website/jart.dev/qemu/$V/${f##*/}.gz \
       gs://justine/qemu/$V/
 done
 
-rm -rf /mnt/videos/website/justine.lol/qemu
+rm -rf /mnt/videos/website/jart.dev/qemu
 ```

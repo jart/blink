@@ -2,7 +2,7 @@
 │ vi: set et ft=c ts=2 sts=2 sw=2 fenc=utf-8                               :vi │
 ╞══════════════════════════════════════════════════════════════════════════════╡
 │ Copyright 2018 Intel Corporation                                             │
-│ Copyright 2022 Justine Alexandra Roberts Tunney                              │
+│ Copyright 2022 Justin Alexander Roberts Tunney                               │
 │                                                                              │
 │ Licensed under the Apache License, Version 2.0 (the "License");              │
 │ you may not use this file except in compliance with the License.             │
@@ -33,7 +33,7 @@
 const char kXedCopyright[] = "\
 Xed (Apache 2.0)\n\
 Copyright 2018 Intel Corporation\n\
-Copyright 2022 Justine Alexandra Roberts Tunney\n\
+Copyright 2022 Justin Alexander Roberts Tunney\n\
 Modifications: Removed as much code and functionality as possible";
 
 #define XED_ILD_HASMODRM_IGNORE_MOD 2

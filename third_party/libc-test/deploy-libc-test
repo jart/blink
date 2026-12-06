@@ -2,7 +2,7 @@
 set -ex
 # e.g. deploy-libc-test regression/scanf-bytes-consumed
 
-T=/mnt/videos/website/justine.lol/libc-test/bin
+T=/mnt/videos/website/jart.dev/libc-test/bin
 L=/home/jart/vendor/libc-test/src
 V=2
 mkdir -p $T/$V
@@ -22,11 +22,11 @@ for f; do
   mkdir -p ~/blink/third_party/libc-test/bin/$V
   cp $T/$V/$f.elf.gz.sha256 ~/blink/third_party/libc-test/bin/$V/$f.elf.gz.sha256
 
-  sed -i -e 's!/mnt/videos/website/justine.lol/libc-test/bin!third_party/libc-test/bin!' \
+  sed -i -e 's!/mnt/videos/website/jart.dev/libc-test/bin!third_party/libc-test/bin!' \
       ~/blink/third_party/libc-test/bin/$V/$f.elf.gz.sha256
 
   ssh debian gsutil -m -h Cache-Control:public,max-age=31536000 cp -r -a public-read \
-      /mnt/videos/website/justine.lol/libc-test/bin/$V/$f.elf.gz \
+      /mnt/videos/website/jart.dev/libc-test/bin/$V/$f.elf.gz \
       gs://justine/libc-test/bin/$V/$f.elf.gz
 done
 
