@@ -3,3 +3,5 @@
 
 # Run clang-format
 896ca6656928be13d0845eb75d488260c7297b15
+# Use cosmo's clang-format config
+c887d7bb27e7db726cbb3df2532b86d622c267a2
