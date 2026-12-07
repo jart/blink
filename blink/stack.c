@@ -16,7 +16,6 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include <string.h>
 #include "blink/builtin.h"
 #include "blink/bus.h"
 #include "blink/endian.h"
@@ -253,11 +252,11 @@ void OpLeave(P) {
       break;
     case 4:
       Put64(m->sp, Get32(m->bp));
-      Put64(m->bp, PopN(A, osz, 0));
+      Put64(m->bp, PopN(A, 0, osz));
       break;
     case 2:
       Put16(m->sp, Get16(m->bp));
-      Put16(m->bp, PopN(A, osz, 0));
+      Put16(m->bp, PopN(A, 0, osz));
       break;
     default:
       __builtin_unreachable();

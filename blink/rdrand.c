@@ -36,6 +36,15 @@ static struct Rdrand {
     .lock = PTHREAD_MUTEX_INITIALIZER_,
 };
 
+// acquires leaf lock of random number generator before fork()
+void LockRdrand(void) {
+  LOCK(&g_rdrand.lock);
+}
+
+void UnlockRdrand(void) {
+  UNLOCK(&g_rdrand.lock);
+}
+
 static void OpRand(P, u64 x) {
   WriteRegister(rde, RegRexbRm(m, rde), x);
   m->flags = SetFlag(m->flags, FLAGS_CF, true);

@@ -23,6 +23,42 @@
 #define PTHREAD_ONCE_INIT_         PTHREAD_ONCE_INIT
 #define PTHREAD_MUTEX_INITIALIZER_ PTHREAD_MUTEX_INITIALIZER
 
+#if defined(LOCK_DEBUG) && defined(PTHREAD_ERRORCHECK_MUTEX_INITIALIZER_NP)
+// build with -DLOCK_DEBUG to make all mutexes error checking, so that
+// relocking a held mutex or unlocking one you don't own aborts loudly
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#undef LOCK
+#undef UNLOCK
+#undef PTHREAD_MUTEX_INITIALIZER_
+#define PTHREAD_MUTEX_INITIALIZER_ PTHREAD_ERRORCHECK_MUTEX_INITIALIZER_NP
+#define LOCK(x)                 LockDebug_(x, #x, __FILE__, __LINE__, 0)
+#define UNLOCK(x)               LockDebug_(x, #x, __FILE__, __LINE__, 1)
+#define pthread_mutex_init(m, a) MutexInitDebug_(m, a)
+static inline void LockDebug_(pthread_mutex_t *m, const char *s,
+                              const char *file, int line, int unlock) {
+  int rc = unlock ? pthread_mutex_unlock(m) : pthread_mutex_lock(m);
+  if (rc) {
+    fprintf(stderr, "%s:%d: %s(%s) failed: %s\n", file, line,
+            unlock ? "UNLOCK" : "LOCK", s, strerror(rc));
+    abort();
+  }
+}
+static inline int MutexInitDebug_(pthread_mutex_t *m,
+                                  const pthread_mutexattr_t *a) {
+  int rc;
+  pthread_mutexattr_t attr;
+  if (a)
+    return (pthread_mutex_init)(m, a);
+  pthread_mutexattr_init(&attr);
+  pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_ERRORCHECK);
+  rc = (pthread_mutex_init)(m, &attr);
+  pthread_mutexattr_destroy(&attr);
+  return rc;
+}
+#endif
+
 #define pthread_once_        pthread_once
 #define pthread_once_t_      pthread_once_t
 #define pthread_cond_t_      pthread_cond_t

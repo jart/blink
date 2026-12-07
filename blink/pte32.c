@@ -27,6 +27,15 @@
 
 pthread_mutex_t_ g_ptelock = PTHREAD_MUTEX_INITIALIZER_;
 
+// acquires leaf lock of 32-bit page table ops before fork()
+void LockPte32(void) {
+  LOCK(&g_ptelock);
+}
+
+void UnlockPte32(void) {
+  UNLOCK(&g_ptelock);
+}
+
 u64 LoadPte32_(const u8 *pte) {
   u64 res;
   LOCK(&g_ptelock);

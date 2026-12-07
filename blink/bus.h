@@ -68,6 +68,8 @@ void WriteRegisterBW(u64, u8[8], u64);
 i64 ReadRegisterOrMemoryBW(u64, u8[8]);
 void WriteRegisterOrMemoryBW(u64, u8[8], u64);
 u64 LoadPte32_(const u8 *) nosideeffect;
+void LockPte32(void);
+void UnlockPte32(void);
 bool CasPte32_(u8 *, u64, u64);
 void StorePte32_(u8 *, u64);
 

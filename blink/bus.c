@@ -58,7 +58,10 @@ void InitBus(void) {
 #endif
 #ifdef HAVE_THREADS
   for (i = 0; i < kBusCount; ++i)
-    unassert(!pthread_mutex_init(&g_bus->lock[i], 0));
+    // g_bus is shared with forked children, so these must be pshared
+    // too, otherwise a waiter in one process may never be woken by an
+    // unlock in another (e.g. macOS keys psynch waits per process).
+    unassert(!pthread_mutex_init(&g_bus->lock[i], &mattr));
 #endif
   unassert(!pthread_mutex_init(&g_bus->futexes.lock, &mattr));
   for (i = 0; i < kFutexMax; ++i) {

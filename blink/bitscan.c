@@ -47,3 +47,22 @@ int(bsf)(u64 x) {
   r += !!((l & 0xaaaaaaaa));
   return r;
 }
+
+int(clz)(u64 x) {
+  int n = 0;
+  if (!x)
+    return 64;
+  if (!(x >> 32))
+    n += 32, x <<= 32;
+  if (!(x >> 48))
+    n += 16, x <<= 16;
+  if (!(x >> 56))
+    n += 8, x <<= 8;
+  if (!(x >> 60))
+    n += 4, x <<= 4;
+  if (!(x >> 62))
+    n += 2, x <<= 2;
+  if (!(x >> 63))
+    n += 1;
+  return n;
+}

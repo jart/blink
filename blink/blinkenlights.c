@@ -451,8 +451,12 @@ static char *FormatDouble(char buf[32], double x) {
   return buf;
 }
 
-static char *FormatLongDouble(char buf[32], long double x) {
-  snprintf(buf, 32, "%Lg", x);
+static char *FormatX87(char buf[32], struct X87 x) {
+#ifndef DISABLE_X87
+  snprintf(buf, 32, "%g", X87ToDouble(x));
+#else
+  buf[0] = 0;
+#endif
   return buf;
 }
 
@@ -1495,17 +1499,18 @@ static void DrawSt(struct Panel *p, i64 i, i64 r) {
 #ifndef DISABLE_X87
   char buf[32];
   bool isempty, chg;
-  long double value;
+  struct X87 value, last;
   isempty = FpuGetTag(m, r) == kFpuTagEmpty;
   if (isempty)
     AppendPanel(p, i, "\033[38;5;241m");
   value = m->fpu.st[(r + ((m->fpu.sw & kFpuSwSp) >> 11)) & 7];
-  chg = value != laststate.fpu.st[(r + ((m->fpu.sw & kFpuSwSp) >> 11)) & 7];
+  last = laststate.fpu.st[(r + ((m->fpu.sw & kFpuSwSp) >> 11)) & 7];
+  chg = value.m != last.m || value.se != last.se;
   if (!isempty && chg)
     AppendPanel(p, i, "\033[7m");
   snprintf(buf, sizeof(buf), "ST%" PRId64 " ", r);
   AppendPanel(p, i, buf);
-  AppendPanel(p, i, FormatLongDouble(buf, value));
+  AppendPanel(p, i, FormatX87(buf, value));
   if (chg)
     AppendPanel(p, i, "\033[27m");
   AppendPanel(p, i, "  ");

@@ -25,7 +25,7 @@
 #include "blink/atomic.h"
 #include "blink/bitscan.h"
 #include "blink/endian.h"
-#include "blink/ldbl.h"
+#include "blink/fpu.h"
 #include "blink/linux.h"
 #include "blink/log.h"
 #include "blink/macros.h"
@@ -97,14 +97,14 @@ void DeliverSignal(struct Machine *m, int sig, int code) {
   Write16(sf.fp.cwd, m->fpu.cw);
 #ifndef DISABLE_X87
   Write16(sf.fp.swd, m->fpu.sw);
-  Write16(sf.fp.ftw, m->fpu.tw);
+  Write16(sf.fp.ftw, FpuGetAbridgedTagWord(m));
   Write16(sf.fp.fop, m->fpu.op);
   Write64(sf.fp.rip, m->fpu.ip);
   Write64(sf.fp.rdp, m->fpu.dp);
   {
     int i;
     for (i = 0; i < 8; ++i) {
-      SerializeLdbl(sf.fp.st[i], m->fpu.st[i]);
+      X87Store(sf.fp.st[i], *FpuSt(m, i));
     }
   }
 #endif
@@ -194,14 +194,14 @@ void SigRestore(struct Machine *m) {
   memcpy(m->sp, sf.uc.rsp, 8);
 #ifndef DISABLE_X87
   m->fpu.sw = Read16(sf.fp.swd);
-  m->fpu.tw = Read16(sf.fp.ftw);
+  FpuSetAbridgedTagWord(m, Read16(sf.fp.ftw));
   m->fpu.op = Read16(sf.fp.fop);
   m->fpu.ip = Read64(sf.fp.rip);
   m->fpu.dp = Read64(sf.fp.rdp);
   {
     int i;
     for (i = 0; i < 8; ++i) {
-      m->fpu.st[i] = DeserializeLdbl(sf.fp.st[i]);
+      *FpuSt(m, i) = X87Load(sf.fp.st[i]);
     }
   }
 #endif

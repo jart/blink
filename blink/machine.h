@@ -22,6 +22,7 @@
 #include "blink/tsan.h"
 #include "blink/tunables.h"
 #include "blink/x86.h"
+#include "blink/x87.h"
 
 #define EXIT_FAILURE_EXEC_FAILED      127
 #define EXIT_FAILURE_WITH_SIGNAL(sig) 128 + sig
@@ -165,10 +166,17 @@ struct HostPage {
   struct HostPage *next;
 };
 
+// maps page table entries to host pages when there's no linear mapping
+//
+// entries are only ever appended, and the chunks holding them are never
+// moved or freed, so FindHostPage() can read this without locking. only
+// TrackHostPage() writers need to hold g_hostpages_lock.
+#define kHostPagesChunkBits 16
+#define kHostPagesChunkSize (1ul << kHostPagesChunkBits)
+#define kHostPagesMaxChunks 65536
 struct HostPages {
   size_t n;
-  size_t c;
-  u8 **p;
+  _Atomic(_Atomic(u8 *) *) chunks[kHostPagesMaxChunks];
 };
 
 struct PageLock {
@@ -198,7 +206,7 @@ struct FileMap {
 
 struct MachineFpu {
 #ifndef DISABLE_X87
-  double st[8];
+  struct X87 st[8];  // physical registers (not relative to top)
   u32 sw;
   int tw;
   int op;
@@ -453,6 +461,13 @@ struct Machine {               //
 };  //
 
 extern struct HostPages g_hostpages;
+extern pthread_mutex_t_ g_hostpages_lock;
+void LockHostPages(void);
+void UnlockHostPages(void);
+void LockRdrand(void);
+void UnlockRdrand(void);
+void LockJitGlobals(void);
+void UnlockJitGlobals(void);
 extern _Thread_local siginfo_t g_siginfo;
 extern _Thread_local struct Machine *g_machine;
 extern const nexgen32e_f kConvert[3];
@@ -842,7 +857,11 @@ static inline u8 *FindHostPage(u64 entry) {
   if (HasLinearMapping()) {
     return (u8 *)(uintptr_t)(entry & PAGE_TA);
   } else {
-    return g_hostpages.p[(entry & PAGE_TA) >> 12];
+    u64 i = (entry & PAGE_TA) >> 12;
+    _Atomic(u8 *) *chunk = atomic_load_explicit(
+        g_hostpages.chunks + (i >> kHostPagesChunkBits), memory_order_acquire);
+    return atomic_load_explicit(chunk + (i & (kHostPagesChunkSize - 1)),
+                                memory_order_acquire);
   }
 }
 

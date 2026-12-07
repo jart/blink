@@ -136,6 +136,15 @@ static struct JitGlobals {
     PROT_READ | PROT_WRITE | PROT_EXEC,
 };
 
+// acquires leaf lock of global jit block allocator before fork()
+void LockJitGlobals(void) {
+  LOCK(&g_jit.lock);
+}
+
+void UnlockJitGlobals(void) {
+  UNLOCK(&g_jit.lock);
+}
+
 static inline u64 RoundupTwoPow(u64 x) {
   return x > 1 ? (u64)2 << bsr(x - 1) : x ? 1 : 0;
 }

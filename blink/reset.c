@@ -29,14 +29,14 @@ static void ResetFpu(struct Machine *m) {
 #ifndef DISABLE_X87
   long i;
   for (i = 0; i < 8; ++i) {
-    m->fpu.st[i] = -NAN;
+    m->fpu.st[i] = X87Make(0, 0, 0);
   }
   m->fpu.sw = 0;
-  m->fpu.tw = -1;
+  m->fpu.tw = 0xffff;
+  m->fpu.op = 0;
+  m->fpu.ip = 0;
 #endif
-  // We diverge from System V ABI here since we don't have long double
-  // support yet. We only support double precision when using x87 fpu.
-  //
+  m->fpu.dp = 0;
   //	8087 FPU Control Word
   //	 IM: Invalid Operation ───────────────┐
   //	 DM: Denormal Operand ───────────────┐│
@@ -51,7 +51,7 @@ static void ResetFpu(struct Machine *m) {
   //	                           ┌┤││  ││││││
   //	                          d││││rr││││││
   //          0b0000000000000000000001001111111
-  m->fpu.cw = 0x027f;
+  m->fpu.cw = 0x037f;
 }
 
 static void ResetSse(struct Machine *m) {

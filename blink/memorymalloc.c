@@ -53,6 +53,17 @@ struct Machine g_bssmachine;
 struct HostPages g_hostpages;
 pthread_mutex_t_ g_hostpages_lock = PTHREAD_MUTEX_INITIALIZER_;
 
+// acquires leaf locks of host memory allocator before fork()
+void LockHostPages(void) {
+  LOCK(&g_allocator.lock);
+  LOCK(&g_hostpages_lock);
+}
+
+void UnlockHostPages(void) {
+  UNLOCK(&g_hostpages_lock);
+  UNLOCK(&g_allocator.lock);
+}
+
 static void FillPage(void *p, int c) {
   memset(p, c, 4096);
 }
@@ -74,15 +85,21 @@ static u64 TrackHostPage(u8 *ptr) {
   if (HasLinearMapping()) {
     return (uintptr_t)ptr;
   } else {
+    _Atomic(u8 *) *chunk;
     LOCK(&g_hostpages_lock);
-    if (g_hostpages.n == g_hostpages.c) {
-      g_hostpages.c += 1;
-      g_hostpages.c += g_hostpages.c >> 1;
-      g_hostpages.p =
-          realloc(g_hostpages.p, g_hostpages.c * sizeof(*g_hostpages.p));
-    }
     entry = g_hostpages.n++;
-    g_hostpages.p[entry] = ptr;
+    unassert(entry >> kHostPagesChunkBits < kHostPagesMaxChunks);
+    chunk = atomic_load_explicit(
+        g_hostpages.chunks + (entry >> kHostPagesChunkBits),
+        memory_order_relaxed);
+    if (!chunk) {
+      unassert((chunk = (_Atomic(u8 *) *)calloc(kHostPagesChunkSize,
+                                                sizeof(*chunk))));
+      atomic_store_explicit(g_hostpages.chunks + (entry >> kHostPagesChunkBits),
+                            chunk, memory_order_release);
+    }
+    atomic_store_explicit(chunk + (entry & (kHostPagesChunkSize - 1)), ptr,
+                          memory_order_release);
     UNLOCK(&g_hostpages_lock);
     return entry << 12;
   }

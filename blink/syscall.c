@@ -429,6 +429,11 @@ static int Fork(struct Machine *m, u64 flags, u64 stack, u64 ctid) {
 #ifdef HAVE_JIT
     LOCK(&m->system->jit.lock);
 #endif
+    // leaf locks
+    LockJitGlobals();
+    LockHostPages();
+    LockRdrand();
+    LockPte32();
   }
   pid = fork();
 #ifdef __HAIKU__
@@ -438,6 +443,10 @@ static int Fork(struct Machine *m, u64 flags, u64 stack, u64 ctid) {
     g_machine = m;
 #endif
   if (m->threaded) {
+    UnlockPte32();
+    UnlockRdrand();
+    UnlockHostPages();
+    UnlockJitGlobals();
 #ifdef HAVE_JIT
     UNLOCK(&m->system->jit.lock);
 #endif
@@ -3947,11 +3956,7 @@ static ssize_t SysGetrandom(struct Machine *m, i64 a, size_t n, int f) {
   char *p;
   ssize_t rc;
   int besteffort, unsupported;
-  besteffort = GRND_NONBLOCK_LINUX | GRND_RANDOM_LINUX;
-  if ((unsupported = f & ~besteffort)) {
-    LOGF("%s() flags %d not supported", "getrandom", unsupported);
-    return einval();
-  }
+  f &= GRND_NONBLOCK_LINUX | GRND_RANDOM_LINUX;
   if (n) {
     if (!(p = (char *)AddToFreeList(m, malloc(n))))
       return -1;
@@ -4177,7 +4182,7 @@ TryAgain:
   }
 #else
   if (!flags) {
-    if (sysclock == CLOCK_REALTIME) {
+    if (sysclock == CLOCK_REALTIME || sysclock == CLOCK_MONOTONIC) {
       rc = nanosleep(&req, &rem);
     } else {
       rc = einval();

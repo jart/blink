@@ -1239,41 +1239,60 @@ static void OpDoubleShift(P) {
 
 static void OpFxsave(P) {
   i64 v;
-  u8 buf[32];
-  memset(buf, 0, 32);
+  u8 buf[160];
+  memset(buf, 0, sizeof(buf));
   Write16(buf + 0, m->fpu.cw);
 #ifndef DISABLE_X87
   Write16(buf + 2, m->fpu.sw);
-  Write8(buf + 4, m->fpu.tw);
+  Write8(buf + 4, FpuGetAbridgedTagWord(m));
   Write16(buf + 6, m->fpu.op);
-  Write32(buf + 8, m->fpu.ip);
+  if (Rexw(rde)) {
+    Write64(buf + 8, m->fpu.ip);
+    Write64(buf + 16, m->fpu.dp);
+  } else {
+    Write32(buf + 8, m->fpu.ip);
+    Write32(buf + 16, m->fpu.dp);
+  }
+  {
+    int i;
+    for (i = 0; i < 8; ++i) {
+      X87Store(buf + 32 + i * 16, *FpuSt(m, i));
+    }
+  }
 #endif
   Write32(buf + 24, m->mxcsr);
+  Write32(buf + 28, 0xffff);  // mxcsr_mask
   v = ComputeAddress(A);
-  CopyToUser(m, v + 0, buf, 32);
-#ifndef DISABLE_X87
-  CopyToUser(m, v + 32, m->fpu.st, 128);
-#endif
+  CopyToUser(m, v + 0, buf, sizeof(buf));
   CopyToUser(m, v + 160, m->xmm, 256);
   SetWriteAddr(m, v, 416);
 }
 
 static void OpFxrstor(P) {
   i64 v;
-  u8 buf[32];
+  u8 buf[160];
   v = ComputeAddress(A);
   SetReadAddr(m, v, 416);
-  CopyFromUser(m, buf, v + 0, 32);
-#ifndef DISABLE_X87
-  CopyFromUser(m, m->fpu.st, v + 32, 128);
-#endif
+  CopyFromUser(m, buf, v + 0, sizeof(buf));
   CopyFromUser(m, m->xmm, v + 160, 256);
   m->fpu.cw = Load16(buf + 0);
 #ifndef DISABLE_X87
   m->fpu.sw = Load16(buf + 2);
-  m->fpu.tw = Load8(buf + 4);
-  m->fpu.op = Load16(buf + 6);
-  m->fpu.ip = Load32(buf + 8);
+  FpuSetAbridgedTagWord(m, Load8(buf + 4));
+  m->fpu.op = Load16(buf + 6) & 0x7ff;
+  if (Rexw(rde)) {
+    m->fpu.ip = Load64(buf + 8);
+    m->fpu.dp = Load64(buf + 16);
+  } else {
+    m->fpu.ip = Load32(buf + 8);
+    m->fpu.dp = Load32(buf + 16);
+  }
+  {
+    int i;
+    for (i = 0; i < 8; ++i) {
+      *FpuSt(m, i) = X87Load(buf + 32 + i * 16);
+    }
+  }
 #endif
   m->mxcsr = Load32(buf + 24);
 }
@@ -1486,7 +1505,7 @@ static void OpNop(P) {
 
 static void OpEmms(P) {
 #ifndef DISABLE_X87
-  m->fpu.tw = -1;
+  m->fpu.tw = 0xffff;
 #endif
 }
 

@@ -237,6 +237,7 @@ o/$(MODE)/powerpc64le/%.emulates: o/$(MODE)/% o/$(MODE)/powerpc64le/blink/blink 
 	@touch $@
 
 o/$(MODE)/test:									\
+	o/$(MODE)/test/func							\
 	o/$(MODE)/test/blink
 
 o/$(MODE)/test/emulates:							\

@@ -26,6 +26,7 @@
 #include "blink/debug.h"
 #include "blink/endian.h"
 #include "blink/flags.h"
+#include "blink/fpu.h"
 #include "blink/linux.h"
 #include "blink/log.h"
 #include "blink/machine.h"
@@ -59,6 +60,24 @@ void DeliverSignalToUser(struct Machine *m, int sig, int code) {
   }
 }
 
+// determines si_code for pending x87 exception the same way linux does
+static int GetFpuExceptionCode(struct Machine *m) {
+#ifndef DISABLE_X87
+  u32 err = m->fpu.sw & ~m->fpu.cw;
+  if (err & kFpuSwIe)
+    return FPE_FLTINV_LINUX;
+  if (err & kFpuSwZe)
+    return FPE_FLTDIV_LINUX;
+  if (err & kFpuSwOe)
+    return FPE_FLTOVF_LINUX;
+  if (err & (kFpuSwDe | kFpuSwUe))
+    return FPE_FLTUND_LINUX;
+  if (err & kFpuSwPe)
+    return FPE_FLTRES_LINUX;
+#endif
+  return 0;
+}
+
 void HaltMachine(struct Machine *m, int code) {
   SIG_LOGF("HaltMachine(%d) at %#" PRIx64, code, m->ip);
   switch ((m->trapno = code)) {
@@ -68,6 +87,10 @@ void HaltMachine(struct Machine *m, int code) {
       DeliverSignalToUser(m, SIGFPE_LINUX, FPE_INTDIV_LINUX);
       break;
     case kMachineFpuException:
+      RestoreIp(m);
+      m->faultaddr = m->ip;
+      DeliverSignalToUser(m, SIGFPE_LINUX, GetFpuExceptionCode(m));
+      break;
     case kMachineSimdException:
       RestoreIp(m);
       m->faultaddr = m->ip;
