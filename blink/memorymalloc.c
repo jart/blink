@@ -51,6 +51,7 @@ struct Allocator {
 
 struct Machine g_bssmachine;
 struct HostPages g_hostpages;
+pthread_mutex_t_ g_hostpages_lock = PTHREAD_MUTEX_INITIALIZER_;
 
 static void FillPage(void *p, int c) {
   memset(p, c, 4096);
@@ -73,6 +74,7 @@ static u64 TrackHostPage(u8 *ptr) {
   if (HasLinearMapping()) {
     return (uintptr_t)ptr;
   } else {
+    LOCK(&g_hostpages_lock);
     if (g_hostpages.n == g_hostpages.c) {
       g_hostpages.c += 1;
       g_hostpages.c += g_hostpages.c >> 1;
@@ -81,6 +83,7 @@ static u64 TrackHostPage(u8 *ptr) {
     }
     entry = g_hostpages.n++;
     g_hostpages.p[entry] = ptr;
+    UNLOCK(&g_hostpages_lock);
     return entry << 12;
   }
 }
