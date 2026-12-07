@@ -30,6 +30,9 @@ ssize_t ReadAnsi(int fd, char *p, size_t n);
 /* bios.c */
 void VidyaServiceSetMode(int);
 bool OnCallBios(int interrupt);
+bool SetBiosDrive(int, const char *);
+const char *GetBiosBootPath(void);
+const char *SwapBiosDisk(int, int *, int *);
 
 static inline wint_t GetVidyaByte(unsigned char b) {
   if (LIKELY(0x20 <= b && b <= 0x7E))

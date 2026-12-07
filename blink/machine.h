@@ -603,6 +603,7 @@ void PopVq(P);
 void PushVq(P);
 int OpOut(struct Machine *, u16, u32);
 u64 OpIn(struct Machine *, u16);
+void PollTimerInterrupt(struct Machine *);
 
 void OpBit(P);
 void Op0fe(P);

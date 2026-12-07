@@ -125,6 +125,7 @@ Config: ./configure MODE=" BUILD_MODE " " CONFIG_ARGUMENTS "\n"
 
 #define USAGE \
   " [-?HhrRsZtv] [ROM] [ARGS...]\n\
+  blinkenlights [-?HhRsZtv] a:FLOPPY.IMG c:HARDDISK.BIN\n\
 \n\
 DESCRIPTION\n\
 \n\
@@ -151,6 +152,11 @@ ARGUMENTS\n\
   ROM files may be ELF, Actually Portable Executable, or flat.\n\
   It should use x86_64 in accordance with the System Five ABI.\n\
   The SYSCALL ABI is defined as it is written in Linux Kernel.\n\
+\n\
+  Arguments like a:PATH or c:PATH attach disk images to BIOS drives\n\
+  (a: b: are floppies, c: d: are hard disks) and imply real mode.\n\
+  Boots a: if present, otherwise c:. Create a 256mb hard disk with:\n\
+  dd if=/dev/zero of=c.bin bs=1048576 count=256\n\
 \n\
 FEATURES\n\
 \n\
@@ -318,6 +324,7 @@ b       push breakpoint           -s       system call logging\n\
 B       pop breakpoint\n\
 p       profiling mode            -C PATH  chroot directory\n\
 ctrl-t  turbo                     -B PATH  alternate BIOS image\n\
+e       swap next disk into a:\n\
 alt-t   slowmo                    -z       zoom\n\
 2       toggle column 2           -h       help\n\
 3       toggle column 3";
@@ -2846,6 +2853,8 @@ static void OnExit(int rc) {
   exitcode = rc;
   if (rc == kMachineHalt) {
     strcpy(systemfailure, "SYSTEM HALTED");
+  } else if (rc == 0x18 && m->metal) {
+    strcpy(systemfailure, "NO BOOTABLE DISK");
   } else {
     snprintf(systemfailure, sizeof(systemfailure), "UNHANDLED INTERRUPT %#x",
              rc);
@@ -2947,6 +2956,18 @@ static void SetStatus(const char *fmt, ...) {
 
 static int ClampSpeed(int s) {
   return MAX(-0x1000, MIN(0x40000000, s));
+}
+
+static void OnSwapDisk(void) {
+  const char *path;
+  int index, count;
+  if (!m->metal) {
+    SetStatus("no disk drives (not in real mode)");
+  } else if ((path = SwapBiosDisk('a', &index, &count))) {
+    SetStatus("A: %s (%d/%d)", path, index + 1, count);
+  } else {
+    SetStatus("no other disk images for A:");
+  }
 }
 
 static void OnTurbo(void) {
@@ -3206,6 +3227,7 @@ static void HandleKeyboard(const char *k) {
     CASE('c', OnContinueTui());
     CASE('C', displayexec = false; OnContinueExec());
     CASE('D', displayexec = true; OnContinueExec());
+    CASE('e', OnSwapDisk());
     CASE('R', OnRestart());
     CASE('x', OnXmmDisp());
     CASE('t', OnXmmType());
@@ -3370,6 +3392,9 @@ static void Execute(void) {
   if (c == cycle) {
     ++cycle;
     ProfileOp(m, GetPc(m) - m->oplen);
+  }
+  if (m->metal) {
+    PollTimerInterrupt(m);
   }
   if (atomic_load_explicit(&m->attention, memory_order_acquire)) {
     CheckForSignals(m);
@@ -3645,6 +3670,53 @@ _Noreturn static void PrintVersion(void) {
   exit(EXIT_SUCCESS);
 }
 
+static bool IsDriveArg(const char *arg) {
+  return ((arg[0] | 0x20) >= 'a' && (arg[0] | 0x20) <= 'd' && arg[1] == ':' &&
+          arg[2]);
+}
+
+// Handles disk image arguments like `a:freedos.img c:c.bin`, which
+// attach disk images to bios drives & imply real mode. The image of
+// the boot drive (a: if given, otherwise c:) becomes the program.
+static char **GetDriveArgs(int argc, char *argv[], int *out_argc) {
+  int i, n;
+  char **argv2;
+  const char *boot;
+  bool havedrives = false;
+  for (i = optind_; i < argc; ++i) {
+    if (IsDriveArg(argv[i])) {
+      if (access(argv[i] + 2, F_OK)) {
+        fprintf(stderr, "%s: %s: disk image not found\n", argv[0], argv[i] + 2);
+        exit(EXIT_FAILURE);
+      }
+      unassert(SetBiosDrive(argv[i][0], argv[i] + 2));
+      havedrives = true;
+    }
+  }
+  if (!havedrives) {
+    *out_argc = argc;
+    return argv;
+  }
+  if (!(boot = GetBiosBootPath())) {
+    fprintf(stderr, "%s: need a bootable drive a: or c:\n", argv[0]);
+    exit(EXIT_FAILURE);
+  }
+  wantmetal = true;
+  FLAG_nolinear = true;
+  unassert((argv2 = (char **)calloc(argc + 2, sizeof(*argv2))));
+  for (n = 0; n < optind_; ++n) {
+    argv2[n] = argv[n];
+  }
+  argv2[n++] = (char *)boot;
+  for (i = optind_; i < argc; ++i) {
+    if (!IsDriveArg(argv[i])) {
+      argv2[n++] = argv[i];
+    }
+  }
+  *out_argc = n;
+  return argv2;
+}
+
 static void GetOpts(int argc, char *argv[]) {
   int opt;
   bool wantunsafe = false;
@@ -3797,7 +3869,7 @@ int VirtualMachine(int argc, char *argv[]) {
       ttyin = tty;
       ttyout = tty;
     } else {
-      ttyin = -1;
+      ttyin = 0;  // so bios keyboard services (int 16h) read stdin
       ttyout = -1;
     }
     if (ttyout != -1) {
@@ -3888,6 +3960,7 @@ int main(int argc, char *argv[]) {
   WriteErrorInit();
   InitMap();
   GetOpts(argc, argv);
+  argv = GetDriveArgs(argc, argv, &argc);
   InitBus();
 #ifndef DISABLE_OVERLAYS
   if (SetOverlays(FLAG_overlays, true)) {

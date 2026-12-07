@@ -46,13 +46,21 @@ void ImportFlags(struct Machine *m, u64 flags) {
   mask |= 1 << FLAGS_NT;
   mask |= 1 << FLAGS_AC;
   mask |= 1 << FLAGS_ID;
+#ifndef DISABLE_METAL
+  if (m->metal) {
+    // bare metal code runs at cpl0 where popf may change iopl; programs
+    // such as himemx rely on this to tell a 386 apart from a 286
+    mask |= 3 << FLAGS_IOPL;
+  }
+#endif
   m->flags = (flags & mask) | (m->flags & ~mask);
   m->flags = SetFlag(m->flags, FLAGS_RF, false);
   m->flags = SetLazyParityByte(m->flags, !((m->flags >> FLAGS_PF) & 1));
 }
 
 u64 ExportFlags(u64 flags) {
-  flags = SetFlag(flags, FLAGS_IOPL, 3);
+  // iopl is 3 for linux programs (see ResetCpu) and can only be changed
+  // by bare metal code, so it's passed along as is
   flags = SetFlag(flags, FLAGS_F1, true);
   flags = SetFlag(flags, FLAGS_F0, false);
   flags = flags & ~((u64)1 << FLAGS_PF);

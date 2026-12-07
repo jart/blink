@@ -295,3 +295,26 @@ TEST(DisInst, testRealModrm_sibOverlap_showsNoDisplacement) {
   EXPECT_STREQ("mov (%di),%sp", b1);
 }
 #endif
+
+TEST(DisInst, testMovSreg) {
+  u8 op1[] = {0x8c, 0xd8};  // mov %ds,%ax
+  u8 op2[] = {0x8e, 0xd0};  // mov %ax,%ss
+  u8 op3[] = {0x8c, 0xff};  // there's no segment register 7
+  u8 op4[] = {0x8e, 0xf8};  // there's no segment register 7
+  u8 op5[] = {0x8e, 0xc8};  // can't load %cs with mov
+  ILD(op1, XED_MODE_REAL);
+  DisInst(d, b1, DisSpec(d->xedd, b2));
+  EXPECT_STREQ("mov %ds,%ax", b1);
+  ILD(op2, XED_MODE_REAL);
+  DisInst(d, b1, DisSpec(d->xedd, b2));
+  EXPECT_STREQ("mov %ax,%ss", b1);
+  ILD(op3, XED_MODE_REAL);
+  DisInst(d, b1, DisSpec(d->xedd, b2));
+  EXPECT_STREQ("wut ", b1);
+  ILD(op4, XED_MODE_REAL);
+  DisInst(d, b1, DisSpec(d->xedd, b2));
+  EXPECT_STREQ("wut ", b1);
+  ILD(op5, XED_MODE_REAL);
+  DisInst(d, b1, DisSpec(d->xedd, b2));
+  EXPECT_STREQ("wut ", b1);
+}

@@ -450,7 +450,7 @@ u8 *ReserveAddress(struct Machine *m, i64 v, size_t n, bool writable) {
   }
   if ((v & 4095) + n <= 4096) {
     if ((res = LookupAddress2(m, v, mask, need))) {
-      if (!IsRomAddress(m, res))
+      if (!IsRomAddressImpl(m, res, writable))
         return res;
       p1 = res;
       m->stashaddr = v;

@@ -13,7 +13,7 @@
 .\" TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 .\" PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd March 6, 2023
+.Dd December 7, 2026
 .Dt BLINKENLIGHTS 1
 .Os
 .Sh NAME
@@ -29,6 +29,9 @@
 .Fl 0
 .Ar program
 .Op Ar argv0...
+.Nm
+.Op Ar options
+.Ar drive Ns Li \&: Ns Ar image ...
 .Sh DESCRIPTION
 .Nm
 is a terminal user interface for debugging x86_64-linux (or i8086)
@@ -86,6 +89,74 @@ which is equivalent to
 execve("cmd", {"arg0", "arg1"})
 .Ed
 .Pp
+.Sh DISK IMAGES
+Arguments of the form
+.Ar drive Ns Li \&: Ns Ar image
+attach the file
+.Ar image
+to one of the drives of the simulated BIOS, which implies
+.Fl r
+(real mode). Drives
+.Li a:
+and
+.Li b:
+are floppy drives (BIOS drive numbers 0x00 and 0x01) and drives
+.Li c:
+and
+.Li d:
+are hard drives (BIOS drive numbers 0x80 and 0x81). The BIOS boots
+drive
+.Li a:
+if one is attached, and otherwise boots drive
+.Li c: .
+Guest writes go straight to the image file, unless the file isn't
+writable, in which case the drive is write protected.
+.Pp
+Floppy images should be one of the standard sizes (e.g. 720kb or
+1.44mb) so their geometry can be determined. Hard drive images may be
+any multiple of 512 bytes and use a geometry of 16 heads with 63
+sectors per track. You can create an empty 256mb hard drive image
+using
+.Xr dd 1
+as follows:
+.Bd -literal -offset indent
+dd if=/dev/zero of=c.bin bs=1048576 count=256
+.Ed
+.Pp
+An operating system such as FreeDOS can then be installed onto it, by
+booting its installation floppy with the hard drive attached:
+.Bd -literal -offset indent
+blinkenlights -j a:freedos.img c:c.bin
+.Ed
+.Pp
+Once installed, it may be booted from the hard drive:
+.Bd -literal -offset indent
+blinkenlights -j c:c.bin
+.Ed
+.Pp
+If the boot drive is a hard drive whose master boot record doesn't
+have the 0x55 0xAA signature, then the BIOS will say there's no
+bootable disk.
+.Pp
+Multiple images may be specified for the same drive, for software
+that comes on several diskettes. The first one is inserted at startup
+and the
+.Nm e
+key swaps in the next one. For example, the 1.44mb FreeDOS floppy
+edition may be installed as follows:
+.Bd -literal -offset indent
+blinkenlights -j a:x86BOOT.img a:x86DSK01.img a:x86DSK02.img \e
+    a:x86DSK03.img a:x86DSK04.img a:x86DSK05.img \e
+    a:x86DSK06.img c:c.bin
+.Ed
+.Pp
+When the installer asks for the next diskette, press
+.Nm CTRL-C
+to return control to the debugger, press
+.Nm e
+to swap in the next diskette, press
+.Nm c
+to continue, and then press a key to let the installer know.
 .Sh OPTIONS
 The following options are available:
 .Bl -tag -width indent
@@ -102,7 +173,15 @@ Disables syntax highlighting.
 .It Fl r
 Puts your virtual machine in real mode. This may be used to run 16-bit
 i8086 programs, such as SectorLISP. It's also used for booting programs
-from Blinkenlights's simulated BIOS.
+from Blinkenlights's simulated BIOS. When
+.Ar program
+is a standard floppy size it's attached as drive
+.Li a: ,
+otherwise it's attached as hard drive
+.Li c: .
+See the
+.Sx DISK IMAGES
+section for attaching multiple drives.
 .It Fl b Ar addr
 Pushes a breakpoint, which may be specified as a raw hexadecimal
 address, or a symbolic name that's defined by your ELF binary (or its
@@ -312,6 +391,13 @@ on the bottom left-hand side of the display will be updated with the
 current speed, which defaults to 1, and descends into negative numbers.
 Positive values are defined as the number of steps per frame. Negative
 numbers will result in sleep delays being inserted between steps.
+.It Nm e
+Swap disk. If several disk images were specified for drive
+.Li a:
+then this ejects the current one and inserts the next, wrapping around
+after the last. The status bar shows which image is now in the drive.
+The BIOS reports the disk change to the guest, so an operating system
+like DOS will notice it.
 .It Nm p
 Profiling Mode. Pressing the
 .Nm p

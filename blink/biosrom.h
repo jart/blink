@@ -15,7 +15,9 @@
 #include "blink/likely.h"
 #include "blink/machine.h"
 
-MICRO_OP_SAFE bool IsRomAddress(struct Machine *m, u8 *r) {
+// Returns true if host address r is in the guest's read-only bios area.
+// If report is true, then the write attempt hook is called if it is.
+MICRO_OP_SAFE bool IsRomAddressImpl(struct Machine *m, u8 *r, bool report) {
 #ifndef DISABLE_ROM
   if (m->metal) {
     struct System *s = m->system;
@@ -29,13 +31,17 @@ MICRO_OP_SAFE bool IsRomAddress(struct Machine *m, u8 *r) {
     if (UNLIKELY(&real[kBiosOptBase] <= r && r < &real[kBiosEnd]))
 #endif
     {
-      if (s->onromwriteattempt)
+      if (report && s->onromwriteattempt)
         s->onromwriteattempt(m, r);
       return true;
     }
   }
 #endif
   return false;
+}
+
+MICRO_OP_SAFE bool IsRomAddress(struct Machine *m, u8 *r) {
+  return IsRomAddressImpl(m, r, true);
 }
 
 void LoadBios(struct Machine *, const char *);

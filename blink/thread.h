@@ -33,9 +33,9 @@
 #undef UNLOCK
 #undef PTHREAD_MUTEX_INITIALIZER_
 #define PTHREAD_MUTEX_INITIALIZER_ PTHREAD_ERRORCHECK_MUTEX_INITIALIZER_NP
-#define LOCK(x)                 LockDebug_(x, #x, __FILE__, __LINE__, 0)
-#define UNLOCK(x)               LockDebug_(x, #x, __FILE__, __LINE__, 1)
-#define pthread_mutex_init(m, a) MutexInitDebug_(m, a)
+#define LOCK(x)                    LockDebug_(x, #x, __FILE__, __LINE__, 0)
+#define UNLOCK(x)                  LockDebug_(x, #x, __FILE__, __LINE__, 1)
+#define pthread_mutex_init(m, a)   MutexInitDebug_(m, a)
 static inline void LockDebug_(pthread_mutex_t *m, const char *s,
                               const char *file, int line, int unlock) {
   int rc = unlock ? pthread_mutex_unlock(m) : pthread_mutex_lock(m);

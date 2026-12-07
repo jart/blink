@@ -494,10 +494,12 @@ void BootProgram(struct Machine *m,  //
   memset(m->system->real + 0x500, 0, kBiosOptBase - 0x500);
   memset(m->system->real + 0x00100000, 0, kRealSize - 0x00100000);
   if ((fd = VfsOpen(AT_FDCWD, m->system->elf.prog, O_RDONLY, 0)) == -1 ||
-      VfsRead(fd, m->system->real + 0x7c00, 512) <= 0) {
-    // if we failed to load the boot sector for whatever reason, then...
-    // ...arrange to invoke int 0x18 (diskless boot hook)
-    // TODO: maybe error out more quickly?
+      VfsRead(fd, m->system->real + 0x7c00, 512) <= 0 ||
+      ((bootdrive & 0x80) &&
+       Read16(m->system->real + 0x7c00 + 510) != 0xAA55)) {
+    // if we failed to load the boot sector for whatever reason, or the
+    // hard disk doesn't have a master boot record (e.g. it's brand new)
+    // then arrange to invoke int 0x18 (diskless boot hook)
     Write16(m->system->real + 0x7c00, 0x18CD);
   }
   VfsClose(fd);
@@ -550,13 +552,15 @@ static void FreeProgName(void) {
   free(g_progname);
 }
 
-static int CheckExecutableFile(const char *prog, const struct stat *st) {
+static int CheckExecutableFile(struct Machine *m, const char *prog,
+                               const struct stat *st) {
   if (!S_ISREG(st->st_mode)) {
     LOGF("execve needs regular file");
     errno = EACCES;
     return -1;
   }
-  if (!IsWindows() && !(st->st_mode & 0111) && !IsBinFile(prog)) {
+  if (!IsWindows() && !(st->st_mode & 0111) && !IsBinFile(prog) &&
+      m->mode.genmode != XED_GEN_MODE_REAL) {
     LOGF("execve needs chmod +x");
     errno = EACCES;
     return -1;
@@ -670,8 +674,9 @@ static int CanEmulateData(struct Machine *m, char **prog, char ***argv,
                           bool isfirst, char *img, size_t imglen) {
   char **newargv;
   char *interp[3] = {0};
-  if (IsSupportedExecutable(*prog, img, imglen)) {
-    return 1;
+  if (IsSupportedExecutable(*prog, img, imglen) ||
+      m->mode.genmode == XED_GEN_MODE_REAL) {
+    return 1;  // in real mode, any file can be a disk image
   } else if (isfirst && HasShebang(m, img, imglen, interp, interp + 1) &&
              CanEmulateImpl(m, interp, 0, false) &&
              (newargv = ConcatStrLists(m, interp, *argv))) {
@@ -732,7 +737,7 @@ void LoadProgram(struct Machine *m, char *execfn, char *prog, char **args,
     g_progname = strdup(prog);
     SYS_LOGF("LoadProgram %s", prog);
     if ((fd = VfsOpen(AT_FDCWD, prog, O_RDONLY, 0)) == -1 ||
-        VfsFstat(fd, &st) == -1 || CheckExecutableFile(prog, &st) == -1 ||
+        VfsFstat(fd, &st) == -1 || CheckExecutableFile(m, prog, &st) == -1 ||
         (map = Mmap(0, (mapsize = st.st_size), PROT_READ | PROT_WRITE,
                     MAP_PRIVATE, fd, 0, "loader")) == MAP_FAILED) {
       WriteErrorString(prog);
@@ -854,7 +859,7 @@ static bool CanEmulateImpl(struct Machine *m, char **prog, char ***argv,
     return false;
   }
   unassert(!VfsFstat(fd, &st));
-  if (CheckExecutableFile(*prog, &st) == -1) {
+  if (CheckExecutableFile(m, *prog, &st) == -1) {
     VfsClose(fd);
     return false;
   }

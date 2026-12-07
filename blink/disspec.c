@@ -190,9 +190,13 @@ const char *DisSpecMap0(struct XedDecodedInst *x, char *p) {
     RCASE(0x89, "mov Evqp %Gvqp");
     RCASE(0x8A, "mov %Gb Eb");
     RCASE(0x8B, "mov %Gvqp Evqp");
-    RCASE(0x8C, "mov Evqp %Sw");
+    // there are only six segment registers
+    RCASE(0x8C, ModrmReg(x->op.rde) < 6 ? "mov Evqp %Sw" : UNKNOWN);
     RCASE(0x8D, "lea %Gvqp M");
-    RCASE(0x8E, "mov %Sw Evqp");
+    // loading %cs with mov is also invalid
+    RCASE(0x8E, ModrmReg(x->op.rde) < 6 && ModrmReg(x->op.rde) != 1
+                    ? "mov %Sw Evqp"
+                    : UNKNOWN);
     RCASE(0x90, "nop");
     RCASE(0x98, "cwtl");
     RCASE(0x99, "cltd");

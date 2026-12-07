@@ -20,9 +20,11 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include "blink/assert.h"
 #include "blink/bda.h"
 #include "blink/biosrom.h"
@@ -55,27 +57,190 @@ static const struct Chs {
     {2949120, 80, 2, 36, true},  //
 };
 
-static off_t diskimagesize = 0;
-static int diskcyls = 1023;
-static int diskheads = 16;  // default to 16 heads/cylinder, following QEMU
-static int disksects = 63;
-static bool diskisfloppy = false;
+// a: b: are floppy drives 0x00 0x01, c: d: are hard drives 0x80 0x81
+struct Drive {
+  char *path;     // host path of disk image, or null if not attached
+  char **images;  // disk images that can be swapped into this drive
+  int count;      // number of images
+  int cur;        // index of image currently in drive
+  bool changed;   // image was swapped and guest hasn't noticed yet
+  int fd;         // -1 until first i/o
+  bool readonly;  // image file isn't writable
+  bool isfloppy;  // drive a: or b:
+  off_t size;     // size of image in bytes
+  int cyls, heads, sects;
+};
+
+static struct Drive drives[4];
+static bool drivesinit;
+static u8 disklaststatus;  // for int 0x13 ah=0x01
 
 static u64 prevday = 0;  // day number of last call to int 0x1A, ah = 0, for
                          // calculating elapsed midnight count
 
-static size_t GetLastIndex(size_t size, unsigned unit, int i, unsigned limit) {
-  unsigned q, r;
-  if (!size)
+static int GetDriveIndex(u8 drive) {
+  switch (drive) {
+    case 0x00:
+      return 0;
+    case 0x01:
+      return 1;
+    case 0x80:
+      return 2;
+    case 0x81:
+      return 3;
+    default:
+      return -1;
+  }
+}
+
+// Attaches disk image at path to drive letter, e.g. 'a' or 'c'. If
+// the drive already has an image, then this one is added to the list
+// of images that can be swapped into the drive (see SwapBiosDisk).
+bool SetBiosDrive(int letter, const char *path) {
+  int i;
+  char **images;
+  struct Drive *d;
+  letter |= 0x20;
+  if (letter < 'a' || letter > 'd')
+    return false;
+  i = letter - 'a';
+  d = drives + i;
+  if (!(images = (char **)realloc(d->images, (d->count + 1) * sizeof(*images))))
+    return false;
+  d->images = images;
+  d->images[d->count++] = strdup(path);
+  if (!d->path) {
+    d->path = d->images[0];
+    d->fd = -1;
+  }
+  d->isfloppy = i < 2;
+  drivesinit = true;
+  return true;
+}
+
+// Swaps the next disk image into a drive, e.g. when the guest asks
+// for the next installation diskette. Returns the image now in the
+// drive (and its position in the list) or null if there's no other.
+const char *SwapBiosDisk(int letter, int *out_index, int *out_count) {
+  struct Drive *d;
+  letter |= 0x20;
+  if (letter < 'a' || letter > 'd')
     return 0;
-  q = size / unit;
-  r = size % unit;
-  if (!r)
-    --q;
-  q += i;
-  if (q > limit)
-    q = limit;
-  return q;
+  d = drives + (letter - 'a');
+  if (d->count < 2)
+    return 0;
+  if (d->fd != -1) {
+    close(d->fd);
+    d->fd = -1;
+  }
+  d->cur = (d->cur + 1) % d->count;
+  d->path = d->images[d->cur];
+  d->changed = true;
+  LOGF("disk swap: drive %c: now has %s (%d/%d)", letter, d->path, d->cur + 1,
+       d->count);
+  *out_index = d->cur;
+  *out_count = d->count;
+  return d->path;
+}
+
+// Returns path of disk image to boot, i.e. a: if attached, otherwise c:
+const char *GetBiosBootPath(void) {
+  if (drives[0].path)
+    return drives[0].path;
+  if (drives[2].path)
+    return drives[2].path;
+  return 0;
+}
+
+static void InitDrives(void) {
+  int i;
+  struct stat st;
+  if (drivesinit)
+    return;
+  drivesinit = true;
+  // legacy `blinkenlights -r IMAGE` usage: image is floppy drive a: if
+  // its size is a standard floppy format, otherwise it's hard drive c:
+  unassert(!VfsStat(AT_FDCWD, m->system->elf.prog, &st, 0));
+  for (i = 0; i < ARRAYLEN(kChs); ++i) {
+    if (st.st_size == kChs[i].imagesize) {
+      break;
+    }
+  }
+  SetBiosDrive(i < ARRAYLEN(kChs) ? 'a' : 'c', m->system->elf.prog);
+}
+
+static u8 GetBootDrive(void) {
+  InitDrives();
+  return drives[0].path ? 0x00 : 0x80;
+}
+
+static int CountDrives(bool floppies) {
+  int i, n;
+  InitDrives();
+  for (n = 0, i = floppies ? 0 : 2; i < (floppies ? 2 : 4); ++i) {
+    n += !!drives[i].path;
+  }
+  return n;
+}
+
+static int OpenDrive(struct Drive *d) {
+  int i;
+  struct stat st;
+  if (d->fd != -1)
+    return d->fd;
+  d->readonly = false;
+  if ((d->fd = open(d->path, O_RDWR | O_CLOEXEC)) == -1) {
+    d->readonly = true;
+    d->fd = open(d->path, O_RDONLY | O_CLOEXEC);
+  }
+  if (d->fd == -1) {
+    LOGF("failed to open disk image %s: %s", d->path, DescribeHostErrno(errno));
+    return -1;
+  }
+  unassert(!fstat(d->fd, &st));
+  d->size = st.st_size;
+  if (d->isfloppy) {
+    d->heads = 2;
+    d->sects = 18;
+    for (i = 0; i < ARRAYLEN(kChs); ++i) {
+      if (d->size == kChs[i].imagesize) {
+        d->heads = kChs[i].h;
+        d->sects = kChs[i].s;
+        break;
+      }
+    }
+  } else {
+    d->heads = 16;  // following QEMU
+    d->sects = 63;
+  }
+  // like a real bios, leftover sectors past the last whole cylinder are
+  // left out of the chs geometry (they're still reachable through lba)
+  d->cyls = d->size / (512 * d->heads * d->sects);
+  if (d->isfloppy && d->size % (512 * d->heads * d->sects))
+    ++d->cyls;  // nonstandard floppy image
+  d->cyls = MAX(1, MIN(1024, d->cyls));
+  return d->fd;
+}
+
+// Maps BIOS drive number to its attached disk image, or returns null.
+static struct Drive *GetDisk(u8 drive) {
+  int i;
+  InitDrives();
+  if ((i = GetDriveIndex(drive)) == -1 || !drives[i].path ||
+      OpenDrive(drives + i) == -1)
+    return 0;
+  return drives + i;
+}
+
+static void GetDiskGeometry(struct Drive *d, int *cyls, int *heads,
+                            int *sects) {
+  *cyls = d->cyls;
+  *heads = d->heads;
+  *sects = d->sects;
+}
+
+static i64 GetDiskSectors(struct Drive *d) {
+  return ROUNDUP(d->size, 512) / 512;
 }
 
 static void OnDiskServiceReset(void) {
@@ -88,62 +253,83 @@ static void OnDiskServiceBadCommand(void) {
   SetCarry(true);
 }
 
-static void DetermineChs(void) {
-  int i;
-  struct stat st;
-  off_t size = diskimagesize;
-  if (size)
-    return;  // do nothing if disk geometry already detected
-  unassert(!VfsStat(AT_FDCWD, m->system->elf.prog, &st, 0));
-  diskimagesize = size = st.st_size;
-  for (i = 0; i < ARRAYLEN(kChs); ++i) {
-    if (size == kChs[i].imagesize) {
-      diskcyls = kChs[i].c;
-      diskheads = kChs[i].h;
-      disksects = kChs[i].s;
-      diskisfloppy = kChs[i].isfloppy;
-      return;
-    }
+// Transfers sectors between real memory and disk.
+// Returns BIOS status code (0 on success) and sets *done.
+static int TransferSectors(struct Drive *d, bool iswrite, i64 addr, i64 lba,
+                           i64 sectors, i64 *done) {
+  i64 size, offset, rc, n;
+  *done = 0;
+  size = sectors * 512;
+  offset = lba * 512;
+  if (addr < 0 || addr >= kRealSize || size > kRealSize ||
+      addr + size > kRealSize) {
+    LOGF("bios disk %s exceeded real memory", iswrite ? "write" : "read");
+    return 0x02;  // cannot find address mark
   }
-}
-
-static bool DetermineChsAndSanityCheck(u8 drive) {
-  DetermineChs();
-  if (diskisfloppy) {
-    if ((drive & 0x80) != 0) {
-      // reading from hard disk drive, but image is floppy image
-      m->ah = 0x80;  // drive not ready
-      SetCarry(true);
-      return false;
-    }
+  LOGF("disk %s %s lba=%" PRId64 " sectors=%" PRId64, d->path,
+       iswrite ? "write" : "read", lba, sectors);
+  if (d->changed) {
+    LOGF("disk %s reporting disk changed (status 06h)", d->path);
+    d->changed = false;
+    return 0x06;  // disk changed
+  }
+  if (iswrite && d->readonly)
+    return 0x03;  // write protected
+  if (offset >= d->size)
+    return 0x04;  // sector not found
+  n = MIN(size, d->size - offset);
+  errno = 0;
+  if (iswrite) {
+    SetReadAddr(m, addr, n);
+    rc = pwrite(d->fd, m->system->real + addr, n, offset);
   } else {
-    if ((drive & 0x80) == 0) {
-      // reading from floppy drive, but image is hard disk image
-      m->ah = 0x80;  // drive not ready
-      SetCarry(true);
-      return false;
-    }
+    rc = pread(d->fd, m->system->real + addr, n, offset);
   }
-  return true;
+  if (rc < 0) {
+    LOGF("bios %s sectors failed: %s", iswrite ? "write" : "read",
+         DescribeHostErrno(errno));
+    return iswrite ? 0xCC : 0x0d;  // write fault / invalid number of sectors
+  }
+  if (!iswrite) {
+    n = ROUNDUP(rc, 512);
+    if (n != rc) {
+      memset(m->system->real + addr + rc, 0, n - rc);
+    }
+    SetWriteAddr(m, addr, n);
+  } else {
+    n = rc / 512 * 512;
+  }
+  *done = n / 512;
+  if (*done != sectors) {
+    LOGF("bios %s sectors: partial transfer %" PRId64 " sectors",
+         iswrite ? "write" : "read", *done);
+    return 0x04;  // sector not found
+  }
+  return 0x00;
 }
 
 static void OnDiskServiceGetParams(void) {
+  int cyls, heads, sects;
+  struct Drive *disk;
   size_t lastsector, lastcylinder, lasthead;
   u8 drive = m->dl;
-  if (!DetermineChsAndSanityCheck(drive))
+  if (!(disk = GetDisk(drive))) {
+    m->ah = 0x80;  // drive not ready
+    SetCarry(true);
     return;
-  lastcylinder =
-      GetLastIndex(diskimagesize, 512 * disksects * diskheads, 0, 1023);
-  lasthead = GetLastIndex(diskimagesize, 512 * disksects, 0, diskheads - 1);
-  lastsector = GetLastIndex(diskimagesize, 512, 1, disksects);
-  m->dl = 1;
+  }
+  GetDiskGeometry(disk, &cyls, &heads, &sects);
+  lastcylinder = cyls - 1;
+  lasthead = heads - 1;
+  lastsector = sects;
+  m->dl = CountDrives(!(drive & 0x80));
   m->dh = lasthead;
   m->cl = lastcylinder >> 8 << 6 | lastsector;
   m->ch = lastcylinder;
-  m->bl = 4;  // CMOS drive type: 1.4M floppy
   m->ah = 0;
   if ((drive & 0x80) == 0) {
     u32 ddpt = GetDefaultBiosDisketteParamTable();
+    m->bl = 4;  // CMOS drive type: 1.4M floppy
     m->es.sel = ddpt >> 16;
     m->es.base = ddpt >> 16 << 4;
     Put16(m->di, (u16)ddpt);
@@ -151,67 +337,59 @@ static void OnDiskServiceGetParams(void) {
   SetCarry(false);
 }
 
-static void OnDiskServiceReadSectors(void) {
-  int fd;
-  i64 addr, size, rsize, ursize;
-  i64 sectors, drive, head, cylinder, sector, offset;
-  sectors = m->al;
-  drive = m->dl;
-  if (!DetermineChsAndSanityCheck(drive)) {
+static void OnDiskServiceGetType(void) {
+  i64 sectors;
+  struct Drive *disk = GetDisk(m->dl);
+  if (!disk) {
+    m->ah = 0x00;  // no such drive
+  } else if ((m->dl & 0x80) == 0) {
+    m->ah = 0x02;  // floppy with change-line support
+  } else {
+    sectors = GetDiskSectors(disk);
+    Put16(m->cx, sectors >> 16);
+    Put16(m->dx, sectors);
+    m->ah = 0x03;  // fixed disk
+  }
+  SetCarry(false);
+}
+
+static void OnDiskServiceReadWriteSectors(bool iswrite) {
+  i64 done, lba;
+  int cyls, heads, sects, head, cylinder, sector;
+  struct Drive *disk;
+  u8 drive = m->dl;
+  if (!(disk = GetDisk(drive))) {
     m->al = 0x00;
+    m->ah = 0x80;  // drive not ready
+    SetCarry(true);
     return;
   }
+  GetDiskGeometry(disk, &cyls, &heads, &sects);
   head = m->dh;
   cylinder = (m->cl & 192) << 2 | m->ch;
   sector = (m->cl & 63) - 1;
-  size = sectors * 512;
-  offset = sector * 512 + head * 512 * disksects +
-           cylinder * 512 * disksects * diskheads;
-  ELF_LOGF("bios read sectors %" PRId64 " "
-           "@ sector %" PRId64 " cylinder %" PRId64 " head %" PRId64
-           " drive %" PRId64 " offset %#" PRIx64 " from %s",
-           sectors, sector, cylinder, head, drive, offset, m->system->elf.prog);
-  addr = m->es.base + Get16(m->bx);
-  if (addr >= kRealSize || size > kRealSize || addr + size > kRealSize) {
-    LOGF("bios disk read exceeded real memory");
+  lba = ((i64)cylinder * heads + head) * sects + sector;
+  ELF_LOGF("bios %s sectors %d @ sector %d cylinder %d head %d"
+           " drive %#x lba %" PRId64,
+           iswrite ? "write" : "read", m->al, sector, cylinder, head, drive,
+           lba);
+  if (sector < 0) {
     m->al = 0x00;
-    m->ah = 0x02;  // cannot find address mark
+    m->ah = 0x04;  // sector not found
     SetCarry(true);
     return;
   }
-  errno = 0;
-  if ((fd = VfsOpen(AT_FDCWD, m->system->elf.prog, O_RDONLY, 0)) != -1 &&
-      (rsize = VfsPread(fd, m->system->real + addr, size, offset)) >= 0) {
-    ursize = ROUNDUP(rsize, 512);
-    if (ursize != rsize) {
-      memset(m->system->real + addr + rsize, 0, ursize - rsize);
-    }
-    SetWriteAddr(m, addr, ursize);
-    if (ursize == size) {
-      m->ah = 0x00;  // success
-      SetCarry(false);
-    } else {
-      sectors = ursize / 512;
-      LOGF("bios read sectors: partial read %" PRId64 " sectors", sectors);
-      m->al = sectors;
-      m->ah = 0x04;  // sector not found
-      SetCarry(true);
-    }
-  } else {
-    LOGF("bios read sectors failed: %s", DescribeHostErrno(errno));
-    m->al = 0x00;
-    m->ah = 0x0d;  // invalid number of sector
-    SetCarry(true);
-  }
-  VfsClose(fd);
+  m->ah = TransferSectors(disk, iswrite, m->es.base + Get16(m->bx), lba, m->al,
+                          &done);
+  m->al = done;
+  SetCarry(m->ah != 0);
 }
 
 static void OnDiskServiceProbeExtended(void) {
-  u8 drive = m->dl;
   u16 magic = Get16(m->bx);
-  (void)drive;
-  if (magic == 0x55AA) {
+  if (magic == 0x55AA && GetDisk(m->dl)) {
     Put16(m->bx, 0xAA55);
+    Put16(m->cx, 0x0001);  // supports fixed disk access subset
     m->ah = 0x30;
     SetCarry(false);
   } else {
@@ -220,97 +398,270 @@ static void OnDiskServiceProbeExtended(void) {
   }
 }
 
-static void OnDiskServiceReadSectorsExtended(void) {
-  int fd;
-  u8 drive = m->dl;
-  i64 pkt_addr = m->ds.base + Get16(m->si), addr, sectors, size, lba, offset,
-      rsize, ursize;
+static void OnDiskServiceReadWriteSectorsExtended(bool iswrite) {
+  struct Drive *disk;
   u8 pkt_size, *pkt;
+  i64 pkt_addr, addr, sectors, lba, done;
+  pkt_addr = m->ds.base + Get16(m->si);
+  if (pkt_addr + 0x18 > kRealSize) {
+    m->ah = 0x01;
+    SetCarry(true);
+    return;
+  }
   SetReadAddr(m, pkt_addr, 1);
   pkt = m->system->real + pkt_addr;
   pkt_size = Get8(pkt);
   if ((pkt_size != 0x10 && pkt_size != 0x18) || Get8(pkt + 1) != 0) {
     m->ah = 0x01;
     SetCarry(true);
+    return;
+  }
+  SetReadAddr(m, pkt_addr, pkt_size);
+  addr = Read32(pkt + 4);
+  if (addr == 0xFFFFFFFF && pkt_size == 0x18) {
+    addr = Read64(pkt + 0x10);
   } else {
-    SetReadAddr(m, pkt_addr, pkt_size);
-    addr = Read32(pkt + 4);
-    if (addr == 0xFFFFFFFF && pkt_size == 0x18) {
-      addr = Read64(pkt + 0x10);
-    } else {
-      addr = (addr >> 16 << 4) + (addr & 0xFFFF);
-    }
-    sectors = Read16(pkt + 2);
-    size = sectors * 512;
-    lba = Read32(pkt + 8);
-    offset = lba * 512;
-    ELF_LOGF("bios read sector ext "
-             "lba=%" PRId64 " "
-             "offset=%" PRIx64 " "
-             "size=%" PRIx64,
-             lba, offset, size);
-    if (!DetermineChsAndSanityCheck(drive)) {
-      Write16(pkt + 2, 0);
-      return;
-    }
-    if (addr >= kRealSize || size > kRealSize || addr + size > kRealSize) {
-      LOGF("bios disk read exceeded real memory");
-      SetWriteAddr(m, pkt_addr + 2, 2);
-      Write16(pkt + 2, 0);
-      m->ah = 0x02;  // cannot find address mark
-      SetCarry(true);
-      return;
-    }
-    errno = 0;
-    if ((fd = VfsOpen(AT_FDCWD, m->system->elf.prog, O_RDONLY, 0)) != -1 &&
-        (rsize = VfsPread(fd, m->system->real + addr, size, offset)) >= 0) {
-      ursize = ROUNDUP(rsize, 512);
-      if (ursize != rsize) {
-        memset(m->system->real + addr + rsize, 0, ursize - rsize);
-      }
-      SetWriteAddr(m, addr, ursize);
-      if (ursize == size) {
-        m->ah = 0x00;  // success
-        SetCarry(false);
-      } else {
-        sectors = ursize / 512;
-        LOGF("bios read sectors: partial read %" PRId64 " sectors", sectors);
-        Write16(pkt + 2, sectors);
-        m->ah = 0x04;  // sector not found
-        SetCarry(true);
-      }
-    } else {
-      LOGF("bios read sector failed: %s", DescribeHostErrno(errno));
-      SetWriteAddr(m, pkt_addr + 2, 2);
-      Write16(pkt + 2, 0);
-      m->ah = 0x0d;  // invalid number of sectors
-      SetCarry(true);
-    }
-    VfsClose(fd);
+    addr = (addr >> 16 << 4) + (addr & 0xFFFF);
+  }
+  sectors = Read16(pkt + 2);
+  lba = Read64(pkt + 8);
+  ELF_LOGF("bios %s sector ext drive=%#x lba=%" PRId64 " sectors=%" PRId64,
+           iswrite ? "write" : "read", m->dl, lba, sectors);
+  if (!(disk = GetDisk(m->dl))) {
+    m->ah = 0x80;  // drive not ready
+    done = 0;
+  } else if (lba < 0 || lba > GetDiskSectors(disk)) {
+    m->ah = 0x04;  // sector not found
+    done = 0;
+  } else {
+    m->ah = TransferSectors(disk, iswrite, addr, lba, sectors, &done);
+  }
+  if (done != sectors) {
+    SetWriteAddr(m, pkt_addr + 2, 2);
+    Write16(pkt + 2, done);
+  }
+  SetCarry(m->ah != 0);
+}
+
+static void OnDiskServiceGetParamsExtended(void) {
+  int cyls, heads, sects;
+  struct Drive *disk;
+  u8 *buf;
+  i64 buf_addr = m->ds.base + Get16(m->si);
+  if (!(disk = GetDisk(m->dl))) {
+    m->ah = 0x80;  // drive not ready
+    SetCarry(true);
+    return;
+  }
+  if (buf_addr + 0x1A > kRealSize) {
+    m->ah = 0x01;
+    SetCarry(true);
+    return;
+  }
+  buf = m->system->real + buf_addr;
+  SetReadAddr(m, buf_addr, 2);
+  if (Read16(buf) < 0x1A) {
+    m->ah = 0x01;
+    SetCarry(true);
+    return;
+  }
+  GetDiskGeometry(disk, &cyls, &heads, &sects);
+  SetWriteAddr(m, buf_addr, 0x1A);
+  Write16(buf + 0x00, 0x1A);
+  Write16(buf + 0x02, 0x0002);  // chs information is valid
+  Write32(buf + 0x04, cyls);
+  Write32(buf + 0x08, heads);
+  Write32(buf + 0x0C, sects);
+  Write64(buf + 0x10, GetDiskSectors(disk));
+  Write16(buf + 0x18, 512);
+  m->ah = 0x00;
+  SetCarry(false);
+}
+
+static void OnDiskServiceGetStatus(void) {
+  m->ah = disklaststatus;
+  SetCarry(disklaststatus != 0);
+}
+
+// Handles operations that need no work beyond the drive existing, e.g.
+// seek, recalibrate, test drive ready, set media type, etc.
+static void OnDiskServiceNop(void) {
+  if (GetDisk(m->dl)) {
+    m->ah = 0x00;
+    SetCarry(false);
+  } else {
+    m->ah = 0x80;  // drive not ready
+    SetCarry(true);
   }
 }
 
+static void OnDiskServiceVerifySectors(void) {
+  i64 lba;
+  int cyls, heads, sects, sector;
+  struct Drive *disk;
+  if (!(disk = GetDisk(m->dl))) {
+    m->al = 0x00;
+    m->ah = 0x80;  // drive not ready
+    SetCarry(true);
+    return;
+  }
+  GetDiskGeometry(disk, &cyls, &heads, &sects);
+  sector = (m->cl & 63) - 1;
+  lba = ((i64)((m->cl & 192) << 2 | m->ch) * heads + m->dh) * sects + sector;
+  if (sector < 0 || lba + m->al > GetDiskSectors(disk)) {
+    m->al = 0x00;
+    m->ah = 0x04;  // sector not found
+    SetCarry(true);
+    return;
+  }
+  m->ah = 0x00;  // al keeps the number of sectors verified
+  SetCarry(false);
+}
+
+static void OnDiskServiceFormatTrack(void) {
+  struct Drive *disk;
+  if (!(disk = GetDisk(m->dl))) {
+    m->ah = 0x80;  // drive not ready
+    SetCarry(true);
+  } else if (disk->readonly) {
+    m->ah = 0x03;  // write protected
+    SetCarry(true);
+  } else {
+    m->ah = 0x00;  // sectors are always "formatted"
+    SetCarry(false);
+  }
+}
+
+static void OnDiskServiceDetectChange(void) {
+  struct Drive *disk;
+  if (!(disk = GetDisk(m->dl))) {
+    m->ah = 0x80;  // drive not ready
+    SetCarry(true);
+  } else if (disk->changed) {
+    disk->changed = false;
+    m->ah = 0x06;  // disk changed
+    SetCarry(true);
+  } else {
+    m->ah = 0x00;  // disk not changed
+    SetCarry(false);
+  }
+}
+
+static void OnDiskServiceSetMediaType(void) {
+  u32 ddpt;
+  if (!GetDisk(m->dl) || (m->dl & 0x80)) {
+    m->ah = 0x80;  // drive not ready
+    SetCarry(true);
+    return;
+  }
+  ddpt = GetDefaultBiosDisketteParamTable();
+  m->es.sel = ddpt >> 16;
+  m->es.base = ddpt >> 16 << 4;
+  Put16(m->di, (u16)ddpt);
+  m->ah = 0x00;
+  SetCarry(false);
+}
+
+static void OnDiskServiceVerifySectorsExtended(void) {
+  i64 pkt_addr = m->ds.base + Get16(m->si);
+  struct Drive *disk;
+  if (!(disk = GetDisk(m->dl))) {
+    m->ah = 0x80;  // drive not ready
+    SetCarry(true);
+  } else if (pkt_addr + 0x10 > kRealSize ||
+             Read64(m->system->real + pkt_addr + 8) +
+                     Read16(m->system->real + pkt_addr + 2) >
+                 (u64)GetDiskSectors(disk)) {
+    m->ah = 0x04;  // sector not found
+    SetCarry(true);
+  } else {
+    SetReadAddr(m, pkt_addr, 0x10);
+    m->ah = 0x00;
+    SetCarry(false);
+  }
+}
+
+static void OnDiskService2(void);
+
+static const char *GetDiskName(u8 drive) {
+  const char *p, *q;
+  int i = GetDriveIndex(drive);
+  if (i == -1 || !(p = drives[i].path))
+    return "(none)";
+  return (q = strrchr(p, '/')) ? q + 1 : p;
+}
+
 static void OnDiskService(void) {
+  u8 ah = m->ah, al = m->al, dl = m->dl, dh = m->dh;
+  u16 cx = Get16(m->cx);
+  OnDiskService2();
+  LOGF(
+      "int13 ah=%02x al=%02x cx=%04x dh=%02x dl=%02x [%s] -> ah=%02x al=%02x%s",
+      ah, al, cx, dh, dl, GetDiskName(dl), m->ah, m->al,
+      GetFlag(m->flags, FLAGS_CF) ? " CARRY" : "");
+}
+
+static void OnDiskService2(void) {
+  if (m->ah == 0x01) {
+    OnDiskServiceGetStatus();
+    return;
+  }
   switch (m->ah) {
     case 0x00:
+    case 0x0D:  // alternate reset
       OnDiskServiceReset();
       break;
+    case 0x04:
+      OnDiskServiceVerifySectors();
+      break;
+    case 0x05:
+      OnDiskServiceFormatTrack();
+      break;
+    case 0x0C:  // seek
+    case 0x10:  // test drive ready
+    case 0x11:  // recalibrate
+    case 0x17:  // set disk type for format
+    case 0x47:  // extended seek
+      OnDiskServiceNop();
+      break;
+    case 0x16:
+      OnDiskServiceDetectChange();
+      break;
+    case 0x18:
+      OnDiskServiceSetMediaType();
+      break;
+    case 0x44:
+      OnDiskServiceVerifySectorsExtended();
+      break;
     case 0x02:
-      OnDiskServiceReadSectors();
+      OnDiskServiceReadWriteSectors(false);
+      break;
+    case 0x03:
+      OnDiskServiceReadWriteSectors(true);
       break;
     case 0x08:
       OnDiskServiceGetParams();
+      break;
+    case 0x15:
+      OnDiskServiceGetType();
       break;
     case 0x41:
       OnDiskServiceProbeExtended();
       break;
     case 0x42:
-      OnDiskServiceReadSectorsExtended();
+      OnDiskServiceReadWriteSectorsExtended(false);
+      break;
+    case 0x43:
+      OnDiskServiceReadWriteSectorsExtended(true);
+      break;
+    case 0x48:
+      OnDiskServiceGetParamsExtended();
       break;
     default:
       OnDiskServiceBadCommand();
       break;
   }
+  disklaststatus = GetFlag(m->flags, FLAGS_CF) ? m->ah : 0;
 }
 
 #define page_offsetw() 0  // TODO(ghaerr): implement screen pages
@@ -634,6 +985,78 @@ static void OnVidyaServiceWriteTeletype(void) {
   PtyWrite(pty, buf, n);
 }
 
+static void OnVidyaServiceSetActivePage(void) {
+  // TODO(ghaerr): implement screen pages; only page 0 is supported
+  SetBdaCurpage(0);
+}
+
+static void OnVidyaServiceWriteString(void) {
+  int i, n, x, y, ox, oy;
+  u8 *p, attr, mode;
+  i64 addr;
+  if (vidya == kModePty)
+    return;
+  mode = m->al;
+  n = Get16(m->cx);
+  attr = m->bl;
+  addr = m->es.base + Get16(m->bp);
+  if (addr + n * ((mode & 2) ? 2 : 1) > kRealSize)
+    return;
+  SetReadAddr(m, addr, n * ((mode & 2) ? 2 : 1));
+  p = m->system->real + addr;
+  ox = BdaCurx;
+  oy = BdaCury;
+  SetBdaCurx(MIN(m->dl, BdaCols - 1));
+  SetBdaCury(MIN(m->dh, BdaLines - 1));
+  for (i = 0; i < n; ++i) {
+    u8 c = *p++;
+    if (mode & 2)
+      attr = *p++;
+    switch (c) {
+      case '\a':
+      case '\b':
+      case '\r':
+      case '\n':
+        VidyaServiceWriteTeletype(c);
+        break;
+      default:
+        VidyaServiceWriteCharacter(c, attr, 1, true);
+        x = BdaCurx + 1;
+        y = BdaCury;
+        if (x >= BdaCols) {
+          VidyaServiceWriteTeletype('\r');
+          VidyaServiceWriteTeletype('\n');
+        } else {
+          SetBdaCurx(x);
+          SetBdaCury(y);
+        }
+        break;
+    }
+  }
+  if (!(mode & 1)) {
+    SetBdaCurx(ox);
+    SetBdaCury(oy);
+  }
+}
+
+static void OnVidyaServiceFont(void) {
+  if (m->al == 0x30) {  // get font information
+    Put16(m->cx, 8);    // cga character cell height
+    m->dl = BdaLines - 1;
+    m->es.sel = 0;
+    m->es.base = 0;
+    Put16(m->bp, 0);
+  }
+}
+
+static void OnVidyaServiceDisplayCombination(void) {
+  if (m->al == 0x00) {
+    m->al = 0x1A;                      // function supported
+    m->bl = vidya == 7 ? 0x01 : 0x02;  // mda or cga color display
+    m->bh = 0x00;                      // no secondary display
+  }
+}
+
 static void OnVidyaService(void) {
   switch (m->ah) {
     case 0x00:
@@ -674,6 +1097,27 @@ static void OnVidyaService(void) {
       break;
     case 0x0F:
       OnVidyaServiceGetMode();
+      break;
+    case 0x05:
+      OnVidyaServiceSetActivePage();
+      break;
+    case 0x0B:  // set cga palette
+    case 0x10:  // ega/vga palette registers
+      break;
+    case 0x11:
+      OnVidyaServiceFont();
+      break;
+    case 0x12:
+      // ega alternate select; leaving bl unchanged is how a program
+      // learns that it's not running on ega/vga hardware
+      break;
+    case 0x13:
+      OnVidyaServiceWriteString();
+      Redraw(false);
+      DrawDisplayOnly();
+      break;
+    case 0x1A:
+      OnVidyaServiceDisplayCombination();
       break;
     default:
       LOGF("Unimplemented vidya service 0x%x\n", m->ah);
@@ -786,13 +1230,19 @@ int AnsiToScancode(char *buf, int n) {
 static bool savechar;  // TODO(ghaerr): implement kbd input queue
 static u8 saveah;
 static u8 saveal;
+static u16 stuffed[16];  // keystrokes queued by int 0x16 ah=0x05
+static unsigned stuffedcount;
 
 static void OnKeyboardServiceReadKeyPress(void) {
   uint8_t b;
   ssize_t rc;
   static char buf[32];
   static size_t pending;
-  LOGF("OnKeyboardServiceReadKeyPress");
+  if (stuffedcount) {
+    Put16(m->ax, stuffed[0]);
+    memmove(stuffed, stuffed + 1, --stuffedcount * sizeof(*stuffed));
+    return;
+  }
   if (savechar) {
     savechar = false;
     m->ah = saveah;
@@ -837,9 +1287,15 @@ static void OnKeyboardServiceReadKeyPress(void) {
 }
 
 static void OnKeyboardServiceCheckKeyPress(void) {
+  if (stuffedcount) {
+    Put16(m->ax, stuffed[0]);
+    m->flags = SetFlag(m->flags, FLAGS_ZF, false);
+    return;
+  }
   if (savechar) {
     m->ah = saveah;
     m->al = saveal;
+    m->flags = SetFlag(m->flags, FLAGS_ZF, false);
     return;
   }
   bool b = HasPendingKeyboard();
@@ -855,13 +1311,51 @@ static void OnKeyboardServiceCheckKeyPress(void) {
   }
 }
 
+static void OnKeyboardServiceStuffKey(void) {
+  if (stuffedcount < ARRAYLEN(stuffed)) {
+    stuffed[stuffedcount++] = Get16(m->cx);
+    m->al = 0x00;
+  } else {
+    m->al = 0x01;  // buffer full
+  }
+}
+
+static void OnKeyboardService2(void);
+
 static void OnKeyboardService(void) {
+  u8 ah = m->ah;
+  OnKeyboardService2();
+  if (ah == 0x00 || ah == 0x10 ||
+      ((ah == 0x01 || ah == 0x11) && !GetFlag(m->flags, FLAGS_ZF))) {
+    LOGF("int16 ah=%02x -> key ax=%04x '%c'", ah, Get16(m->ax),
+         0x20 <= m->al && m->al < 0x7f ? m->al : '.');
+  } else if (ah != 0x01 && ah != 0x11) {
+    LOGF("int16 ah=%02x -> ax=%04x", ah, Get16(m->ax));
+  }
+}
+
+static void OnKeyboardService2(void) {
   switch (m->ah) {
     case 0x00:
+    case 0x10:  // enhanced keyboard read
       OnKeyboardServiceReadKeyPress();
       break;
     case 0x01:
+    case 0x11:  // enhanced keyboard check
       OnKeyboardServiceCheckKeyPress();
+      break;
+    case 0x02:
+      // the terminal doesn't tell us about shift keys being held down
+      m->al = GetBda8(0x17);
+      break;
+    case 0x12:
+      m->al = GetBda8(0x17);
+      m->ah = GetBda8(0x18);
+      break;
+    case 0x03:  // set typematic rate
+      break;
+    case 0x05:
+      OnKeyboardServiceStuffKey();
       break;
     default:
       break;
@@ -907,16 +1401,92 @@ static void OnE820(void) {
   }
 }
 
+// returns linear address in descriptor of int 0x15 ah=0x87 gdt
+static u32 GetBlockMoveBase(u8 *d) {
+  return Read16(d + 2) | Read8(d + 4) << 16 | (u32)Read8(d + 7) << 24;
+}
+
+static void OnBlockMove(void) {
+  u8 *gdt;
+  u32 src, dst, size;
+  i64 gdt_addr = m->es.base + Get16(m->si);
+  size = Get16(m->cx) * 2;
+  if (gdt_addr + 0x30 > kRealSize || Get16(m->cx) > 0x8000) {
+    m->ah = 0x01;  // ram parity error
+    SetCarry(true);
+    return;
+  }
+  SetReadAddr(m, gdt_addr, 0x30);
+  gdt = m->system->real + gdt_addr;
+  src = GetBlockMoveBase(gdt + 0x10);
+  dst = GetBlockMoveBase(gdt + 0x18);
+  if ((u64)src + size > kRealSize || (u64)dst + size > kRealSize ||
+      (kBiosOptBase < (u64)dst + size && dst < kBiosEnd)) {
+    m->ah = 0x03;  // address line 20 gating failed
+    SetCarry(true);
+    return;
+  }
+  memmove(m->system->real + dst, m->system->real + src, size);
+  SetReadAddr(m, src, size);
+  SetWriteAddr(m, dst, size);
+  m->ah = 0x00;
+  SetCarry(false);
+}
+
+static void OnA20Service(void) {
+  switch (m->al) {
+    case 0x00:       // disable a20 gate
+      m->ah = 0x86;  // we can't wrap addresses at 1mb
+      SetCarry(true);
+      break;
+    case 0x01:  // enable a20 gate
+      m->ah = 0x00;
+      SetCarry(false);
+      break;
+    case 0x02:  // get a20 gate status
+      m->ah = 0x00;
+      m->al = 0x01;  // enabled
+      Put16(m->cx, 0);
+      SetCarry(false);
+      break;
+    case 0x03:  // query a20 gate support
+      m->ah = 0x00;
+      Put16(m->bx, 0x0003);  // keyboard controller and port 0x92
+      SetCarry(false);
+      break;
+    default:
+      m->ah = 0x86;  // unsupported function
+      SetCarry(true);
+      break;
+  }
+}
+
 static void OnInt15h(void) {
   int timeout;
+  u32 extkb = MIN((kRealSize - 0x100000) / 1024, 0x3C00);
   if (Get32(m->ax) == 0xE820) {
     OnE820();
+  } else if (Get16(m->ax) == 0xE801) {
+    Put16(m->ax, extkb);  // kb between 1mb and 16mb
+    Put16(m->bx, kRealSize > 0x1000000 ? (kRealSize - 0x1000000) >> 16 : 0);
+    Put16(m->cx, extkb);
+    Put16(m->dx, kRealSize > 0x1000000 ? (kRealSize - 0x1000000) >> 16 : 0);
+    SetCarry(false);
+  } else if (m->ah == 0x88) {
+    Put16(m->ax, MIN((kRealSize - 0x100000) / 1024, 0xFFFF));
+    SetCarry(false);
+  } else if (m->ah == 0x87) {
+    OnBlockMove();
+  } else if (m->ah == 0x24) {
+    OnA20Service();
   } else if (m->ah == 0x53) {
     OnApmService();
   } else if (m->ah == 0x86) {  // microsecond delay
     timeout = (((Get16(m->cx) << 16) | Get16(m->dx)) + 999) / 1000;
     poll(0, 0, timeout);
+    SetCarry(false);
   } else {
+    m->ah = 0x86;  // unsupported function
     SetCarry(true);
   }
 }
@@ -933,9 +1503,75 @@ static void OnPrinterService(void) {
   m->ah = 0xb0;  // "no printer": not busy, out of paper, selected
 }
 
+static i64 clockskew;  // seconds guest clock was set ahead of host clock
+
+static struct timespec GetBiosTime(void) {
+  struct timespec now = GetTime();
+  now.tv_sec += clockskew;
+  return now;
+}
+
+static u8 FromBcdByte(u8 bcd) {
+  return (bcd >> 4) * 10 + (bcd & 15);
+}
+
+// returns days since unix epoch for proleptic gregorian date
+static i64 GetDaysFromCivil(i64 y, unsigned mo, unsigned d) {
+  i64 era;
+  unsigned yoe, doy, doe;
+  y -= mo <= 2;
+  era = (y >= 0 ? y : y - 399) / 400;
+  yoe = y - era * 400;
+  doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + doe - 719468;
+}
+
+static void OnTimeServiceSetSystemTime(void) {
+  i64 DAY_SECS = 24L * 60 * 60;
+  struct timespec now = GetBiosTime();
+  u32 ticks = (u32)Get16(m->cx) << 16 | Get16(m->dx);
+  i64 want = (i64)ticks * DAY_SECS / 0x1800B0L;
+  clockskew += want - now.tv_sec % DAY_SECS;
+}
+
+static void OnTimeServiceSetRtcTime(void) {
+  i64 DAY_SECS = 24L * 60 * 60;
+  struct timespec now = GetBiosTime();
+  i64 want =
+      FromBcdByte(m->ch) * 3600 + FromBcdByte(m->cl) * 60 + FromBcdByte(m->dh);
+  clockskew += want - now.tv_sec % DAY_SECS;
+  SetCarry(false);
+}
+
+static void OnTimeServiceSetRtcDate(void) {
+  i64 DAY_SECS = 24L * 60 * 60;
+  struct timespec now = GetBiosTime();
+  i64 want = GetDaysFromCivil(FromBcdByte(m->ch) * 100 + FromBcdByte(m->cl),
+                              FromBcdByte(m->dh), FromBcdByte(m->dl));
+  clockskew += (want - now.tv_sec / DAY_SECS) * DAY_SECS;
+  SetCarry(false);
+}
+
+// Called by the irq0 handler in the bios rom (18.2 times a second) to
+// update the timer tick count in the bios data area. Rather than simply
+// incrementing it, we compute it from the clock, so it stays consistent
+// with int 0x1a and doesn't drift if the guest masks interrupts.
+static void OnTimerTick(void) {
+  i64 DAY_SECS = 24L * 60 * 60;
+  struct timespec now = GetBiosTime();
+  i64 day = now.tv_sec / DAY_SECS;
+  u64 ns = (now.tv_sec - day * DAY_SECS) * 1000000000ull + now.tv_nsec;
+  static i64 lastday;
+  if (lastday && day > lastday)
+    SetBda24hr(1);  // midnight passed
+  lastday = day;
+  SetBdaTimer(ns * (0x1800B0L / 80) / (DAY_SECS * 1000000000ull / 80));
+}
+
 static void OnTimeServiceGetSystemTime(void) {
   u64 DAY_SECS = 24UL * 60 * 60;
-  struct timespec now = GetTime();
+  struct timespec now = GetBiosTime();
   u64 currday, daytime;
   u8 midnights = 0;
   unassert(now.tv_sec >= DAY_SECS);
@@ -973,7 +1609,7 @@ static u8 ToBcdByte(u8 binary) {
 }
 
 static void OnTimeServiceGetRtcTime(void) {
-  struct timespec now = GetTime();
+  struct timespec now = GetBiosTime();
   struct tm tm;
   unassert(gmtime_r(&now.tv_sec, &tm));
   m->ch = ToBcdByte(tm.tm_hour);
@@ -984,7 +1620,7 @@ static void OnTimeServiceGetRtcTime(void) {
 }
 
 static void OnTimeServiceGetRtcDate(void) {
-  struct timespec now = GetTime();
+  struct timespec now = GetBiosTime();
   struct tm tm;
   unassert(gmtime_r(&now.tv_sec, &tm));
   m->ch = ToBcdByte((tm.tm_year / 100U + 19) % 100U);
@@ -1005,9 +1641,32 @@ static void OnTimeService(void) {
     case 0x04:
       OnTimeServiceGetRtcDate();
       break;
+    case 0x01:
+      OnTimeServiceSetSystemTime();
+      break;
+    case 0x03:
+      OnTimeServiceSetRtcTime();
+      break;
+    case 0x05:
+      OnTimeServiceSetRtcDate();
+      break;
     default:
       SetCarry(true);
   }
+}
+
+static void OnNoBootableDisk(void) {
+  const char *p;
+  for (p = "No bootable disk.\r\n"
+           "To install an operating system on a hard disk image, boot\r\n"
+           "its install floppy with the hard disk attached as drive C:\r\n"
+           "e.g. blinkenlights a:freedos.img c:c.bin\r\n";
+       *p; ++p) {
+    m->al = *p;
+    OnVidyaServiceWriteTeletype();
+  }
+  Redraw(false);
+  DrawDisplayOnly();
 }
 
 bool OnCallBios(int interrupt) {
@@ -1037,13 +1696,25 @@ bool OnCallBios(int interrupt) {
       OnPrinterService();
       return true;
     case 0x19:
-      DetermineChs();
-      BootProgram(m, &m->system->elf, diskisfloppy ? 0x00 : 0x80);
+      InitDrives();
+      m->system->elf.prog = drives[GetBootDrive() ? 2 : 0].path;
+      LOGF("int19 booting drive %02x from %s", GetBootDrive(),
+           m->system->elf.prog);
+      BootProgram(m, &m->system->elf, GetBootDrive());
+      SetBda8(0x75, CountDrives(false));  // number of hard disks
+      SetBdaEquip((BdaEquip & ~0xC1) |
+                  (CountDrives(true) ? 1 | (CountDrives(true) - 1) << 6 : 0));
       VidyaServiceSetMode(vidya);
       return true;
     case 0x1A:
       OnTimeService();
       Redraw(false);
+      return true;
+    case 0x18:
+      OnNoBootableDisk();
+      return false;
+    case 0x08:
+      OnTimerTick();
       return true;
   }
   return false;

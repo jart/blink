@@ -38,8 +38,10 @@
 #include "blink/util.h"
 #include "blink/vfs.h"
 
-#define kBiosArrayBase  ROUNDDOWN(kBiosEntry - (0x1D * 4 + 12 + 8 * 4), 0x10)
-#define kBiosDefInt0x00 kBiosArrayBase
+#define kBiosArrayBase \
+  ROUNDDOWN(kBiosEntry - (0x10 + 0x1D * 4 + 12 + 8 * 4), 0x10)
+#define kBiosTimerIsr   kBiosArrayBase  // irq0 handler
+#define kBiosDefInt0x00 (kBiosArrayBase + 0x10)
 #define kBiosDefInt0x01 (kBiosDefInt0x00 + 4)
 #define kBiosDefInt0x02 (kBiosDefInt0x01 + 4)
 #define kBiosDefInt0x03 (kBiosDefInt0x02 + 4)
@@ -81,6 +83,14 @@
 #define BIOS_BYTES_AT(addr, ...) [((addr)) - kBiosArrayBase] = __VA_ARGS__
 
 static const u8 kDefBios[] = {
+    BIOS_BYTES_AT(kBiosTimerIsr,                             //
+                  0x50,                                      // push %ax
+                  0x0F, 0xFF, 0177, 0x08,                    // hvcall 0x08
+                  0xCD, 0x1C,                                // int $0x1C
+                  0xB0, 0x20,                                // mov $0x20,%al
+                  0xE6, 0x20,                                // out %al,$0x20
+                  0x58,                                      // pop %ax
+                  0xCF),                                     // iret
     BIOS_BYTES_AT(kBiosDefInt0x00, 0x0F, 0xFF, 0067),        // hvtailcall 0x00
     BIOS_BYTES_AT(kBiosDefInt0x01, 0x0F, 0xFF, 0167, 0x01),  // hvtailcall 0x01
     BIOS_BYTES_AT(kBiosDefInt0x02, 0x0F, 0xFF, 0167, 0x02),  // hvtailcall 0x02
@@ -109,7 +119,7 @@ static const u8 kDefBios[] = {
     BIOS_BYTES_AT(kBiosDefInt0x19, 0x0F, 0xFF, 0167, 0x19),  // hvtailcall 0x19
     BIOS_BYTES_AT(kBiosDefInt0x1A, 0x0F, 0xFF, 0167, 0x1A),  // hvtailcall 0x1A
     BIOS_BYTES_AT(kBiosDefInt0x1B, 0x0F, 0xFF, 0167, 0x1B),  // hvtailcall 0x1B
-    BIOS_BYTES_AT(kBiosDefInt0x1C, 0x0F, 0xFF, 0167, 0x1C),  // hvtailcall 0x1C
+    BIOS_BYTES_AT(kBiosDefInt0x1C, 0xCF),                    // iret
     // default diskette parameter table per Jun 1985 PC AT BIOS; see p. 5-192 @
     // https://archive.org/details/IBMPCATIBM5170TechnicalReference6280070SEP85
     BIOS_BYTES_AT(kBiosDefInt0x1E,                           //
@@ -196,7 +206,7 @@ void SetDefaultBiosIntVectors(struct Machine *m) {
   Put32(s->real + 0x05 * 4, kBiosSeg << 16 | (kBiosDefInt0x05 - kBiosBase));
   Put32(s->real + 0x06 * 4, kBiosSeg << 16 | (kBiosDefInt0x06 - kBiosBase));
   Put32(s->real + 0x07 * 4, kBiosSeg << 16 | (kBiosDefInt0x07 - kBiosBase));
-  Put32(s->real + 0x08 * 4, kBiosSeg << 16 | (kBiosDefInt0x08 - kBiosBase));
+  Put32(s->real + 0x08 * 4, kBiosSeg << 16 | (kBiosTimerIsr - kBiosBase));
   Put32(s->real + 0x09 * 4, kBiosSeg << 16 | (kBiosDefInt0x09 - kBiosBase));
   Put32(s->real + 0x0A * 4, kBiosSeg << 16 | (kBiosDefInt0x0A - kBiosBase));
   Put32(s->real + 0x0B * 4, kBiosSeg << 16 | (kBiosDefInt0x0B - kBiosBase));
@@ -237,6 +247,7 @@ void SetDefaultBiosDataArea(struct Machine *m) {
               3 << 4 |  // initial video mode
               0 << 6 |  // no. of floppy drives - 1
               1 << 9);  // no. of serial devices
+  SetBda8(0x75, 1);     // no. of hard disks (boot image or ~/.blink/drive/c)
   SetBdaMemsz(0xB0000 / 1024);
   SetBdaCols(80);
   SetBdaLines(25);
