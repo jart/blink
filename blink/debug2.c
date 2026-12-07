@@ -47,6 +47,16 @@ static bool GetFileMapSkew(const Elf64_Ehdr_ *ehdr, size_t size,
   u64 off, delta;
   bool found = false;
   const Elf64_Phdr_ *ph;
+  // non-pie executables are always loaded at their link addresses. this
+  // also matters for actually portable executables, since the file map
+  // is of the ape file, whose file offsets don't correspond to the ones
+  // in its program headers or in the elf .dbg file that's kept next to
+  // it. so matching offsets would give us bogus skew, e.g. 0x4000 which
+  // shifts every symbol and every unwind table entry by 16kb.
+  if (Read16(ehdr->type) == ET_EXEC_) {
+    *out_skew = 0;
+    return true;
+  }
   for (i = 0; i < Read16(ehdr->phnum); ++i) {
     if (!(ph = GetElfProgramHeaderAddress(ehdr, size, i)))
       continue;
@@ -113,11 +123,17 @@ static void LoadFileMapSymbols(struct System *s, struct FileMap *fm) {
   char pathdbg[PATH_MAX];
   if (fm->offset)
     return;
+  long tables;
   snprintf(pathdbg, sizeof(pathdbg), "%s.dbg", fm->path);
+  tables = s->dis->unwind.i;
   if (LoadElfFile(s, fm, pathdbg, false)) {
-    // objcopy --only-keep-debug turns .eh_frame into SHT_NOBITS, so we
-    // still need to get it from the original executable or library
-    LoadElfFile(s, fm, fm->path, true);
+    // cosmo style concomitant EXE.dbg files are complete elf images, so
+    // they're the best place to get .eh_frame. however objcopy's option
+    // --only-keep-debug turns .eh_frame into SHT_NOBITS, in which case
+    // we still need to get it from the original executable or library
+    if (s->dis->unwind.i == tables) {
+      LoadElfFile(s, fm, fm->path, true);
+    }
   } else {
     LoadElfFile(s, fm, fm->path, false);
   }
