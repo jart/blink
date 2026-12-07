@@ -804,36 +804,49 @@ MICRO_OP void MovsdWpsVpsOp(u8 *p, struct Machine *m, long reg) {
 #define LOADSTORE "m"
 
 MICRO_OP static i64 NativeLoad8(const u8 *p) {
-  return *p;
+  return atomic_load_explicit((_Atomic(u8) *)p, memory_order_acquire);
 }
 MICRO_OP static i64 NativeLoad16(const u8 *p) {
-  return *(const u16 *)p;
+  i64 z = Read16(p);
+  atomic_thread_fence(memory_order_acquire);
+  return z;
 }
 MICRO_OP static i64 NativeLoad32(const u8 *p) {
-  return *(const u32 *)p;
+  i64 z = Read32(p);
+  atomic_thread_fence(memory_order_acquire);
+  return z;
 }
 MICRO_OP static i64 NativeLoad64(const u8 *p) {
-  return *(const u64 *)p;
+  u64 z = Read64(p);
+  atomic_thread_fence(memory_order_acquire);
+  return z;
 }
 MICRO_OP static XMM_TYPE NativeLoad128(u8 *p) {
-  RETURN_XMM(((const u64 *)p)[0], ((const u64 *)p)[1]);
+  u64 x = ((const u64 *)p)[0];
+  u64 y = ((const u64 *)p)[1];
+  atomic_thread_fence(memory_order_acquire);
+  RETURN_XMM(x, y);
 }
 
 MICRO_OP static void NativeStore8(u8 *p, u64 x) {
-  *p = x;
+  atomic_store_explicit((_Atomic(u8) *)p, x, memory_order_release);
 }
 MICRO_OP static void NativeStore16(u8 *p, u64 x) {
-  *(u16 *)p = x;
+  atomic_thread_fence(memory_order_release);
+  Write16(p, x);
 }
 MICRO_OP static void NativeStore32(u8 *p, u64 x) {
-  *(u32 *)p = x;
+  atomic_thread_fence(memory_order_release);
+  Write32(p, x);
 }
 MICRO_OP static void NativeStore64(u8 *p, u64 x) {
-  *(u64 *)p = x;
+  atomic_thread_fence(memory_order_release);
+  Write64(p, x);
 }
 MICRO_OP static void NativeStore128(u8 *p, u64 x, u64 y) {
-  ((u64 *)p)[0] = x;
-  ((u64 *)p)[1] = y;
+  atomic_thread_fence(memory_order_release);
+  Write64(p, x);
+  Write64(p + 8, y);
 }
 
 static const load_f kLoad[] = {

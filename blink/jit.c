@@ -881,6 +881,22 @@ int EnableJit(struct Jit *jit) {
 /**
  * Fixes the memory protection for existing Just-In-Time code blocks.
  */
+/**
+ * Puts calling thread in jit execute mode on Apple Silicon.
+ *
+ * MAP_JIT memory on Apple Silicon is W^X on a per-thread basis. A child
+ * created by fork() was observed to sometimes come out of it with jit
+ * writing enabled, even though the parent thread was in execute mode.
+ * If such a thread jumps into jit code inherited from its parent before
+ * it's had a chance to generate code of its own (which would reset the
+ * mode in FinishJit) it crashes with SIGBUS at the first instruction.
+ */
+void FixJitWriteProtection(void) {
+  if (pthread_jit_write_protect_supported_np()) {
+    pthread_jit_write_protect_np_workaround(true);
+  }
+}
+
 int FixJitProtection(struct Jit *jit) {
   int prot;
   struct Dll *e;

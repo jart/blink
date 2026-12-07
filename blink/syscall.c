@@ -473,6 +473,9 @@ static int Fork(struct Machine *m, u64 flags, u64 stack, u64 ctid) {
     m->tid = m->system->pid = newpid;
     m->system->isfork = true;
     RemoveOtherThreads(m->system);
+#ifdef HAVE_JIT
+    FixJitWriteProtection();
+#endif
 #ifdef __CYGWIN__
     // Cygwin doesn't seem to properly set the PROT_EXEC
     // protection for JIT blocks after forking.
@@ -506,6 +509,9 @@ static void *OnSpawn(void *arg) {
   struct Machine *m = (struct Machine *)arg;
   THR_LOGF("pid=%d tid=%d OnSpawn", m->system->pid, m->tid);
   m->thread = pthread_self();
+#ifdef HAVE_JIT
+  FixJitWriteProtection();
+#endif
   if (!(rc = sigsetjmp(m->onhalt, 1))) {
     m->canhalt = true;
     unassert(!pthread_sigmask(SIG_SETMASK, &m->spawn_sigmask, 0));
