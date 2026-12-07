@@ -1,6 +1,5 @@
-// clang-format off
 /* zutil.h -- internal interface and configuration of the compression library
- * Copyright (C) 1995-2022 Jean-loup Gailly, Mark Adler
+ * Copyright (C) 1995-2026 Jean-loup Gailly, Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.h
  */
 
@@ -20,7 +19,7 @@
 #  define ZLIB_INTERNAL
 #endif
 
-#include "third_party/libz/zlib.h"
+#include "zlib.h"
 
 #if defined(STDC) && !defined(Z_SOLO)
 #  if !(defined(_WIN32_WCE) && defined(_MSC_VER))
@@ -37,34 +36,132 @@
    define "local" for the non-static meaning of "static", for readability
    (compile with -Dlocal if your debugger can't find static symbols) */
 
+extern const char deflate_copyright[];
+extern const char inflate_copyright[];
+extern const char inflate9_copyright[];
+
 typedef unsigned char  uch;
 typedef uch FAR uchf;
 typedef unsigned short ush;
 typedef ush FAR ushf;
 typedef unsigned long  ulg;
 
+/* Find an eight-byte unsigned integer type, Z_U8, the same way as Z_U4 in
+   zconf.h: first from the predefined sizes, then for MSVC, lastly from
+   limits.h. */
+#if !defined(Z_U8) && defined(__CHAR_BIT__) && defined(__SIZEOF_INT__) && \
+    defined(__SIZEOF_LONG__) && defined(__SIZEOF_LONG_LONG__)
+#  if __CHAR_BIT__ != 8
+#  elif __SIZEOF_LONG__ == 8
+#    define Z_U8 unsigned long
+#  elif __SIZEOF_LONG_LONG__ == 8
+#    define Z_U8 unsigned long long
+#  elif __SIZEOF_INT__ == 8
+#    define Z_U8 unsigned
+#  endif
+#endif
+#if !defined(Z_U8) && defined(_MSC_VER)
+#  if _MSC_VER >= 1400
+#    define Z_U8 unsigned long long
+#  endif
+#endif
 #if !defined(Z_U8) && !defined(Z_SOLO) && defined(STDC)
 #  include <limits.h>
 #  if (ULONG_MAX == 0xffffffffffffffff)
 #    define Z_U8 unsigned long
 #  elif (ULLONG_MAX == 0xffffffffffffffff)
 #    define Z_U8 unsigned long long
+#  elif (ULONG_LONG_MAX == 0xffffffffffffffff)
+#    define Z_U8 unsigned long long
 #  elif (UINT_MAX == 0xffffffffffffffff)
 #    define Z_U8 unsigned
+#  endif
+#endif
+
+/* Define Z_REG64 if the machine has 64-bit general registers. crc32.c uses
+   this to choose how many braids to compute, and inffast.c to choose its
+   decoding loop (along with Z_UNALIGNED_FAST -- see below). Each macro tested
+   here is defined by gcc, clang, or other compiler for that architecture if,
+   and only if, the general registers are 64 bits, including ABIs with 32-bit
+   pointers on 64-bit registers.
+
+   The logic here can be overridden by defining Z_REG64 to use the 64-bit code
+   on a machine not listed, or Z_REG32 to use the 32-bit code on one that is.
+   Z_REG64 is defined only if a 64-bit type has been found, that is, Z_U8 is
+   defined. */
+#if defined(Z_REG64) && defined(Z_REG32)
+#  error Only one of Z_REG64 and Z_REG32 can be defined
+#endif
+#if defined(Z_REG64) && !defined(Z_U8)
+#  error Z_REG64 needs a 64-bit integer type (Z_U8), which was not found
+#endif
+#if !defined(Z_REG64) && !defined(Z_REG32) && defined(Z_U8) && ( \
+        defined(__x86_64__) || defined(_M_X64) || \
+        defined(__aarch64__) || defined(_M_ARM64) || \
+        defined(__powerpc64__) || (defined(_AIX) && defined(__64BIT__)) || \
+        defined(__s390x__) || \
+        (defined(__riscv_xlen) && __riscv_xlen == 64) || \
+        (defined(__loongarch_grlen) && __loongarch_grlen == 64) || \
+        defined(__mips64) || \
+        defined(__arch64__) || defined(__sparcv9))
+#  define Z_REG64
+#endif
+
+/* Define Z_UNALIGNED_FAST if the machine loads and stores words at unaligned
+   addresses at about the same speed as aligned addresses. This important to
+   know in zlib where the compiler converts a zmemcpy() between memory and a
+   variable in the code into a single load or store instruction. Define
+   Z_UNALIGNED_SLOW if it is noticably slower, e.g. the processor traps
+   unaligned accesses to simulate them, like many RISC-V processors or early
+   ARM. If neither is defined, it is not known. inffast.c uses this to choose
+   its decoding loop. 32-bit ARM is considered fast when the compiler says so
+   (__ARM_FEATURE_UNALIGNED, ARMv6 and later), and RISC-V when the compiler
+   says so (__riscv_misaligned_fast, as with -mno-strict-align, or a -mcpu for
+   a core with fast misaligned access). RISC-V hardware that traps misaligned
+   accesses and emulates them, makes inflate's "fast" loop many times slower,
+   so -mno-strict-align should be given only for hardware known to conform.
+   LoongArch is fast, except with clang before 17, which assembles unaligned
+   loads from bytes. MIPS is slow, since its unaligned loads are pairs of
+   instructions (lwl/lwr, ldl/ldr).
+
+   The builder can define either Z_UNALIGNED_FAST or Z_UNALIGNED_SLOW to
+   override what would be found here. */
+#if defined(Z_UNALIGNED_FAST) && defined(Z_UNALIGNED_SLOW)
+#  error Only one of Z_UNALIGNED_FAST and Z_UNALIGNED_SLOW can be defined
+#endif
+#if !defined(Z_UNALIGNED_FAST) && !defined(Z_UNALIGNED_SLOW)
+#  if defined(__x86_64__) || defined(_M_X64) || \
+      defined(__i386__) || defined(_M_IX86) || \
+      defined(__aarch64__) || defined(_M_ARM64) || \
+      defined(__ARM_FEATURE_UNALIGNED) || defined(_M_ARM) || \
+      defined(__powerpc__) || defined(__powerpc64__) || defined(_ARCH_PPC) || \
+      defined(__s390__) || defined(__s390x__) || \
+      (defined(__loongarch__) && \
+       !(defined(__clang__) && __clang_major__ < 17)) || \
+      defined(__riscv_misaligned_fast)
+#    define Z_UNALIGNED_FAST
+#  elif defined(__arm__) || \
+        defined(__riscv_misaligned_slow) || \
+        defined(__riscv_misaligned_avoid) || \
+        defined(__mips__) || defined(__mips) || \
+        defined(__sparc__) || defined(__sparc)
+#    define Z_UNALIGNED_SLOW
 #  endif
 #endif
 
 extern z_const char * const z_errmsg[10]; /* indexed by 2-zlib_error */
 /* (size given to avoid silly warnings with Visual C++) */
 
-#define ERR_MSG(err) z_errmsg[Z_NEED_DICT-(err)]
+#define ERR_MSG(err) z_errmsg[(err) < -6 || (err) > 2 ? 9 : 2 - (err)]
 
 #define ERR_RETURN(strm,err) \
   return (strm->msg = ERR_MSG(err), (err))
 /* To be used only when the state is known to be valid */
 
         /* common constants */
-
+#if MAX_WBITS < 9 || MAX_WBITS > 15
+#  error MAX_WBITS must be in 9..15
+#endif
 #ifndef DEF_WBITS
 #  define DEF_WBITS MAX_WBITS
 #endif
@@ -138,20 +235,11 @@ extern z_const char * const z_errmsg[10]; /* indexed by 2-zlib_error */
 #  endif
 #endif
 
-#if defined(MACOS) || defined(TARGET_OS_MAC)
+#if defined(MACOS)
 #  define OS_CODE  7
-#  ifndef Z_SOLO
-#    if defined(__MWERKS__) && __dest_os != __be_os && __dest_os != __win32_os
-#      include <unix.h> /* for fdopen */
-#    else
-#      ifndef fdopen
-#        define fdopen(fd,mode) NULL /* No fdopen() */
-#      endif
-#    endif
-#  endif
 #endif
 
-#ifdef __acorn
+#if defined(__acorn) || defined(__riscos)
 #  define OS_CODE 13
 #endif
 
@@ -171,18 +259,6 @@ extern z_const char * const z_errmsg[10]; /* indexed by 2-zlib_error */
 #  define OS_CODE 19
 #endif
 
-#if defined(_BEOS_) || defined(RISCOS)
-#  define fdopen(fd,mode) NULL /* No fdopen() */
-#endif
-
-#if (defined(_MSC_VER) && (_MSC_VER > 600)) && !defined __INTERIX
-#  if defined(_WIN32_WCE)
-#    define fdopen(fd,mode) NULL /* No fdopen() */
-#  else
-#    define fdopen(fd,type)  _fdopen(fd,type)
-#  endif
-#endif
-
 #if defined(__BORLANDC__) && !defined(MSDOS)
   #pragma warn -8004
   #pragma warn -8008
@@ -190,11 +266,10 @@ extern z_const char * const z_errmsg[10]; /* indexed by 2-zlib_error */
 #endif
 
 /* provide prototypes for these when building zlib without LFS */
-#if !defined(_WIN32) && \
-    (!defined(_LARGEFILE64_SOURCE) || _LFS64_LARGEFILE-0 == 0)
-    ZEXTERN uLong ZEXPORT adler32_combine64 OF((uLong, uLong, z_off_t));
-    ZEXTERN uLong ZEXPORT crc32_combine64 OF((uLong, uLong, z_off_t));
-    ZEXTERN uLong ZEXPORT crc32_combine_gen64 OF((z_off_t));
+#ifndef Z_LARGE64
+   ZEXTERN uLong ZEXPORT adler32_combine64(uLong, uLong, z_off64_t);
+   ZEXTERN uLong ZEXPORT crc32_combine64(uLong, uLong, z_off64_t);
+   ZEXTERN uLong ZEXPORT crc32_combine_gen64(z_off64_t);
 #endif
 
         /* common defaults */
@@ -233,16 +308,16 @@ extern z_const char * const z_errmsg[10]; /* indexed by 2-zlib_error */
 #    define zmemzero(dest, len) memset(dest, 0, len)
 #  endif
 #else
-   void ZLIB_INTERNAL zmemcpy OF((Bytef* dest, const Bytef* source, uInt len));
-   int ZLIB_INTERNAL zmemcmp OF((const Bytef* s1, const Bytef* s2, uInt len));
-   void ZLIB_INTERNAL zmemzero OF((Bytef* dest, uInt len));
+   void ZLIB_INTERNAL zmemcpy(void FAR *, const void FAR *, z_size_t);
+   int ZLIB_INTERNAL zmemcmp(const void FAR *, const void FAR *, z_size_t);
+   void ZLIB_INTERNAL zmemzero(void FAR *, z_size_t);
 #endif
 
 /* Diagnostic functions */
 #ifdef ZLIB_DEBUG
 #  include <stdio.h>
    extern int ZLIB_INTERNAL z_verbose;
-   extern void ZLIB_INTERNAL z_error OF((char *m));
+   extern void ZLIB_INTERNAL z_error(char *m);
 #  define Assert(cond,msg) {if(!(cond)) z_error(msg);}
 #  define Trace(x) {if (z_verbose>=0) fprintf x ;}
 #  define Tracev(x) {if (z_verbose>0) fprintf x ;}
@@ -259,9 +334,9 @@ extern z_const char * const z_errmsg[10]; /* indexed by 2-zlib_error */
 #endif
 
 #ifndef Z_SOLO
-   voidpf ZLIB_INTERNAL zcalloc OF((voidpf opaque, unsigned items,
-                                    unsigned size));
-   void ZLIB_INTERNAL zcfree  OF((voidpf opaque, voidpf ptr));
+   voidpf ZLIB_INTERNAL zcalloc(voidpf opaque, unsigned items,
+                                unsigned size);
+   void ZLIB_INTERNAL zcfree(voidpf opaque, voidpf ptr);
 #endif
 
 #define ZALLOC(strm, items, size) \
@@ -272,5 +347,80 @@ extern z_const char * const z_errmsg[10]; /* indexed by 2-zlib_error */
 /* Reverse the bytes in a 32-bit value */
 #define ZSWAP32(q) ((((q) >> 24) & 0xff) + (((q) >> 8) & 0xff00) + \
                     (((q) & 0xff00) << 8) + (((q) & 0xff) << 24))
+
+#ifdef Z_ONCE
+/*
+  Create a local z_once() function depending on the availability of atomics.
+ */
+
+/* Check for the availability of atomics. */
+#if defined(__STDC__) && __STDC_VERSION__ >= 201112L && \
+    !defined(__STDC_NO_ATOMICS__)
+
+#include <stdatomic.h>
+typedef struct {
+    atomic_flag begun;
+    atomic_int done;
+} z_once_t;
+#define Z_ONCE_INIT {ATOMIC_FLAG_INIT, 0}
+
+/*
+  Run the provided init() function exactly once, even if multiple threads
+  invoke once() at the same time. The state must be a once_t initialized with
+  Z_ONCE_INIT.
+ */
+local void z_once(z_once_t *state, void (*init)(void)) {
+    if (!atomic_load(&state->done)) {
+        if (atomic_flag_test_and_set(&state->begun))
+            while (!atomic_load(&state->done))
+                ;
+        else {
+            init();
+            atomic_store(&state->done, 1);
+        }
+    }
+}
+
+#else   /* no atomics */
+
+#if defined(__GNUC__) || defined(__clang__) || \
+    (defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L)
+#  warning zlib not thread-safe
+#else
+#  pragma message("zlib not thread-safe")
+#endif
+
+typedef struct z_once_s {
+    volatile int begun;
+    volatile int done;
+} z_once_t;
+#define Z_ONCE_INIT {0, 0}
+
+/* Test and set. Alas, not atomic, but tries to limit the period of
+   vulnerability. */
+local int test_and_set(int volatile *flag) {
+    int was;
+
+    was = *flag;
+    *flag = 1;
+    return was;
+}
+
+/* Run the provided init() function once. This is not thread-safe. */
+local void z_once(z_once_t *state, void (*init)(void)) {
+    if (!state->done) {
+        if (test_and_set(&state->begun))
+            while (!state->done)
+                ;
+        else {
+            init();
+            state->done = 1;
+        }
+    }
+}
+
+#endif /* ?atomics */
+
+#endif /* Z_ONCE */
 
 #endif /* ZUTIL_H */

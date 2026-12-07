@@ -1,4 +1,3 @@
-// clang-format off
 /* crc32.h -- tables for rapid CRC calculation
  * Generated automatically by crc32.c
  */
@@ -207,11 +206,11 @@ local const z_word_t FAR crc_big_table[] = {
 
 #endif
 
-#if N == 1
+#if N == 1 || NLOW == 1
 
 #if W == 8
 
-local const z_crc_t FAR crc_braid_table[][256] = {
+local const z_crc_t FAR crc_braid1_table[][256] = {
    {0x00000000, 0xccaa009e, 0x4225077d, 0x8e8f07e3, 0x844a0efa,
     0x48e00e64, 0xc66f0987, 0x0ac50919, 0xd3e51bb5, 0x1f4f1b2b,
     0x91c01cc8, 0x5d6a1c56, 0x57af154f, 0x9b0515d1, 0x158a1232,
@@ -629,7 +628,7 @@ local const z_crc_t FAR crc_braid_table[][256] = {
     0x5d681b02, 0x2a6f2b94, 0xb40bbe37, 0xc30c8ea1, 0x5a05df1b,
     0x2d02ef8d}};
 
-local const z_word_t FAR crc_braid_big_table[][256] = {
+local const z_word_t FAR crc_braid1_big_table[][256] = {
    {0x0000000000000000, 0x9630077700000000, 0x2c610eee00000000,
     0xba51099900000000, 0x19c46d0700000000, 0x8ff46a7000000000,
     0x35a563e900000000, 0xa395649e00000000, 0x3288db0e00000000,
@@ -1321,7 +1320,7 @@ local const z_word_t FAR crc_braid_big_table[][256] = {
 
 #else /* W == 4 */
 
-local const z_crc_t FAR crc_braid_table[][256] = {
+local const z_crc_t FAR crc_braid1_table[][256] = {
    {0x00000000, 0xb8bc6765, 0xaa09c88b, 0x12b5afee, 0x8f629757,
     0x37def032, 0x256b5fdc, 0x9dd738b9, 0xc5b428ef, 0x7d084f8a,
     0x6fbde064, 0xd7018701, 0x4ad6bfb8, 0xf26ad8dd, 0xe0df7733,
@@ -1531,7 +1530,7 @@ local const z_crc_t FAR crc_braid_table[][256] = {
     0x5d681b02, 0x2a6f2b94, 0xb40bbe37, 0xc30c8ea1, 0x5a05df1b,
     0x2d02ef8d}};
 
-local const z_word_t FAR crc_braid_big_table[][256] = {
+local const z_word_t FAR crc_braid1_big_table[][256] = {
    {0x00000000, 0x96300777, 0x2c610eee, 0xba510999, 0x19c46d07,
     0x8ff46a70, 0x35a563e9, 0xa395649e, 0x3288db0e, 0xa4b8dc79,
     0x1ee9d5e0, 0x88d9d297, 0x2b4cb609, 0xbd7cb17e, 0x072db8e7,
@@ -1745,11 +1744,11 @@ local const z_word_t FAR crc_braid_big_table[][256] = {
 
 #endif
 
-#if N == 2
+#if N == 2 || NLOW == 2
 
 #if W == 8
 
-local const z_crc_t FAR crc_braid_table[][256] = {
+local const z_crc_t FAR crc_braid2_table[][256] = {
    {0x00000000, 0xae689191, 0x87a02563, 0x29c8b4f2, 0xd4314c87,
     0x7a59dd16, 0x539169e4, 0xfdf9f875, 0x73139f4f, 0xdd7b0ede,
     0xf4b3ba2c, 0x5adb2bbd, 0xa722d3c8, 0x094a4259, 0x2082f6ab,
@@ -2167,7 +2166,7 @@ local const z_crc_t FAR crc_braid_table[][256] = {
     0x03d84904, 0x14a35d47, 0x70c2308e, 0x67b924cd, 0x5e341808,
     0x494f0c4b}};
 
-local const z_word_t FAR crc_braid_big_table[][256] = {
+local const z_word_t FAR crc_braid2_big_table[][256] = {
    {0x0000000000000000, 0x43147b1700000000, 0x8628f62e00000000,
     0xc53c8d3900000000, 0x0c51ec5d00000000, 0x4f45974a00000000,
     0x8a791a7300000000, 0xc96d616400000000, 0x18a2d8bb00000000,
@@ -2859,7 +2858,7 @@ local const z_word_t FAR crc_braid_big_table[][256] = {
 
 #else /* W == 4 */
 
-local const z_crc_t FAR crc_braid_table[][256] = {
+local const z_crc_t FAR crc_braid2_table[][256] = {
    {0x00000000, 0xccaa009e, 0x4225077d, 0x8e8f07e3, 0x844a0efa,
     0x48e00e64, 0xc66f0987, 0x0ac50919, 0xd3e51bb5, 0x1f4f1b2b,
     0x91c01cc8, 0x5d6a1c56, 0x57af154f, 0x9b0515d1, 0x158a1232,
@@ -3069,7 +3068,7 @@ local const z_crc_t FAR crc_braid_table[][256] = {
     0x028448fc, 0x3fe4614c, 0x8dc4bd5c, 0xb0a494ec, 0xf704ee3c,
     0xca64c78c}};
 
-local const z_word_t FAR crc_braid_big_table[][256] = {
+local const z_word_t FAR crc_braid2_big_table[][256] = {
    {0x00000000, 0xb029603d, 0x6053c07a, 0xd07aa047, 0xc0a680f5,
     0x708fe0c8, 0xa0f5408f, 0x10dc20b2, 0xc14b7030, 0x7162100d,
     0xa118b04a, 0x1131d077, 0x01edf0c5, 0xb1c490f8, 0x61be30bf,
@@ -3283,11 +3282,11 @@ local const z_word_t FAR crc_braid_big_table[][256] = {
 
 #endif
 
-#if N == 3
+#if N == 3 || NLOW == 3
 
 #if W == 8
 
-local const z_crc_t FAR crc_braid_table[][256] = {
+local const z_crc_t FAR crc_braid3_table[][256] = {
    {0x00000000, 0x81256527, 0xd93bcc0f, 0x581ea928, 0x69069e5f,
     0xe823fb78, 0xb03d5250, 0x31183777, 0xd20d3cbe, 0x53285999,
     0x0b36f0b1, 0x8a139596, 0xbb0ba2e1, 0x3a2ec7c6, 0x62306eee,
@@ -3705,7 +3704,7 @@ local const z_crc_t FAR crc_braid_table[][256] = {
     0xec14dac2, 0x6bb21181, 0x4b206dca, 0xcc86a689, 0x9f1cfd0d,
     0x18ba364e}};
 
-local const z_word_t FAR crc_braid_big_table[][256] = {
+local const z_word_t FAR crc_braid3_big_table[][256] = {
    {0x0000000000000000, 0x43cba68700000000, 0xc7903cd400000000,
     0x845b9a5300000000, 0xcf27087300000000, 0x8cecaef400000000,
     0x08b734a700000000, 0x4b7c922000000000, 0x9e4f10e600000000,
@@ -4397,7 +4396,7 @@ local const z_word_t FAR crc_braid_big_table[][256] = {
 
 #else /* W == 4 */
 
-local const z_crc_t FAR crc_braid_table[][256] = {
+local const z_crc_t FAR crc_braid3_table[][256] = {
    {0x00000000, 0x9ba54c6f, 0xec3b9e9f, 0x779ed2f0, 0x03063b7f,
     0x98a37710, 0xef3da5e0, 0x7498e98f, 0x060c76fe, 0x9da93a91,
     0xea37e861, 0x7192a40e, 0x050a4d81, 0x9eaf01ee, 0xe931d31e,
@@ -4607,7 +4606,7 @@ local const z_crc_t FAR crc_braid_table[][256] = {
     0x03d84904, 0x14a35d47, 0x70c2308e, 0x67b924cd, 0x5e341808,
     0x494f0c4b}};
 
-local const z_word_t FAR crc_braid_big_table[][256] = {
+local const z_word_t FAR crc_braid3_big_table[][256] = {
    {0x00000000, 0x43147b17, 0x8628f62e, 0xc53c8d39, 0x0c51ec5d,
     0x4f45974a, 0x8a791a73, 0xc96d6164, 0x18a2d8bb, 0x5bb6a3ac,
     0x9e8a2e95, 0xdd9e5582, 0x14f334e6, 0x57e74ff1, 0x92dbc2c8,
@@ -4821,11 +4820,11 @@ local const z_word_t FAR crc_braid_big_table[][256] = {
 
 #endif
 
-#if N == 4
+#if N == 4 || NLOW == 4
 
 #if W == 8
 
-local const z_crc_t FAR crc_braid_table[][256] = {
+local const z_crc_t FAR crc_braid4_table[][256] = {
    {0x00000000, 0xf1da05aa, 0x38c50d15, 0xc91f08bf, 0x718a1a2a,
     0x80501f80, 0x494f173f, 0xb8951295, 0xe3143454, 0x12ce31fe,
     0xdbd13941, 0x2a0b3ceb, 0x929e2e7e, 0x63442bd4, 0xaa5b236b,
@@ -5243,7 +5242,7 @@ local const z_crc_t FAR crc_braid_table[][256] = {
     0x42537612, 0xe7d8e61c, 0x29881ab4, 0x8c038aba, 0xb9ee3ce9,
     0x1c65ace7}};
 
-local const z_word_t FAR crc_braid_big_table[][256] = {
+local const z_word_t FAR crc_braid4_big_table[][256] = {
    {0x0000000000000000, 0x0e908ba500000000, 0x5d26669000000000,
     0x53b6ed3500000000, 0xfb4abdfb00000000, 0xf5da365e00000000,
     0xa66cdb6b00000000, 0xa8fc50ce00000000, 0xb7930b2c00000000,
@@ -5935,7 +5934,7 @@ local const z_word_t FAR crc_braid_big_table[][256] = {
 
 #else /* W == 4 */
 
-local const z_crc_t FAR crc_braid_table[][256] = {
+local const z_crc_t FAR crc_braid4_table[][256] = {
    {0x00000000, 0xae689191, 0x87a02563, 0x29c8b4f2, 0xd4314c87,
     0x7a59dd16, 0x539169e4, 0xfdf9f875, 0x73139f4f, 0xdd7b0ede,
     0xf4b3ba2c, 0x5adb2bbd, 0xa722d3c8, 0x094a4259, 0x2082f6ab,
@@ -6145,7 +6144,7 @@ local const z_crc_t FAR crc_braid_table[][256] = {
     0x20c13fb5, 0xfd57e630, 0x8024e068, 0x5db239ed, 0xe0785523,
     0x3dee8ca6}};
 
-local const z_word_t FAR crc_braid_big_table[][256] = {
+local const z_word_t FAR crc_braid4_big_table[][256] = {
    {0x00000000, 0x85d996dd, 0x4bb55c60, 0xce6ccabd, 0x966ab9c0,
     0x13b32f1d, 0xdddfe5a0, 0x5806737d, 0x6dd3035a, 0xe80a9587,
     0x26665f3a, 0xa3bfc9e7, 0xfbb9ba9a, 0x7e602c47, 0xb00ce6fa,
@@ -6359,11 +6358,11 @@ local const z_word_t FAR crc_braid_big_table[][256] = {
 
 #endif
 
-#if N == 5
+#if N == 5 || NLOW == 5
 
 #if W == 8
 
-local const z_crc_t FAR crc_braid_table[][256] = {
+local const z_crc_t FAR crc_braid5_table[][256] = {
    {0x00000000, 0xaf449247, 0x85f822cf, 0x2abcb088, 0xd08143df,
     0x7fc5d198, 0x55796110, 0xfa3df357, 0x7a7381ff, 0xd53713b8,
     0xff8ba330, 0x50cf3177, 0xaaf2c220, 0x05b65067, 0x2f0ae0ef,
@@ -6781,7 +6780,7 @@ local const z_crc_t FAR crc_braid_table[][256] = {
     0x190fa237, 0x2ffd32c4, 0xaf20c01d, 0x99d250ee, 0xc2c5e1fb,
     0xf4377108}};
 
-local const z_word_t FAR crc_braid_big_table[][256] = {
+local const z_word_t FAR crc_braid5_big_table[][256] = {
    {0x0000000000000000, 0xf390f23600000000, 0xe621e56d00000000,
     0x15b1175b00000000, 0xcc43cadb00000000, 0x3fd338ed00000000,
     0x2a622fb600000000, 0xd9f2dd8000000000, 0xd981e56c00000000,
@@ -7473,7 +7472,7 @@ local const z_word_t FAR crc_braid_big_table[][256] = {
 
 #else /* W == 4 */
 
-local const z_crc_t FAR crc_braid_table[][256] = {
+local const z_crc_t FAR crc_braid5_table[][256] = {
    {0x00000000, 0x65673b46, 0xcace768c, 0xafa94dca, 0x4eedeb59,
     0x2b8ad01f, 0x84239dd5, 0xe144a693, 0x9ddbd6b2, 0xf8bcedf4,
     0x5715a03e, 0x32729b78, 0xd3363deb, 0xb65106ad, 0x19f84b67,
@@ -7683,7 +7682,7 @@ local const z_crc_t FAR crc_braid_table[][256] = {
     0xec14dac2, 0x6bb21181, 0x4b206dca, 0xcc86a689, 0x9f1cfd0d,
     0x18ba364e}};
 
-local const z_word_t FAR crc_braid_big_table[][256] = {
+local const z_word_t FAR crc_braid5_big_table[][256] = {
    {0x00000000, 0x43cba687, 0xc7903cd4, 0x845b9a53, 0xcf270873,
     0x8cecaef4, 0x08b734a7, 0x4b7c9220, 0x9e4f10e6, 0xdd84b661,
     0x59df2c32, 0x1a148ab5, 0x51681895, 0x12a3be12, 0x96f82441,
@@ -7897,11 +7896,11 @@ local const z_word_t FAR crc_braid_big_table[][256] = {
 
 #endif
 
-#if N == 6
+#if N == 6 || NLOW == 6
 
 #if W == 8
 
-local const z_crc_t FAR crc_braid_table[][256] = {
+local const z_crc_t FAR crc_braid6_table[][256] = {
    {0x00000000, 0x3db1ecdc, 0x7b63d9b8, 0x46d23564, 0xf6c7b370,
     0xcb765fac, 0x8da46ac8, 0xb0158614, 0x36fe60a1, 0x0b4f8c7d,
     0x4d9db919, 0x702c55c5, 0xc039d3d1, 0xfd883f0d, 0xbb5a0a69,
@@ -8319,7 +8318,7 @@ local const z_crc_t FAR crc_braid_table[][256] = {
     0xc39adf05, 0x2b8d4fa4, 0xde78b600, 0x366f26a1, 0xd5269103,
     0x3d3101a2}};
 
-local const z_word_t FAR crc_braid_big_table[][256] = {
+local const z_word_t FAR crc_braid6_big_table[][256] = {
    {0x0000000000000000, 0xa19017e800000000, 0x03275e0b00000000,
     0xa2b749e300000000, 0x064ebc1600000000, 0xa7deabfe00000000,
     0x0569e21d00000000, 0xa4f9f5f500000000, 0x0c9c782d00000000,
@@ -9011,7 +9010,7 @@ local const z_word_t FAR crc_braid_big_table[][256] = {
 
 #else /* W == 4 */
 
-local const z_crc_t FAR crc_braid_table[][256] = {
+local const z_crc_t FAR crc_braid6_table[][256] = {
    {0x00000000, 0x81256527, 0xd93bcc0f, 0x581ea928, 0x69069e5f,
     0xe823fb78, 0xb03d5250, 0x31183777, 0xd20d3cbe, 0x53285999,
     0x0b36f0b1, 0x8a139596, 0xbb0ba2e1, 0x3a2ec7c6, 0x62306eee,
@@ -9221,7 +9220,7 @@ local const z_crc_t FAR crc_braid_table[][256] = {
     0xdb48ef6d, 0x44926cf3, 0x2d75eaab, 0xb2af6935, 0xc9b1ebd6,
     0x566b6848}};
 
-local const z_word_t FAR crc_braid_big_table[][256] = {
+local const z_word_t FAR crc_braid6_big_table[][256] = {
    {0x00000000, 0x9e83da9f, 0x7d01c4e4, 0xe3821e7b, 0xbb04f912,
     0x2587238d, 0xc6053df6, 0x5886e769, 0x7609f225, 0xe88a28ba,
     0x0b0836c1, 0x958bec5e, 0xcd0d0b37, 0x538ed1a8, 0xb00ccfd3,
@@ -9445,3 +9444,107 @@ local const z_crc_t FAR x2n_table[] = {
     0x9fec022a, 0x6c8dedc4, 0x15d6874d, 0x5fde7a4e, 0xbad90e37,
     0x2e4e5eef, 0x4eaba214, 0xa8a472c0, 0x429a969e, 0x148d302a,
     0xc40ba6d0, 0xc4e22c3c};
+
+#ifdef ARMCRC32_SOFT
+
+local const Z_U8 FAR batch_t[][2][16] = {
+   {{0x0000000000000000, 0x000000001ec34ef1, 0x000000003d869de2,
+    0x000000002345d313, 0x000000007b0d3bc4, 0x0000000065ce7535,
+    0x00000000468ba626, 0x000000005848e8d7, 0x00000000f61a7788,
+    0x00000000e8d93979, 0x00000000cb9cea6a, 0x00000000d55fa49b,
+    0x000000008d174c4c, 0x0000000093d402bd, 0x00000000b091d1ae,
+    0x00000000ae529f5f},
+    {0x0000000000000000, 0x00000000b80a6da9, 0x000000017014db52,
+    0x00000001c81eb6fb, 0x00000002e029b6a4, 0x000000025823db0d,
+    0x00000003903d6df6, 0x000000032837005f, 0x00000005c0536d48,
+    0x00000005785900e1, 0x00000004b047b61a, 0x00000004084ddbb3,
+    0x00000007207adbec, 0x000000079870b645, 0x00000006506e00be,
+    0x00000006e8646d17}},
+   {{0x0000000000000000, 0x000000001bee170a, 0x0000000037dc2e14,
+    0x000000002c32391e, 0x000000006fb85c28, 0x0000000074564b22,
+    0x000000005864723c, 0x00000000438a6536, 0x00000000df70b850,
+    0x00000000c49eaf5a, 0x00000000e8ac9644, 0x00000000f342814e,
+    0x00000000b0c8e478, 0x00000000ab26f372, 0x000000008714ca6c,
+    0x000000009cfadd66},
+    {0x0000000000000000, 0x00000000167fe3c0, 0x000000002cffc780,
+    0x000000003a802440, 0x0000000059ff8f00, 0x000000004f806cc0,
+    0x0000000075004880, 0x00000000637fab40, 0x00000000b3ff1e00,
+    0x00000000a580fdc0, 0x000000009f00d980, 0x00000000897f3a40,
+    0x00000000ea009100, 0x00000000fc7f72c0, 0x00000000c6ff5680,
+    0x00000000d080b540}},
+   {{0x0000000000000000, 0x00000000e82fcd6b, 0x00000001d05f9ad6,
+    0x00000001387057bd, 0x00000003a0bf35ac, 0x000000034890f8c7,
+    0x0000000270e0af7a, 0x0000000298cf6211, 0x00000007417e6b58,
+    0x00000007a951a633, 0x000000069121f18e, 0x00000006790e3ce5,
+    0x00000004e1c15ef4, 0x0000000409ee939f, 0x00000005319ec422,
+    0x00000005d9b10949},
+    {0x0000000000000000, 0x000000006a88ed69, 0x00000000d511dad2,
+    0x00000000bf9937bb, 0x00000001aa23b5a4, 0x00000001c0ab58cd,
+    0x000000017f326f76, 0x0000000115ba821f, 0x0000000354476b48,
+    0x000000033ecf8621, 0x000000038156b19a, 0x00000003ebde5cf3,
+    0x00000002fe64deec, 0x0000000294ec3385, 0x000000022b75043e,
+    0x0000000241fde957}},
+   {{0x0000000000000000, 0x0000000030050de5, 0x00000000600a1bca,
+    0x00000000500f162f, 0x00000000c0143794, 0x00000000f0113a71,
+    0x00000000a01e2c5e, 0x00000000901b21bb, 0x0000000180286f28,
+    0x00000001b02d62cd, 0x00000001e02274e2, 0x00000001d0277907,
+    0x00000001403c58bc, 0x0000000170395559, 0x0000000120364376,
+    0x0000000110334e93},
+    {0x0000000000000000, 0x000000003896e336, 0x00000000712dc66c,
+    0x0000000049bb255a, 0x00000000e25b8cd8, 0x00000000dacd6fee,
+    0x0000000093764ab4, 0x00000000abe0a982, 0x00000001c4b719b0,
+    0x00000001fc21fa86, 0x00000001b59adfdc, 0x000000018d0c3cea,
+    0x0000000126ec9568, 0x000000011e7a765e, 0x0000000157c15304,
+    0x000000016f57b032}},
+   {{0x0000000000000000, 0x00000000ca6a5e14, 0x0000000194d4bc28,
+    0x000000015ebee23c, 0x0000000329a97850, 0x00000003e3c32644,
+    0x00000002bd7dc478, 0x0000000277179a6c, 0x000000065352f0a0,
+    0x000000069938aeb4, 0x00000007c7864c88, 0x000000070dec129c,
+    0x000000057afb88f0, 0x00000005b091d6e4, 0x00000004ee2f34d8,
+    0x0000000424456acc},
+    {0x0000000000000000, 0x00000000e074d17f, 0x00000001c0e9a2fe,
+    0x00000001209d7381, 0x0000000381d345fc, 0x0000000361a79483,
+    0x00000002413ae702, 0x00000002a14e367d, 0x0000000703a68bf8,
+    0x00000007e3d25a87, 0x00000006c34f2906, 0x00000006233bf879,
+    0x000000048275ce04, 0x0000000462011f7b, 0x00000005429c6cfa,
+    0x00000005a2e8bd85}},
+   {{0x0000000000000000, 0x00000000357b9517, 0x000000006af72a2e,
+    0x000000005f8cbf39, 0x00000000d5ee545c, 0x00000000e095c14b,
+    0x00000000bf197e72, 0x000000008a62eb65, 0x00000001abdca8b8,
+    0x000000019ea73daf, 0x00000001c12b8296, 0x00000001f4501781,
+    0x000000017e32fce4, 0x000000014b4969f3, 0x0000000114c5d6ca,
+    0x0000000121be43dd},
+    {0x0000000000000000, 0x00000000aaa18a37, 0x000000015543146e,
+    0x00000001ffe29e59, 0x00000002aa8628dc, 0x000000020027a2eb,
+    0x00000003ffc53cb2, 0x000000035564b685, 0x00000005550c51b8,
+    0x00000005ffaddb8f, 0x00000004004f45d6, 0x00000004aaeecfe1,
+    0x00000007ff8a7964, 0x00000007552bf353, 0x00000006aac96d0a,
+    0x000000060068e73d}},
+   {{0x0000000000000000, 0x000000006d40f445, 0x00000000da81e88a,
+    0x00000000b7c11ccf, 0x00000001b503d114, 0x00000001d8432551,
+    0x000000016f82399e, 0x0000000102c2cddb, 0x000000036a07a228,
+    0x000000030747566d, 0x00000003b0864aa2, 0x00000003ddc6bee7,
+    0x00000002df04733c, 0x00000002b2448779, 0x0000000205859bb6,
+    0x0000000268c56ff3},
+    {0x0000000000000000, 0x0000000081b6f443, 0x00000001036de886,
+    0x0000000182db1cc5, 0x0000000206dbd10c, 0x00000002876d254f,
+    0x0000000305b6398a, 0x000000038400cdc9, 0x000000040db7a218,
+    0x000000048c01565b, 0x000000050eda4a9e, 0x000000058f6cbedd,
+    0x000000060b6c7314, 0x000000068ada8757, 0x0000000708019b92,
+    0x0000000789b76fd1}}};
+
+#endif
+
+#ifdef ARMPMULL
+
+local const z_crc_t FAR batch_k[][2] = {
+    {0x1ec34ef1, 0xb80a6da9},
+    {0x1bee170a, 0x167fe3c0},
+    {0xe82fcd6b, 0x6a88ed69},
+    {0x30050de5, 0x3896e336},
+    {0xca6a5e14, 0xe074d17f},
+    {0x357b9517, 0xaaa18a37},
+    {0x6d40f445, 0x81b6f443}
+};
+
+#endif
