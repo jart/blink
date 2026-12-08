@@ -216,10 +216,12 @@ struct MachineFpu {
   i64 dp;
 };
 
+// page counters, which are atomic because HandlePageFault() commits
+// reserved pages lazily, from any thread, without holding mmap_lock
 struct MachineMemstat {
-  long tables;
-  long reserved;
-  long committed;
+  _Atomic(long) tables;
+  _Atomic(long) reserved;
+  _Atomic(long) committed;
 };
 
 // Segment descriptor cache
@@ -340,6 +342,7 @@ struct JitPath {
   int elements;
   u64 skew;
   i64 start;
+  i64 page2;  // next page, if last op of path straddles page boundary
   struct JitBlock *jb;
 };
 
@@ -422,7 +425,8 @@ struct Machine {               //
   };  //
   struct MachineFpu fpu;                 // FLOATING-POINT REGISTER FILE
   u32 mxcsr;                             // SIMD status control register
-  pthread_t thread;                      // POSIX thread of this machine
+  pthread_t thread;                      // [machines_lock] POSIX thread
+  bool hasthread;                        // [machines_lock] thread is valid
   struct FreeList freelist;              // to make system calls simpler
   struct PageLocks pagelocks;            // track page table entry locks
   struct JitPath path;                   // under construction jit route
@@ -770,10 +774,12 @@ bool AddPath(P);
 void FlushSkew(P);
 bool CreatePath(P);
 void CompletePath(P);
+void CompletePathIndirect(P);
+void AppendJitDispatch(P);
 void AddPath_EndOp(P);
 bool FuseBranchTest(P);
 void AddPath_StartOp(P);
-void Connect(P, u64, bool);
+void Connect(P, u64);
 long GetPrologueSize(void);
 bool FuseBranchCmp(P, bool);
 i64 GetIp(struct Machine *);

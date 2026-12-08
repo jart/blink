@@ -547,6 +547,35 @@ static void InitPaths(struct System *s) {
 #endif
 }
 
+// Generates code that returns to the main interpreter loop if another
+// thread or signal handler wants this thread's attention. Jit paths jump
+// directly into each other past the prologue, i.e. to this check, which
+// lets loops run entirely within generated code while staying sensitive
+// to asynchronous events. This is the same thing QEMU does at the start
+// of each translation block. It's safe because guest state is synced at
+// every point where we jump to another path, since those points can all
+// fall back into the interpreter loop too.
+static void AppendAttentionCheck(struct Machine *m) {
+#ifdef HAVE_JIT
+#if defined(__x86_64__)
+  _Static_assert(offsetof(struct Machine, attention) < 128, "");
+  u8 code[] = {
+      0x80, 0173, offsetof(struct Machine, attention), 0,  // cmpb $0,att(%rbx)
+      0x74, 0x05,                                          // je   +5
+  };
+#elif defined(__aarch64__)
+  _Static_assert(offsetof(struct Machine, attention) < 4096, "");
+  u32 code[] = {
+      0x39400000 | offsetof(struct Machine, attention) << 10 | kJitSav0 << 5 |
+          16,                          // ldrb w16,[x19,#att]
+      0x34000000 | (8 / 4) << 5 | 16,  // cbz  w16,+8
+  };
+#endif
+  AppendJit(m->path.jb, code, sizeof(code));
+  AppendJitJump(m->path.jb, (void *)m->system->ender);
+#endif
+}
+
 bool CreatePath(P) {
 #ifdef HAVE_JIT
   bool res;
@@ -565,6 +594,7 @@ bool CreatePath(P) {
       jpc = (uintptr_t)m->path.jb->addr + m->path.jb->index;
       (void)jpc;
       AppendJit(m->path.jb, kEnter, sizeof(kEnter));
+      AppendAttentionCheck(m);
 #if LOG_JIX
       Jitter(A,
              "a1i"  // arg1 = ip
@@ -576,6 +606,7 @@ bool CreatePath(P) {
       WriteCod("\nJit_%" PRIx64 "_%" PRIx64 ":\n", pc, jpc);
       FlushCod(m->path.jb);
       m->path.start = pc;
+      m->path.page2 = 0;
       m->path.elements = 0;
       res = true;
     } else {
@@ -588,6 +619,46 @@ bool CreatePath(P) {
 #else
   return false;
 #endif
+}
+
+#ifdef HAVE_JIT
+// called by generated code to find the jit path for m->ip at runtime
+static uintptr_t LookupJitPath(struct Machine *m) {
+  uintptr_t f;
+  if (!IsJitDisabled(&m->system->jit) &&
+      (f = GetJitHook(&m->system->jit, m->ip)) &&
+      f != (uintptr_t)JitlessDispatch) {
+    return f + GetPrologueSize();
+  }
+  return m->system->ender;
+}
+#endif
+
+// generates code that jumps to the jit path for m->ip, if one exists, or
+// otherwise returns to the main interpreter loop. this lets indirect
+// branches (e.g. mispredicted returns) avoid leaving generated code. it
+// is the same idea as QEMU's lookup_and_goto_ptr.
+void AppendJitDispatch(P) {
+#ifdef HAVE_JIT
+  AppendJitMovReg(m->path.jb, kJitArg0, kJitSav0);
+  AppendJitCall(m->path.jb, (void *)LookupJitPath);
+#if defined(__x86_64__)
+  AppendJit(m->path.jb, kAmdJmpAx, 2);  // jmp *%rax
+#elif defined(__aarch64__)
+  u32 code[] = {
+      0xd61f0000 | kJitRes0 << 5,  // br x0
+  };
+  AppendJit(m->path.jb, code, sizeof(code));
+#endif
+#endif
+}
+
+// ends path after indirect branch whose target is only known at runtime
+void CompletePathIndirect(P) {
+  unassert(IsMakingPath(m));
+  FlushSkew(A);
+  AppendJitDispatch(A);
+  FinishPath(m);
 }
 
 void CompletePath(P) {
@@ -605,6 +676,11 @@ void FinishPath(struct Machine *m) {
   STATISTIC(path_longest = MAX(path_longest, m->path.elements));
   STATISTIC(AVERAGE(path_average_elements, m->path.elements));
   STATISTIC(AVERAGE(path_average_bytes, m->path.jb->index - m->path.jb->start));
+  if (m->path.page2 &&
+      !RecordJitPageDependency(&m->system->jit, m->path.start, m->path.page2)) {
+    AbandonPath(m);
+    return;
+  }
   if (FinishJit(&m->system->jit, m->path.jb)) {
     STATISTIC(++path_count);
     JIP_LOGF("staged path to %" PRIx64, m->path.start);

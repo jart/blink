@@ -244,9 +244,9 @@ struct System *NewSystem(struct XedMachineMode mode) {
   memset(s, 0, sizeof(*s));
   s->mode = mode;
   if (s->mode.omode == XED_MODE_REAL) {
-    u8 *real =
-        Mmap(NULL, ROUNDUP(kRealSize, FLAG_pagesize), PROT_READ | PROT_WRITE,
-             MAP_PRIVATE | MAP_ANONYMOUS_, -1, 0, "real");
+    u8 *real = (u8 *)Mmap(NULL, ROUNDUP(kRealSize, FLAG_pagesize),
+                          PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS_,
+                          -1, 0, "real");
     if (!real) {
       free(s);
       enomem();
@@ -334,7 +334,9 @@ StartOver:
                  m->tid);
         atomic_store_explicit(&m->killed, true, memory_order_release);
         atomic_store_explicit(&m->attention, true, memory_order_release);
-        if (t < 10) {
+        if (!m->hasthread) {
+          // thread hasn't been created yet; it'll see m->killed
+        } else if (t < 10) {
           pthread_kill(m->thread, SIGSYS);
         } else {
           LOGF("kill9'd thread after 10 tries");
@@ -423,7 +425,9 @@ struct Machine *NewMachine(struct System *system, struct Machine *parent) {
   m->oplen = 0;
   m->system = system;
   m->mode = system->mode;
+  // a spawned machine doesn't have a thread until SysSpawn() makes it
   m->thread = pthread_self();
+  m->hasthread = !parent;
   Write32(m->sigaltstack.flags, SS_DISABLE_LINUX);
   if (parent) {
     m->tid = (system->next_tid++ & (kMaxThreadIds - 1)) + kMinThreadId;
@@ -1010,7 +1014,7 @@ i64 ReserveVirtual(struct System *s, i64 virt, i64 size, u64 flags, int fd,
             }
             mugflags = (shared ? MAP_SHARED : MAP_PRIVATE) |
                        (fd == -1 ? MAP_ANONYMOUS_ : 0);
-            mug = AllocateBig(mugsize, sysprot, mugflags, fd, mugoff);
+            mug = (u8 *)AllocateBig(mugsize, sysprot, mugflags, fd, mugoff);
             if (!mug) {
               ERRF("mmap(virt=%" PRIx64
                    ", size=%ld, flags=%#x, fd=%d, offset=%#" PRIx64

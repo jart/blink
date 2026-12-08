@@ -10,9 +10,9 @@
 #include "blink/types.h"
 
 #define kJitFit          1000
-#define kJitDepth        16
 #define kJitAlign        16
-#define kJitJumpTries    16
+#define kJitJumpBuckets  4096
+#define kJitMaxJumps     262144
 #define kJitBlockSize    262144
 #define kJitMemorySize   32505856
 #define kJitRetireQueue  (int)(kJitMemorySize / kJitBlockSize * .10)
@@ -148,7 +148,6 @@ struct JitEdges {
 struct JitJump {
   u8 *code;
   u64 virt;
-  int tries;
   int addend;
   struct Dll elem;
 };
@@ -213,7 +212,8 @@ struct Jit {
   struct JitFreeds freeds;
   struct Dll *agedblocks;
   struct Dll *blocks;
-  struct Dll *jumps;
+  long jumpcount;
+  struct Dll *jumps[kJitJumpBuckets];
   struct Dll *freejumps;
   struct Dll *pages;
   pthread_mutex_t_ lock;
@@ -248,6 +248,7 @@ bool AppendJitSetReg(struct JitBlock *, int, u64);
 bool AppendJitMovReg(struct JitBlock *, int, int);
 bool FinishJit(struct Jit *, struct JitBlock *);
 bool RecordJitJump(struct JitBlock *, u64, int);
+bool RecordJitPageDependency(struct Jit *, i64, i64);
 bool RecordJitEdge(struct Jit *, i64, i64);
 uintptr_t GetJitHook(struct Jit *, u64);
 int ResetJitPage(struct Jit *, i64);

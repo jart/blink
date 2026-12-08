@@ -272,6 +272,23 @@ static struct JitJump *NewJitJump(struct Dll **freejumps) {
   return jj;
 }
 
+// moves every pending jump fixup to the freelist
+// @assume jit->lock
+static void ClearJitJumps(struct Jit *jit) {
+  int i;
+  if (!jit->jumpcount)
+    return;
+  for (i = 0; i < kJitJumpBuckets; ++i) {
+    dll_make_first(&jit->freejumps, jit->jumps[i]);
+    jit->jumps[i] = 0;
+  }
+  jit->jumpcount = 0;
+}
+
+static struct Dll **GetJitJumpBucket(struct Jit *jit, u64 virt) {
+  return jit->jumps + ((virt * 0x9e3779b97f4a7c15ull) >> 52) % kJitJumpBuckets;
+}
+
 static struct JitPage *NewJitPage(void) {
   struct JitPage *jj;
   if ((jj = (struct JitPage *)Calloc(1, sizeof(struct JitPage)))) {
@@ -592,27 +609,6 @@ static void ClearEdges(struct JitEdges *edges) {
   edges->i = 0;
 }
 
-static bool IsCyclic(struct JitEdges *edges, i64 V[kJitDepth], int d, i64 dst) {
-  int i, s;
-  if (d == kJitDepth) {
-    return true;
-  }
-  for (i = 0; i < d; ++i) {
-    if (dst == V[i]) {
-      return true;
-    }
-  }
-  V[d++] = dst;
-  if (edges->dst[(s = GetEdge(edges, dst))]) {
-    for (i = 0; i < edges->dst[s]->i; ++i) {
-      if (IsCyclic(edges, V, d, edges->dst[s]->p[i])) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 static inline uintptr_t DecodeJitFunc(int func) {
   unassert(func);
   return (intptr_t)IMAGE_END + func;
@@ -828,7 +824,7 @@ int DestroyJit(struct Jit *jit) {
     dll_remove(&jit->blocks, e);
     ReleaseJitBlock(JITBLOCK_CONTAINER(e));
   }
-  dll_make_first(&jit->freejumps, jit->jumps);
+  ClearJitJumps(jit);
   for (e = dll_first(jit->freejumps); e; e = e2) {
     e2 = dll_next(jit->freejumps, e);
     FreeJitJump(JITJUMP_CONTAINER(e));
@@ -1171,16 +1167,14 @@ uintptr_t GetJitHook(struct Jit *jit, u64 virt) {
   return res;
 }
 
-// removes hook and edges for jit path and all paths that depend on it
+// removes hook for jit path from hash table
 // @assume jit->lock
-static void DeleteJitPath(struct Jit *jit, i64 virt) {
-  i64 dep;
+static void DeleteJitHook(struct Jit *jit, i64 virt) {
+  int old;
   uintptr_t key;
-  int i, s, old;
   _Atomic(int) *funcs;
   _Atomic(uintptr_t) *virts;
   unsigned n, hash, spot, step;
-  // delete hook for this path from hash table
   hash = HASH(virt);
   for (spot = step = 0;; ++step) {
     n = atomic_load_explicit(&jit->hooks.n, memory_order_relaxed);
@@ -1190,10 +1184,10 @@ static void DeleteJitPath(struct Jit *jit, i64 virt) {
     if (!key)
       return;
     if ((i64)key == virt) {
-      JIT_LOGF("deleting jit hook for path starting at %#" PRIx64, virt);
       funcs = atomic_load_explicit(&jit->hooks.funcs, memory_order_relaxed);
       old = atomic_load_explicit(funcs + spot, memory_order_relaxed);
       if (old) {
+        JIT_LOGF("deleting jit hook for path starting at %#" PRIx64, virt);
         atomic_store_explicit(funcs + spot, 0, memory_order_release);
         if (old == jit->staging) {
           STATISTIC(--jit_hooks_staged);
@@ -1202,26 +1196,55 @@ static void DeleteJitPath(struct Jit *jit, i64 virt) {
           STATISTIC(++jit_hooks_deleted);
         }
       }
-      break;
+      return;
     }
-  }
-  // delete paths that point to this path
-  while (jit->redges.dst[(s = GetEdge(&jit->redges, virt))] &&
-         jit->redges.dst[s]->i) {
-    dep = jit->redges.dst[s]->p[jit->redges.dst[s]->i - 1];
-    JIT_LOGF("jit path %#" PRIx64 " depends on %#" PRIx64, dep, virt);
-    DeleteJitPath(jit, dep);
-  }
-  // delete edges associated with this path from bimap
-  if (jit->edges.dst[(s = GetEdge(&jit->edges, virt))]) {
-    for (i = jit->edges.dst[s]->i; i--;) {
-      RemoveEdge(&jit->redges, jit->edges.dst[s]->p[i], virt);
-    }
-    RemoveEdgesByIndex(&jit->edges, s);
   }
 }
 
+// removes hook and edges for jit path and all paths that depend on it
+//
+// jit paths are allowed to jump into each other cyclically, and chains
+// can get very long, so this uses a worklist rather than recursion. it
+// terminates because every path pushed consumes one reverse edge.
+//
 // @assume jit->lock
+static void DeleteJitPath(struct Jit *jit, i64 virt) {
+  int i, s;
+  i64 *work, *work2;
+  long n, cap;
+  struct JitInts *deps;
+  n = 0;
+  cap = 16;
+  unassert((work = (i64 *)Realloc(0, cap * sizeof(*work))));
+  work[n++] = virt;
+  while (n) {
+    virt = work[--n];
+    DeleteJitHook(jit, virt);
+    // forget edges leaving this path
+    if (jit->edges.dst[(s = GetEdge(&jit->edges, virt))]) {
+      for (i = jit->edges.dst[s]->i; i--;) {
+        RemoveEdge(&jit->redges, jit->edges.dst[s]->p[i], virt);
+      }
+      RemoveEdgesByIndex(&jit->edges, s);
+    }
+    // schedule deletion of paths that jump into this path
+    if ((deps = jit->redges.dst[(s = GetEdge(&jit->redges, virt))])) {
+      for (i = 0; i < deps->i; ++i) {
+        JIT_LOGF("jit path %#" PRIx64 " depends on %#" PRIx64, deps->p[i],
+                 virt);
+        if (n == cap) {
+          cap *= 2;
+          unassert((work2 = (i64 *)Realloc(work, cap * sizeof(*work))));
+          work = work2;
+        }
+        work[n++] = deps->p[i];
+      }
+      RemoveEdgesByIndex(&jit->redges, s);
+    }
+  }
+  Free(work);
+}
+
 static void ResetJitPageHooks(struct Jit *jit, i64 page) {
   i64 virt;
   unsigned i, boff;
@@ -1250,8 +1273,7 @@ static int ResetJitPageUnlocked(struct Jit *jit, i64 virt) {
   JIT_LOGF("resetting jit page %#" PRIx64, page);
   gen = BeginUpdate(&jit->pagegen);
   ResetJitPageHooks(jit, page);
-  dll_make_first(&jit->freejumps, jit->jumps);
-  jit->jumps = 0;
+  ClearJitJumps(jit);
   EndUpdate(&jit->pagegen, gen);
   return 0;
 }
@@ -1283,8 +1305,7 @@ static void ForceJitBlocksToRetire(struct Jit *jit) {
   struct JitBlock *jb;
   unsigned n, pgen, kgen;
   JIT_LOGF("retiring jit blocks to avoid oom");
-  dll_make_first(&jit->freejumps, jit->jumps);
-  jit->jumps = 0;
+  ClearJitJumps(jit);
   pgen = BeginUpdate(&jit->pagegen);
   for (e = dll_first(jit->agedblocks); e; e = e2) {
     e2 = dll_next(jit->agedblocks, e);
@@ -1441,23 +1462,22 @@ inline bool AppendJit(struct JitBlock *jb, const void *data, long size) {
   }
 }
 
-static struct Dll *GetJitJumps(struct Jit *jit, struct JitBlock *jb, u64 virt) {
+// removes pending jump fixups whose destination is `virt`
+static struct Dll *GetJitJumps(struct Jit *jit, u64 virt) {
   struct JitJump *jj;
-  struct Dll *res, *rem, *e, *e2;
+  struct Dll *res, *e, *e2, **bucket;
   LockJit(jit);
-  for (rem = res = 0, e = dll_first(jit->jumps); e; e = e2) {
-    e2 = dll_next(jit->jumps, e);
+  bucket = GetJitJumpBucket(jit, virt);
+  for (res = 0, e = dll_first(*bucket); e; e = e2) {
+    e2 = dll_next(*bucket, e);
     jj = JITJUMP_CONTAINER(e);
     if (jj->virt == virt) {
-      dll_remove(&jit->jumps, e);
+      dll_remove(bucket, e);
       dll_make_first(&res, e);
-    } else if (++jj->tries == kJitJumpTries) {
-      dll_remove(&jit->jumps, e);
-      dll_make_first(&rem, e);
+      --jit->jumpcount;
     }
   }
   UnlockJit(jit);
-  dll_make_first(&jb->freejumps, rem);
   return res;
 }
 
@@ -1500,7 +1520,7 @@ static bool UpdateJitHook(struct Jit *jit, struct JitBlock *jb, u64 virt,
                           uintptr_t funcaddr) {
   struct Dll *jumps;
   unassert(funcaddr);
-  jumps = GetJitJumps(jit, jb, virt);
+  jumps = GetJitJumps(jit, virt);
   if (SetJitHook(jit, virt, jit->staging, funcaddr)) {
     FixupJitJumps(jb, jumps, funcaddr);
     return true;
@@ -1519,6 +1539,7 @@ static void AbandonJitHook(struct Jit *jit, u64 virt) {
 // mprotects jit memory if a system page worth of code was generated
 // @assume jit->lock
 int CommitJit_(struct Jit *jit, struct JitBlock *jb) {
+  int i;
   u8 *addr;
   size_t size;
   int count = 0;
@@ -1536,12 +1557,18 @@ int CommitJit_(struct Jit *jit, struct JitBlock *jb) {
              size / 1024);
     // abandon fixups pointing into the block being protected
     LockJit(jit);
-    for (rem = 0, e = dll_first(jit->jumps); e; e = e2) {
-      e2 = dll_next(jit->jumps, e);
-      jj = JITJUMP_CONTAINER(e);
-      if (MAX(jj->code, addr) < MIN(jj->code + 5, addr + size)) {
-        dll_remove(&jit->jumps, e);
-        dll_make_first(&rem, e);
+    rem = 0;
+    if (jit->jumpcount) {
+      for (i = 0; i < kJitJumpBuckets; ++i) {
+        for (e = dll_first(jit->jumps[i]); e; e = e2) {
+          e2 = dll_next(jit->jumps[i], e);
+          jj = JITJUMP_CONTAINER(e);
+          if (MAX(jj->code, addr) < MIN(jj->code + 5, addr + size)) {
+            dll_remove(jit->jumps + i, e);
+            dll_make_first(&rem, e);
+            --jit->jumpcount;
+          }
+        }
       }
     }
     UnlockJit(jit);
@@ -1594,10 +1621,20 @@ void ReinsertJitBlock_(struct Jit *jit, struct JitBlock *jb) {
 
 // append our list of code fixups to jit system which may apply it later
 static void CommitJitJumps(struct Jit *jit, struct JitBlock *jb) {
+  struct Dll *e;
+  struct JitJump *jj;
   if (!dll_is_empty(jb->jumps)) {
     LockJit(jit);
-    dll_make_first(&jit->jumps, jb->jumps);
-    jb->jumps = 0;
+    if (jit->jumpcount >= kJitMaxJumps) {
+      // bound memory used by fixups whose destinations never get made
+      ClearJitJumps(jit);
+    }
+    while ((e = dll_first(jb->jumps))) {
+      dll_remove(&jb->jumps, e);
+      jj = JITJUMP_CONTAINER(e);
+      dll_make_first(GetJitJumpBucket(jit, jj->virt), e);
+      ++jit->jumpcount;
+    }
     UnlockJit(jit);
   }
 }
@@ -1635,7 +1672,6 @@ bool RecordJitJump(struct JitBlock *jb, u64 virt, int addend) {
     return false;
   if (!(jj = NewJitJump(&jb->freejumps)))
     return false;
-  jj->tries = 0;
   jj->virt = virt;
   jj->code = (u8 *)GetJitPc(jb);
   jj->addend = addend;
@@ -1646,14 +1682,8 @@ bool RecordJitJump(struct JitBlock *jb, u64 virt, int addend) {
 
 // @assume jit->lock
 static bool RecordJitEdgeImpl(struct Jit *jit, i64 src, i64 dst) {
-  i64 visits[kJitDepth];
   if (src == dst)
-    return false;
-  visits[0] = src;
-  if (IsCyclic(&jit->edges, visits, 1, dst)) {
-    STATISTIC(++jit_cycles_avoided);
-    return false;
-  }
+    return true;
   if (!AddEdge(&jit->edges, src, dst)) {
     return false;
   }
@@ -1671,6 +1701,27 @@ bool RecordJitEdge(struct Jit *jit, i64 src, i64 dst) {
   bool res;
   LockJit(jit);
   res = RecordJitEdgeImpl(jit, src, dst);
+  UnlockJit(jit);
+  return res;
+}
+
+/**
+ * Causes path at `virt` to be deleted when JIT `page` gets reset.
+ *
+ * This is used for paths whose final instruction straddles two pages.
+ */
+bool RecordJitPageDependency(struct Jit *jit, i64 virt, i64 page) {
+  bool res;
+  struct JitPage *jp;
+  page &= -4096;
+  LockJit(jit);
+  if ((res = RecordJitEdgeImpl(jit, virt, page))) {
+    if ((jp = GetOrCreateJitPage(jit, page))) {
+      jp->bitset |= 1;
+    } else {
+      res = false;
+    }
+  }
   UnlockJit(jit);
   return res;
 }

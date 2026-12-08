@@ -289,8 +289,9 @@ void OpRet(P) {
     };
 #endif
     AppendJit(m->path.jb, code, sizeof(code));
-    Connect(A, m->ip, true);
-    AppendJitJump(m->path.jb, (void *)m->system->ender);
+    Connect(A, m->ip);
+    // prediction failed, e.g. function has multiple callers
+    AppendJitDispatch(A);
     FinishPath(m);
   }
 }

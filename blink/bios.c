@@ -1336,7 +1336,7 @@ static unsigned stuffedcount;
 // That lets games which poll int 0x16 ah=0x02, e.g. nanochess invaders,
 // be played using ctrl/alt/shift chords like ^A, ESC a, and A, or xterm
 // sequences like shift+arrow. If the key repeats, it's still held down.
-static u8 heldmods;          // bda 0x17 bits implied by recent keystrokes
+static u8 heldmods;              // bda 0x17 bits implied by recent keystrokes
 static struct timespec heldtil;  // when we stop thinking they're held
 
 static u8 GetKeyModifiers(const char *p, size_t n) {

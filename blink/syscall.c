@@ -510,7 +510,6 @@ static void *OnSpawn(void *arg) {
   int rc;
   struct Machine *m = (struct Machine *)arg;
   THR_LOGF("pid=%d tid=%d OnSpawn", m->system->pid, m->tid);
-  m->thread = pthread_self();
 #ifdef HAVE_JIT
   FixJitWriteProtection();
 #endif
@@ -529,7 +528,6 @@ static int SysSpawn(struct Machine *m, u64 flags, u64 stack, u64 ptid, u64 ctid,
   int tid;
   int err;
   int ignored;
-  pthread_t thread;
   unsigned supported;
   unsigned mandatory;
   sigset_t ss, oldss;
@@ -594,7 +592,12 @@ static int SysSpawn(struct Machine *m, u64 flags, u64 stack, u64 ptid, u64 ctid,
   m2->spawn_sigmask = oldss;
   unassert(!pthread_attr_init(&attr));
   unassert(!pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED));
-  err = pthread_create(&thread, &attr, OnSpawn, m2);
+  // m2 is already in the machines list, where other threads may look up
+  // its pthread_t to signal it. so we hold the lock while it's created.
+  LOCK(&m->system->machines_lock);
+  err = pthread_create(&m2->thread, &attr, OnSpawn, m2);
+  m2->hasthread = !err;
+  UNLOCK(&m->system->machines_lock);
   unassert(!pthread_attr_destroy(&attr));
   if (err) {
     FreeMachine(m2);
@@ -2418,8 +2421,10 @@ static int SetsockoptTimeout(struct Machine *m, i32 fildes, int sysoptname,
   struct Fd *fd;
   struct timeval htv;
   const i64 kJiffyUs = 1000000 / 250;
-  if (optvalsize < sizeof(tv)) return einval();
-  if (CopyFromUserRead(m, tv, optvaladdr, sizeof(tv)) == -1) return -1;
+  if (optvalsize < sizeof(tv))
+    return einval();
+  if (CopyFromUserRead(m, tv, optvaladdr, sizeof(tv)) == -1)
+    return -1;
   sec = Read64(tv);
   usec = Read64(tv + 8);
   if (usec < 0 || usec >= 1000000) {
@@ -2527,6 +2532,29 @@ static int SysGetsockopt(struct Machine *m, i32 fildes, i32 level, i32 optname,
                   sizeof(optvalsize_linux));
   return rc;
 }
+
+#ifdef __SANITIZE_THREAD__
+// System calls like read() copy data directly between the host kernel
+// and guest memory. If guest threads perform racy i/o on the same guest
+// buffer, then that's the guest's business, just like it would be under
+// Linux. It's still memory safe, since system calls lock the pages they
+// access, which makes munmap() wait. So we tell ThreadSanitizer to not
+// report races whose stack is in the libc wrappers that perform the i/o.
+// The symbols TSan matches are named like ___interceptor_readv, so we
+// can't anchor the patterns with ^ but must avoid matching SysPreadv.
+#ifdef __cplusplus
+extern "C"
+#endif
+    const char *
+    __tsan_default_suppressions(void) {
+  return "race:interceptor_readv$\n"
+         "race:interceptor_writev$\n"
+         "race:interceptor_preadv$\n"
+         "race:interceptor_pwritev$\n"
+         "race:interceptor_recvmsg$\n"
+         "race:interceptor_sendmsg$\n";
+}
+#endif
 
 static i64 SysRead(struct Machine *m, i32 fildes, i64 addr, u64 size) {
   i64 rc;
@@ -4226,7 +4254,7 @@ static int SysNanosleep(struct Machine *m, i64 req, i64 rem) {
 static int SysClockNanosleep(struct Machine *m, int clock, int flags,
                              i64 reqaddr, i64 remaddr) {
   int rc;
-  clock_t sysclock;
+  clockid_t sysclock;
   struct timespec req, rem;
   struct timespec_linux gtimespec;
   if (XlatClock(clock, &sysclock) == -1)
@@ -4396,7 +4424,7 @@ static int SysSigaltstack(struct Machine *m, i64 newaddr, i64 oldaddr) {
 
 static int SysClockGettime(struct Machine *m, int clock, i64 ts) {
   int rc;
-  clock_t sysclock;
+  clockid_t sysclock;
   struct timespec htimespec;
   struct timespec_linux gtimespec;
   if (clock == CLOCK_REALTIME_LINUX) {
@@ -4416,7 +4444,7 @@ static int SysClockGettime(struct Machine *m, int clock, i64 ts) {
 
 #ifdef HAVE_CLOCK_SETTIME
 static int SysClockSettime(struct Machine *m, int clock, i64 ts) {
-  clock_t sysclock;
+  clockid_t sysclock;
   struct timespec ht;
   const struct timespec_linux *gt;
   if (XlatClock(clock, &sysclock) == -1)
@@ -4431,7 +4459,7 @@ static int SysClockSettime(struct Machine *m, int clock, i64 ts) {
 
 static int SysClockGetres(struct Machine *m, int clock, i64 ts) {
   int rc;
-  clock_t sysclock;
+  clockid_t sysclock;
   struct timespec htimespec;
   struct timespec_linux gtimespec;
   if (XlatClock(clock, &sysclock) == -1)
@@ -5234,9 +5262,10 @@ static int SysTkill(struct Machine *m, int tid, int sig) {
       if (m2->tid == tid) {
         if (sig) {
           EnqueueSignal(m2, sig);
-          err = pthread_kill(m2->thread, SIGSYS);
+          // thread that hasn't started yet will notice m2->attention
+          err = m2->hasthread ? pthread_kill(m2->thread, SIGSYS) : 0;
         } else {
-          err = pthread_kill(m2->thread, 0);
+          err = m2->hasthread ? pthread_kill(m2->thread, 0) : 0;
         }
         found = true;
         break;

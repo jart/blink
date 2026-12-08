@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/time.h>
+#include <sys/types.h>
 #include <termios.h>
 #include "blink/linux.h"
 
@@ -17,7 +18,7 @@ int UnXlatAccMode(int);
 int UnXlatSignal(int);
 int UnXlatItimer(int);
 int XlatAccess(int);
-int XlatClock(int, clock_t *);
+int XlatClock(int, clockid_t *);
 int XlatErrno(int);
 int XlatOpenFlags(int);
 int XlatAccMode(int);

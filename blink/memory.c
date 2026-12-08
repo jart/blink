@@ -83,8 +83,10 @@ u64 HandlePageFault(struct Machine *m, u8 *pslot, u64 entry) {
       unassert((entry & (PAGE_HOST | PAGE_MAP)) == (PAGE_HOST | PAGE_MAP));
       x = entry & ~PAGE_RSRV;
       if (CasPte(pslot, entry, x)) {
-        m->system->memstat.committed += 1;
-        m->system->memstat.reserved -= 1;
+        atomic_fetch_add_explicit(&m->system->memstat.committed, 1,
+                                  memory_order_relaxed);
+        atomic_fetch_add_explicit(&m->system->memstat.reserved, -1,
+                                  memory_order_relaxed);
         m->system->rss += 1;
         entry = x;
       } else {
@@ -99,8 +101,10 @@ u64 HandlePageFault(struct Machine *m, u8 *pslot, u64 entry) {
       }
       x = (page & (PAGE_TA | PAGE_HOST)) | (entry & ~(PAGE_TA | PAGE_RSRV));
       if (CasPte(pslot, entry, x)) {
-        m->system->memstat.committed += 1;
-        m->system->memstat.reserved -= 1;
+        atomic_fetch_add_explicit(&m->system->memstat.committed, 1,
+                                  memory_order_relaxed);
+        atomic_fetch_add_explicit(&m->system->memstat.reserved, -1,
+                                  memory_order_relaxed);
         entry = x;
       } else {
         FreeAnonymousPage(m->system, FindHostPage(page));

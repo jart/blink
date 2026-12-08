@@ -171,8 +171,8 @@ static double MagicKernelSharp(double x) {
 // weights for resampling one axis of n pixels down to m pixels
 struct Resampler {
   int n, m, taps;
-  int *first;   // [m] index of the first source pixel for each output
-  float *w;     // [m][taps] weights of source pixels for each output
+  int *first;  // [m] index of the first source pixel for each output
+  float *w;    // [m][taps] weights of source pixels for each output
 };
 
 static void SetupResampler(struct Resampler *r, int n, int m) {

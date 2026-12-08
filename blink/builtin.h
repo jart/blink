@@ -40,11 +40,11 @@
 #endif
 
 #if !defined(__SANITIZE_THREAD__) && __has_feature(thread_sanitizer)
-#define __SANITIZE_THREAD__
+#define __SANITIZE_THREAD__ 1
 #endif
 
 #if !defined(__SANITIZE_ADDRESS__) && __has_feature(address_sanitizer)
-#define __SANITIZE_ADDRESS__
+#define __SANITIZE_ADDRESS__ 1
 #endif
 
 #ifndef __BIGGEST_ALIGNMENT__
@@ -203,8 +203,8 @@
 
 #ifndef nomsan
 #if __has_feature(memory_sanitizer)
-#define __SANITIZE_MEMORY__
-#define nomsan __attribute__((__no_sanitize__("memory")))
+#define __SANITIZE_MEMORY__ 1
+#define nomsan              __attribute__((__no_sanitize__("memory")))
 #else
 #define nomsan
 #endif
@@ -250,11 +250,11 @@
 #endif
 
 #if !defined(__SANITIZE_THREAD__) && defined(TSAN)
-#define __SANITIZE_THREAD__
+#define __SANITIZE_THREAD__ 1
 #endif
 
 #if !defined(__SANITIZE_UNDEFINED__) && defined(UBSAN)
-#define __SANITIZE_UNDEFINED__
+#define __SANITIZE_UNDEFINED__ 1
 #endif
 
 #if !defined(DISABLE_JIT) && (defined(__x86_64__) || defined(__aarch64__)) && \

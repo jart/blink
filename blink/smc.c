@@ -100,7 +100,8 @@ void FlushSmcQueue(struct Machine *m) {
         }
         ResetJitPage(&m->system->jit, page);
       }
-      if (IsMakingPath(m) && (m->path.start & -4096) == (page & -4096)) {
+      if (IsMakingPath(m) && ((m->path.start & -4096) == (page & -4096) ||
+                              m->path.page2 == (page & -4096))) {
         AbandonPath(m);
       }
     }

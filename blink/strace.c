@@ -428,7 +428,9 @@ void Strace(struct Machine *m, const char *func, bool isentry, const char *fmt,
       u64 rem;
       const struct iovec_linux *iov;
       int j, iovlen = va_arg(va, i64);
-      if ((iov = (const struct iovec_linux *)SchlepR(
+      // the guest may pass a bogus count, which the system call rejects
+      if (0 < iovlen && iovlen <= IOV_MAX_LINUX &&
+          (iov = (const struct iovec_linux *)SchlepR(
                m, arg, iovlen * sizeof(struct iovec_linux)))) {
         rem = ax;
         APPEND("{");

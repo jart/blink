@@ -29,6 +29,7 @@
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
+#include "blink/assert.h"
 #include "blink/bda.h"
 #include "blink/builtin.h"
 #include "blink/endian.h"
@@ -80,9 +81,28 @@
 #define kBiosDefInt0x76 (kBiosDefInt0x75 + 4)
 #define kBiosDefInt0x77 (kBiosDefInt0x76 + 4)
 
-#define BIOS_BYTES_AT(addr, ...) [((addr)) - kBiosArrayBase] = __VA_ARGS__
+// counts the arguments of a macro, up to 16
+#define BIOS_NARG(...) \
+  BIOS_NARG_(__VA_ARGS__, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)
+#define BIOS_NARG_(_1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, \
+                   _14, _15, _16, N, ...)                                  \
+  N
 
-static const u8 kDefBios[] = {
+// we don't use array designators since this code needs to be c++ legal
+#define BIOS_BYTES_AT(addr, ...)      \
+  {                                   \
+    (addr), BIOS_NARG(__VA_ARGS__), { \
+      __VA_ARGS__                     \
+    }                                 \
+  }
+
+struct BiosChunk {
+  u32 addr;
+  u8 size;
+  u8 bytes[16];
+};
+
+static const struct BiosChunk kDefBios[] = {
     BIOS_BYTES_AT(kBiosTimerIsr,                             //
                   0x50,                                      // push %ax
                   0x0F, 0xFF, 0177, 0x08,                    // hvcall 0x08
@@ -136,7 +156,8 @@ static const u8 kDefBios[] = {
     BIOS_BYTES_AT(kBiosEntry,                                //
                   0x0F, 0xFF, 0177, 0x19,                    // hvcall 0x19
                   0xEB, 0xFA),                               // jmp .-4
-    BIOS_BYTES_AT(kBiosEnd - 1, 0x00)};
+    BIOS_BYTES_AT(kBiosEnd - 1, 0x00),
+};
 
 void LoadBios(struct Machine *m, const char *biosprog) {
   off_t size;
@@ -172,8 +193,14 @@ void LoadBios(struct Machine *m, const char *biosprog) {
     }
   } else {
     // if no BIOS image file name is given, then load a default BIOS image
-    size = sizeof(kDefBios);
-    memcpy(m->system->real + kBiosEnd - size, kDefBios, size);
+    size_t i;
+    memset(m->system->real + kBiosArrayBase, 0, kBiosEnd - kBiosArrayBase);
+    for (i = 0; i < ARRAYLEN(kDefBios); ++i) {
+      unassert(kDefBios[i].addr >= kBiosArrayBase);
+      unassert(kDefBios[i].addr + kDefBios[i].size <= kBiosEnd);
+      memcpy(m->system->real + kDefBios[i].addr, kDefBios[i].bytes,
+             kDefBios[i].size);
+    }
   }
 #ifndef DISABLE_ROM
   // try to protect the BIOS ROM area

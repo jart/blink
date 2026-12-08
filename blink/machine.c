@@ -434,15 +434,19 @@ static void OpMovImm(P) {
 
 // we want to have independent jit paths jump directly into one another
 // to avoid having control flow drop back to the main interpreter loop.
-void Connect(P, u64 pc, bool avoid_cycles) {
+// cycles are fine, since every path begins by checking m->attention.
+void Connect(P, u64 pc) {
 #ifdef HAVE_JIT
   void *jump;
   uintptr_t f;
   STATISTIC(++path_connected_total);
-  // 1. cyclic paths can block asynchronous sigs & deadlock exit
-  // 2. we don't want to stitch together paths on separate pages
-  if ((!avoid_cycles && m->path.start == pc) ||
-      RecordJitEdge(&m->system->jit, m->path.start, pc)) {
+  if (pc == m->path.start) {
+    // loop back to the beginning of the path we're generating. we can't
+    // use a jump fixup for this, since FinishJit() installs our hook
+    // before it publishes our fixups.
+    jump = m->path.jb->addr + m->path.jb->start + GetPrologueSize();
+    STATISTIC(++path_connected_directly);
+  } else if (RecordJitEdge(&m->system->jit, m->path.start, pc)) {
     // is a preexisting jit path installed at destination?
     if ((f = GetJitHook(&m->system->jit, pc)) &&
         f != (uintptr_t)JitlessDispatch) {
@@ -906,7 +910,7 @@ void Terminate(P, void uop(struct Machine *, u64)) {
            "q",   // arg0 = sav0 (machine)
            disp, uop);
     AlignJit(m->path.jb, 8, 0);
-    Connect(A, m->ip, true);
+    Connect(A, m->ip);
     FinishPath(m);
   }
 }
@@ -947,14 +951,14 @@ static void OpJcc(P) {
     };
 #endif
     AppendJit(m->path.jb, code, sizeof(code));
-    Connect(A, m->ip, true);
+    Connect(A, m->ip);
     Jitter(A,
            "a1i"  // arg1 = disp
            "m"    // call micro-op
            "q",   // arg0 = machine
            disp, FastJmp);
     AlignJit(m->path.jb, 8, 0);
-    Connect(A, m->ip + disp, false);
+    Connect(A, m->ip + disp);
     FinishPath(m);
   }
   if (cc(m)) {
@@ -2115,6 +2119,13 @@ nexgen32e_f GetOp(long op) {
   }
 }
 
+// returns true if op is `call *Ev` or `jmp *Ev` in 64-bit mode, which
+// means m->ip is the hash key of any jit path at the branch target
+static bool IsIndirectBranchToIp(P) {
+  return Mopcode(rde) == 0x0FF && (ModrmReg(rde) == 2 || ModrmReg(rde) == 4) &&
+         Mode(rde) == XED_MODE_LONG && !Osz(rde) && HasLinearMapping();
+}
+
 static bool CanJit(struct Machine *m) {
   return !IsJitDisabled(&m->system->jit);
 }
@@ -2154,22 +2165,25 @@ static void GeneralDispatch(P) {
       (m->ip & -4096) != ((m->ip + Oplength(rde) - 1) & -4096);
   path_would_overlap_page_boundary =
       IsMakingPath(m) && (m->ip & -4096) != (m->path.start & -4096);
-  if (IsMakingPath(m) &&
-      (opclass == kOpPrecious || opclass == kOpSerializing ||
-       op_overlaps_page_boundary || path_would_overlap_page_boundary)) {
+  if (IsMakingPath(m) && (opclass == kOpPrecious || opclass == kOpSerializing ||
+                          path_would_overlap_page_boundary)) {
     // complete path where last instruction in path is previously run op
     CompletePath(A);
   }
   // if we're in a jit path, or we're able to create a new path
-  if (IsMakingPath(m) ||
-      (opclass != kOpPrecious && opclass != kOpSerializing &&
-       !op_overlaps_page_boundary && CanJit(m) && CreatePath(A))) {
+  if (IsMakingPath(m) || (opclass != kOpPrecious && opclass != kOpSerializing &&
+                          CanJit(m) && CreatePath(A))) {
     // begin adding this op to the jit path
     unassert(opclass == kOpNormal || opclass == kOpBranching);
     ++m->path.elements;
     STATISTIC(++path_elements);
     AddPath_StartOp(A);
     jitpc = GetJitPc(m->path.jb);
+    // an op straddling two pages can be the last op in the path, so
+    // long as unmapping or modifying the second page kills the path
+    if (op_overlaps_page_boundary) {
+      m->path.page2 = (m->ip + Oplength(rde) - 1) & -4096;
+    }
     JIP_LOGF("adding [%s] from address %" PRIx64
              " to path starting at %" PRIx64,
              DescribeOp(m, GetPc(m)), GetPc(m), m->path.start);
@@ -2200,7 +2214,11 @@ static void GeneralDispatch(P) {
     if (opclass == kOpBranching) {
       // branches, calls, and jumps always force end of path
       // unlike precious ops the branching op can be in path
-      CompletePath(A);
+      if (IsIndirectBranchToIp(A)) {
+        CompletePathIndirect(A);
+      } else {
+        CompletePath(A);
+      }
     }
   }
   m->oplen = 0;

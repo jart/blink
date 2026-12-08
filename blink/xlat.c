@@ -935,9 +935,9 @@ int XlatWait(int x) {
   return r;
 }
 
-int XlatClock(int x, clock_t *clock) {
+int XlatClock(int x, clockid_t *clock) {
   // Haiku defines CLOCK_REALTIME as -1
-  clock_t res;
+  clockid_t res;
   switch (x) {
     CASE(CLOCK_REALTIME_LINUX, res = CLOCK_REALTIME);
     CASE(CLOCK_MONOTONIC_LINUX, res = CLOCK_MONOTONIC);

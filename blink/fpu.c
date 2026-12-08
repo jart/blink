@@ -250,7 +250,7 @@ static void SetC2(struct Machine *m, bool x) {
 ////////////////////////////////////////////////////////////////////////////////
 // MEMORY OPERANDS
 
-static void *FpuLoad(struct Machine *m, size_t n, u8 *b) {
+static u8 *FpuLoad(struct Machine *m, size_t n, u8 *b) {
   return Load(m, m->fpu.dp, n, b);
 }
 

@@ -30,8 +30,8 @@
 #include "blink/syscall.h"
 #include "blink/thread.h"
 #include "blink/timespec.h"
-#include "blink/vga.h"
 #include "blink/uart.h"
+#include "blink/vga.h"
 
 #ifndef DISABLE_METAL
 
