@@ -576,6 +576,7 @@ void AddPageToSmcQueue(struct Machine *, i64);
 i64 ProtectRwxMemory(struct System *, i64, i64, i64, long, int);
 void HandleFatalSystemSignal(struct Machine *, const siginfo_t *);
 bool IsSelfModifyingCodeSegfault(struct Machine *, const siginfo_t *);
+int UnprotectSelfModifyingCode(struct System *, i64, i64);
 
 int FixXnuSignal(struct Machine *, int, siginfo_t *);
 int FixPpcSignal(struct Machine *, int, siginfo_t *);

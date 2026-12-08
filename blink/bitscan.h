@@ -6,6 +6,7 @@
 
 int bsr(u64);
 int bsf(u64);
+int clz(u64);
 int popcount(u64);
 
 #else

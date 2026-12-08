@@ -28,7 +28,7 @@
 #include "blink/util.h"
 #include "blink/xlat.h"
 
-#ifndef DISABLE_JIT
+#ifdef HAVE_JIT
 
 // @asyncsignalsafe
 static int ProtectHostPages(struct System *s, i64 vaddr, i64 size, int prot) {
@@ -45,7 +45,7 @@ static int ProtectSelfModifyingCode(struct System *s, i64 vaddr, i64 size) {
 }
 
 // @asyncsignalsafe
-static int UnprotectSelfModifyingCode(struct System *s, i64 vaddr, i64 size) {
+int UnprotectSelfModifyingCode(struct System *s, i64 vaddr, i64 size) {
   MEM_LOGF("UnprotectSelfModifyingCode(%#" PRIx64 ", %#" PRIx64 ")", vaddr,
            size);
   return ProtectHostPages(s, vaddr, size, PROT_READ | PROT_WRITE);
@@ -155,4 +155,4 @@ bool IsSelfModifyingCodeSegfault(struct Machine *m, const siginfo_t *si) {
   return true;
 }
 
-#endif /* DISABLE_JIT */
+#endif /* HAVE_JIT */

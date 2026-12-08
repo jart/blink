@@ -95,7 +95,7 @@ _Alignas(1) static const char USAGE[] =
     " [-" OPTS "] PROG [ARGS...]\n"
     "Options:\n"
     "  -h                   help\n"
-#ifndef DISABLE_JIT
+#ifdef HAVE_JIT
     "  -j                   disable jit\n"
 #endif
     "  -v                   show version\n"
@@ -186,7 +186,7 @@ static void OnFatalSystemSignal(int sig, siginfo_t *si, void *ptr) {
 #endif
   SIG_LOGF("OnFatalSystemSignal(%s, %p)", DescribeSignal(UnXlatSignal(sig)),
            si->si_addr);
-#ifndef DISABLE_JIT
+#ifdef HAVE_JIT
   if (IsSelfModifyingCodeSegfault(m, si))
     return;
 #endif

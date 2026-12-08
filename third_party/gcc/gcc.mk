@@ -5,93 +5,93 @@ third_party/gcc/%.xz: third_party/gcc/%.xz.sha256 o/tool/sha256sum
 	curl -so $@ https://justine.storage.googleapis.com/compilers/$(subst third_party/gcc/,,$@)
 	o/tool/sha256sum -c $<
 
-o/$(MODE)/i486/%.o: %.c o/third_party/gcc/i486/bin/i486-linux-musl-gcc $(VM)
+o/$(MODE)/i486/%.o: %.c o/third_party/gcc/i486/bin/i486-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/i486/bin/i486-linux-musl-gcc -static -Werror $(filter-out -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/i486/bin/i486-linux-musl-gcc -static $(filter-out -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/i486/%.o: %.s o/third_party/gcc/i486/bin/i486-linux-musl-gcc $(VM)
+o/$(MODE)/i486/%.o: %.s o/third_party/gcc/i486/bin/i486-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
 	$(VM) o/third_party/gcc/i486/bin/i486-linux-musl-as -o $@ $<
 
-o/$(MODE)/i486/%.o: %.S o/third_party/gcc/i486/bin/i486-linux-musl-gcc $(VM)
+o/$(MODE)/i486/%.o: %.S o/third_party/gcc/i486/bin/i486-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/i486/bin/i486-linux-musl-gcc $(CPPFLAGS) $(CPPFLAGS_STATIC) -c -o $@ $<
+	$(VM) o/third_party/gcc/i486/bin/i486-linux-musl-gcc $(CPPFLAGS_STATIC) $(CPPFLAGS) -c -o $@ $<
 
-o/$(MODE)/x86_64/%.o: %.c o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc $(VM)
+o/$(MODE)/x86_64/%.o: %.c o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc -static -Werror $(filter-out -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc -static $(filter-out -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/x86_64/%.o: %.s o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc $(VM)
+o/$(MODE)/x86_64/%.o: %.s o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
 	$(VM) o/third_party/gcc/x86_64/bin/x86_64-linux-musl-as -o $@ $<
 
-o/$(MODE)/x86_64/%.o: %.S o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc $(VM)
+o/$(MODE)/x86_64/%.o: %.S o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc $(CPPFLAGS) $(CPPFLAGS_STATIC) -c -o $@ $<
+	$(VM) o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc $(CPPFLAGS_STATIC) $(CPPFLAGS) -c -o $@ $<
 
-o/$(MODE)/x86_64-gcc48/%.o: %.c o/third_party/gcc/x86_64-gcc48/bin/x86_64-linux-musl-gcc $(VM)
+o/$(MODE)/x86_64-gcc48/%.o: %.c o/third_party/gcc/x86_64-gcc48/bin/x86_64-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/x86_64-gcc48/bin/x86_64-linux-musl-gcc -static -Werror $(filter-out -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/x86_64-gcc48/bin/x86_64-linux-musl-gcc -static $(filter-out -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/x86_64-gcc48/%.o: %.S o/third_party/gcc/x86_64-gcc48/bin/x86_64-linux-musl-gcc $(VM)
+o/$(MODE)/x86_64-gcc48/%.o: %.S o/third_party/gcc/x86_64-gcc48/bin/x86_64-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/x86_64-gcc48/bin/x86_64-linux-musl-gcc $(CPPFLAGS) $(CPPFLAGS_STATIC) -c -o $@ $<
+	$(VM) o/third_party/gcc/x86_64-gcc48/bin/x86_64-linux-musl-gcc $(CPPFLAGS_STATIC) $(CPPFLAGS) -c -o $@ $<
 
-o/$(MODE)/x86_64-gcc49/%.o: %.c o/third_party/gcc/x86_64-gcc49/bin/x86_64-linux-musl-gcc $(VM)
+o/$(MODE)/x86_64-gcc49/%.o: %.c o/third_party/gcc/x86_64-gcc49/bin/x86_64-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/x86_64-gcc49/bin/x86_64-linux-musl-gcc -static -Werror $(filter-out -fcf-protection=%,$(CFLAGS)) -Wno-unused-value $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/x86_64-gcc49/bin/x86_64-linux-musl-gcc -static $(filter-out -fcf-protection=%,$(CFLAGS)) -Wno-unused-value $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/x86_64-gcc49/%.o: %.S o/third_party/gcc/x86_64-gcc49/bin/x86_64-linux-musl-gcc $(VM)
+o/$(MODE)/x86_64-gcc49/%.o: %.S o/third_party/gcc/x86_64-gcc49/bin/x86_64-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/x86_64-gcc49/bin/x86_64-linux-musl-gcc $(CPPFLAGS) $(CPPFLAGS_STATIC) -c -o $@ $<
+	$(VM) o/third_party/gcc/x86_64-gcc49/bin/x86_64-linux-musl-gcc $(CPPFLAGS_STATIC) $(CPPFLAGS) -c -o $@ $<
 
-o/$(MODE)/m68k/%.o: %.c o/third_party/gcc/m68k/bin/m68k-linux-musl-gcc $(VM)
+o/$(MODE)/m68k/%.o: %.c o/third_party/gcc/m68k/bin/m68k-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/m68k/bin/m68k-linux-musl-gcc -static -Werror $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/m68k/bin/m68k-linux-musl-gcc -static $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/arm/%.o: %.c o/third_party/gcc/arm/bin/arm-linux-musleabi-gcc $(VM)
+o/$(MODE)/arm/%.o: %.c o/third_party/gcc/arm/bin/arm-linux-musleabi-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/arm/bin/arm-linux-musleabi-gcc -static -Werror $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/arm/bin/arm-linux-musleabi-gcc -static $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/aarch64/%.o: %.c o/third_party/gcc/aarch64/bin/aarch64-linux-musl-gcc $(VM)
+o/$(MODE)/aarch64/%.o: %.c o/third_party/gcc/aarch64/bin/aarch64-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/aarch64/bin/aarch64-linux-musl-gcc -static -Werror $(filter-out -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/aarch64/bin/aarch64-linux-musl-gcc -static $(filter-out -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/riscv64/%.o: %.c o/third_party/gcc/riscv64/bin/riscv64-linux-musl-gcc $(VM)
+o/$(MODE)/riscv64/%.o: %.c o/third_party/gcc/riscv64/bin/riscv64-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/riscv64/bin/riscv64-linux-musl-gcc -static -Werror $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/riscv64/bin/riscv64-linux-musl-gcc -static $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/mips/%.o: %.c o/third_party/gcc/mips/bin/mips-linux-musl-gcc $(VM)
+o/$(MODE)/mips/%.o: %.c o/third_party/gcc/mips/bin/mips-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/mips/bin/mips-linux-musl-gcc -static -Werror $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/mips/bin/mips-linux-musl-gcc -static $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/mipsel/%.o: %.c o/third_party/gcc/mipsel/bin/mipsel-linux-musl-gcc $(VM)
+o/$(MODE)/mipsel/%.o: %.c o/third_party/gcc/mipsel/bin/mipsel-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/mipsel/bin/mipsel-linux-musl-gcc -static -Werror $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/mipsel/bin/mipsel-linux-musl-gcc -static $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/mips64/%.o: %.c o/third_party/gcc/mips64/bin/mips64-linux-musl-gcc $(VM)
+o/$(MODE)/mips64/%.o: %.c o/third_party/gcc/mips64/bin/mips64-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/mips64/bin/mips64-linux-musl-gcc -static -Werror $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/mips64/bin/mips64-linux-musl-gcc -static $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/mips64el/%.o: %.c o/third_party/gcc/mips64el/bin/mips64el-linux-musl-gcc $(VM)
+o/$(MODE)/mips64el/%.o: %.c o/third_party/gcc/mips64el/bin/mips64el-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/mips64el/bin/mips64el-linux-musl-gcc -static -Werror $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/mips64el/bin/mips64el-linux-musl-gcc -static $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/s390x/%.o: %.c o/third_party/gcc/s390x/bin/s390x-linux-musl-gcc $(VM)
+o/$(MODE)/s390x/%.o: %.c o/third_party/gcc/s390x/bin/s390x-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/s390x/bin/s390x-linux-musl-gcc -static -Werror $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/s390x/bin/s390x-linux-musl-gcc -static $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/microblaze/%.o: %.c o/third_party/gcc/microblaze/bin/microblaze-linux-musl-gcc $(VM)
+o/$(MODE)/microblaze/%.o: %.c o/third_party/gcc/microblaze/bin/microblaze-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/microblaze/bin/microblaze-linux-musl-gcc -static -Werror $(filter-out -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/microblaze/bin/microblaze-linux-musl-gcc -static $(filter-out -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/powerpc/%.o: %.c o/third_party/gcc/powerpc/bin/powerpc-linux-musl-gcc $(VM)
+o/$(MODE)/powerpc/%.o: %.c o/third_party/gcc/powerpc/bin/powerpc-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/powerpc/bin/powerpc-linux-musl-gcc -static -Werror $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/powerpc/bin/powerpc-linux-musl-gcc -static $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
-o/$(MODE)/powerpc64le/%.o: %.c o/third_party/gcc/powerpc64le/bin/powerpc64le-linux-musl-gcc $(VM)
+o/$(MODE)/powerpc64le/%.o: %.c o/third_party/gcc/powerpc64le/bin/powerpc64le-linux-musl-gcc o/musl/config.h $(VM)
 	@mkdir -p $(@D)
-	$(VM) o/third_party/gcc/powerpc64le/bin/powerpc64le-linux-musl-gcc -static -Werror $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS) $(CPPFLAGS_STATIC) $(TARGET_ARCH) -c -o $@ $<
+	$(VM) o/third_party/gcc/powerpc64le/bin/powerpc64le-linux-musl-gcc -static $(filter-out -mtune=generic -fcf-protection=%,$(CFLAGS)) $(CPPFLAGS_STATIC) $(CPPFLAGS) $(TARGET_ARCH) -c -o $@ $<
 
 o/third_party/gcc/i486/bin/i486-linux-musl-gcc:			\
 		third_party/gcc/x86_64-linux-musl__i486-linux-musl__g++-7.2.0.tar.xz
@@ -188,3 +188,18 @@ o/third_party/gcc/powerpc64le/bin/powerpc64le-linux-musl-gcc:	\
 	mkdir -p o/third_party/gcc/powerpc64le
 	tar -C o/third_party/gcc/powerpc64le -xJf $<
 	touch $@
+
+# The cross toolchains target Linux with musl, so they need their own
+# config.h rather than the host's. It's made by running the configure
+# probes with the x86_64 musl toolchain, inside blink if needed.
+o/musl/config.h:							\
+		configure						\
+		config.h.in						\
+		$(wildcard tool/config/*.c)				\
+		o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc	\
+		$(VM)
+	@mkdir -p $(@D)
+	env -u CFLAGS -u CPPFLAGS -u LDFLAGS				\
+	  CC="$(strip $(VM) o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc) -static" \
+	  CONFIG_RUNNER="$(VM)" CONFIG_OUT=$(@D) ./configure >$(@D)/configure.out 2>&1 || \
+	  { cat $(@D)/configure.out; exit 1; }

@@ -23,6 +23,7 @@
 #include <sys/mman.h>
 #include "blink/assert.h"
 #include "blink/biosrom.h"
+#include "blink/builtin.h"
 #include "blink/bus.h"
 #include "blink/checked.h"
 #include "blink/debug.h"
@@ -282,11 +283,20 @@ u8 *LookupAddress2(struct Machine *m, i64 virt, u64 mask, u64 need) {
     m->segvcode = SEGV_ACCERR_LINUX;
     return (u8 *)efault0();
   }
-#ifndef DISABLE_JIT
+#ifdef HAVE_JIT
   if ((need & PAGE_RW) &&
       (entry & (PAGE_U | PAGE_RW | PAGE_XD)) == (PAGE_U | PAGE_RW) &&
       !IsJitDisabled(&m->system->jit) && !IsPageInSmcQueue(m, virt)) {
     AddPageToSmcQueue(m, virt);
+    // the host page of rwx memory is kept read-only to detect self
+    // modifying code. if the caller passes this pointer to a system
+    // call like read(), then the host kernel will return EFAULT rather
+    // than raising a signal we can handle. so make it writable now. it
+    // gets protected again by FlushSmcQueue() before the guest resumes
+    if (HasLinearMapping() &&
+        UnprotectSelfModifyingCode(m->system, virt, 1) == -1) {
+      ERRF("failed to unprotect rwx page %#" PRIx64, virt);
+    }
   }
 #endif
   if ((host = GetPageAddress(m->system, entry, false))) {

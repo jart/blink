@@ -16,6 +16,7 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
+#include "blink/bus.h"
 #include "blink/endian.h"
 #include "blink/flags.h"
 #include "blink/macros.h"
@@ -48,6 +49,9 @@ struct {
 };
 
 void SetUp(void) {
+  // 64-bit loads aren't atomic on 32-bit hosts, so they take a bus lock
+  if (!g_bus)
+    InitBus();
 }
 
 void TearDown(void) {

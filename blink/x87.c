@@ -19,6 +19,7 @@
 #include "blink/x87.h"
 #include <string.h>
 #include "blink/bitscan.h"
+#include "blink/dubble.h"
 
 /**
  * @fileoverview x87 80-bit extended precision software floating point.
@@ -44,55 +45,6 @@ const struct X87 kX87Indefinite = {0xc000000000000000ull, 0xffff};
 
 ////////////////////////////////////////////////////////////////////////////////
 // WIDE INTEGER HELPERS
-
-// computes 128-bit product of two 64-bit numbers
-static void Mul64(u64 a, u64 b, u64 *hi, u64 *lo) {
-  u64 a0 = (u32)a, a1 = a >> 32;
-  u64 b0 = (u32)b, b1 = b >> 32;
-  u64 p00 = a0 * b0;
-  u64 p01 = a0 * b1;
-  u64 p10 = a1 * b0;
-  u64 p11 = a1 * b1;
-  u64 mid = (p00 >> 32) + (u32)p01 + (u32)p10;
-  *lo = (mid << 32) | (u32)p00;
-  *hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
-}
-
-// divides 128-bit number by 64-bit number, where hi < d
-// this is hacker's delight divlu() using 32-bit digits
-static u64 Div128(u64 hi, u64 lo, u64 d, u64 *rem) {
-  int s;
-  u64 b = 0x100000000ull;
-  u64 un1, un0, vn1, vn0, q1, q0, un32, un21, un10, rhat;
-  s = clz(d);
-  d <<= s;
-  vn1 = d >> 32;
-  vn0 = (u32)d;
-  un32 = s ? (hi << s) | (lo >> (64 - s)) : hi;
-  un10 = lo << s;
-  un1 = un10 >> 32;
-  un0 = (u32)un10;
-  q1 = un32 / vn1;
-  rhat = un32 - q1 * vn1;
-  while (q1 >= b || q1 * vn0 > b * rhat + un1) {
-    q1 -= 1;
-    rhat += vn1;
-    if (rhat >= b)
-      break;
-  }
-  un21 = un32 * b + un1 - q1 * d;
-  q0 = un21 / vn1;
-  rhat = un21 - q0 * vn1;
-  while (q0 >= b || q0 * vn0 > b * rhat + un0) {
-    q0 -= 1;
-    rhat += vn1;
-    if (rhat >= b)
-      break;
-  }
-  if (rem)
-    *rem = (un21 * b + un0 - q0 * d) >> s;
-  return q1 * b + q0;
-}
 
 // shifts 128-bit number right, or'ing lost bits into the lowest bit
 static void ShiftRightJam128(u64 *hi, u64 *lo, int n) {
@@ -617,6 +569,7 @@ struct X87 X87Mul(struct X87Env *env, struct X87 a, struct X87 b) {
   bool sign, s;
   int ca, cb, ea, eb, exp;
   u64 ma, mb, hi, lo;
+  struct Dubble p;
   struct X87 res;
   if (X87Prelude2(env, a, b, &res))
     return res;
@@ -634,7 +587,9 @@ struct X87 X87Mul(struct X87Env *env, struct X87 a, struct X87 b) {
     return Zero(sign);
   X87Unpack(env, a, &s, &ea, &ma);
   X87Unpack(env, b, &s, &eb, &mb);
-  Mul64(ma, mb, &hi, &lo);
+  p = DubbleMul(ma, mb);
+  hi = p.hi;
+  lo = p.lo;
   exp = ea + eb - kBias + 1;
   if (!(hi & kIntBit)) {
     ShiftLeft128(&hi, &lo, 1);
@@ -646,7 +601,8 @@ struct X87 X87Mul(struct X87Env *env, struct X87 a, struct X87 b) {
 struct X87 X87Div(struct X87Env *env, struct X87 a, struct X87 b) {
   bool sign, s;
   int ca, cb, ea, eb, exp;
-  u64 ma, mb, q, q2, r, r2, ah, al;
+  u64 ma, mb, ah, al;
+  struct Quorem q, q2;
   struct X87 res;
   if (X87Prelude2(env, a, b, &res))
     return res;
@@ -678,11 +634,13 @@ struct X87 X87Div(struct X87Env *env, struct X87 a, struct X87 b) {
   } else {
     --exp;
   }
-  q = Div128(ah, al, mb, &r);
-  q2 = Div128(r, 0, mb, &r2);
-  if (r2)
-    q2 |= 1;
-  return Round(env, sign, exp, q, q2);
+  // two digits of long division: the quotient, then 64 more bits of
+  // fraction, with any nonzero remainder jammed in as a sticky bit
+  q = DubbleUdiv(ah, al, mb);
+  q2 = DubbleUdiv(q.rem, 0, mb);
+  if (q2.rem)
+    q2.quo |= 1;
+  return Round(env, sign, exp, q.quo, q2.quo);
 }
 
 // computes floor(sqrt(hi:lo)) and remainder

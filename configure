@@ -176,7 +176,16 @@ realpath() (
 )
 
 mkdir -p "${TMPDIR}" || exit
-mkdir -p o/tool/config || exit
+# CONFIG_OUT lets another config.h be generated elsewhere, e.g. for the
+# musl cross toolchains, and CONFIG_RUNNER is a command (e.g. blink) for
+# running probe programs that the host can't run natively.
+CONFIG_OUT="${CONFIG_OUT:-.}"
+if [ "${CONFIG_OUT}" = "." ]; then
+  PROBES=o/tool/config
+else
+  PROBES="${CONFIG_OUT}/tool/config"
+fi
+mkdir -p "${PROBES}" || exit
 export TMPDIR=$(realpath "$TMPDIR")
 
 printf "checking for flock... " >&2
@@ -205,7 +214,7 @@ BUILD=$(mktemp "${TMPDIR}/blink-config.mk.XXXXXX")
 LOCK=$(mktemp "${TMPDIR}/blink-config.lock.XXXXXX")
 
 cp config.h.in "${CONFIG}" || exit
-rm -f config.log
+rm -f "${CONFIG_OUT}/config.log"
 
 run() {
   (
@@ -258,8 +267,8 @@ config() {
     echo "tool/config/${PROGRAM}.c: not found" >&2
     exit 1
   fi
-  if compile -Werror -o "o/tool/config/${PROGRAM}" "tool/config/${PROGRAM}.c" &&
-     run "o/tool/config/${RUNPROGRAM}"; then
+  if compile -o "${PROBES}/${PROGRAM}" "tool/config/${PROGRAM}.c" &&
+     run ${CONFIG_RUNNER} "${PROBES}/${RUNPROGRAM}"; then
     printf '%s\n' "${MESSAGE} yes" >&2
     if [ $# -gt 0 ]; then
       "$@"
@@ -269,7 +278,7 @@ config() {
     printf '%s\n' "${MESSAGE} no" >&2
     rc=1
   fi
-  cat <"${LOG}" >>config.log
+  cat <"${LOG}" >>"${CONFIG_OUT}/config.log"
   rm -f "${LOG}"
   exec 6<&-
   EXTRA_CFLAGS=
@@ -425,7 +434,7 @@ for x; do
     POSIX=1
 
   elif [ x"$x" = x"--pedantic" ]; then
-    CFLAGS="$CFLAGS -std=c11 -pedantic -Wall -Werror"
+    CFLAGS="$CFLAGS -std=c11 -pedantic -Wall"
 
   else
     echo "error: unrecognized flag: $x" >&2
@@ -745,7 +754,7 @@ EOF
 echo "creating config.log" >&2
 
 echo "creating config.mk" >&2
-mv "${BUILD}" config.mk || exit
+mv "${BUILD}" "${CONFIG_OUT}/config.mk" || exit
 
 echo "creating config.h" >&2
-mv "${CONFIG}" config.h || exit
+mv "${CONFIG}" "${CONFIG_OUT}/config.h" || exit

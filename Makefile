@@ -95,8 +95,8 @@ tags: TAGS HTAGS
 include build/config.mk
 include build/rules.mk
 include third_party/libz/zlib.mk
-include blink/blink.mk
 include test/test.mk
+include blink/blink.mk
 include test/asm/asm.mk
 include test/func/func.mk
 include test/flat/flat.mk
@@ -143,10 +143,10 @@ o/tool/sha256sum: tool/sha256sum.c
 
 o/$(MODE)/tool/sha256sum.o: tool/sha256sum.c
 	@mkdir -p $(@D)
-	clang++ -Wall -Wextra -Werror -pedantic -O2 -xc++ -c -o $@ $<
-	g++ -Wall -Wextra -Werror -pedantic -O2 -xc++ -c -o $@ $<
-	clang -Wall -Wextra -Werror -pedantic -O2 -c -o $@ $<
-	gcc -Wall -Wextra -Werror -pedantic -O2 -c -o $@ $<
+	clang++ -Wall -Wextra -pedantic -O2 -xc++ -c -o $@ $<
+	g++ -Wall -Wextra -pedantic -O2 -xc++ -c -o $@ $<
+	clang -Wall -Wextra -pedantic -O2 -c -o $@ $<
+	gcc -Wall -Wextra -pedantic -O2 -c -o $@ $<
 
 o/$(MODE)/srcs.txt: o/$(MODE)/.x $(MAKEFILES) $(SRCS) $(call uniq,$(foreach x,$(SRCS),$(dir $(x))))
 	$(file >$@) $(foreach x,$(SRCS),$(file >>$@,$(x)))

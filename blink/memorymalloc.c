@@ -654,7 +654,7 @@ static bool FreePage(struct System *s, i64 virt, u64 entry, u64 size,
     UnmarkFilePage(s, virt);
   if (!(entry & PAGE_XD) && !(entry & PAGE_RSRV)) {
     *executable_code_was_made_non_executable = true;
-#ifndef DISABLE_JIT
+#ifdef HAVE_JIT
     if (!IsJitDisabled(&s->jit)) {
       ResetJitPage(&s->jit, virt);
     }
@@ -1045,7 +1045,7 @@ i64 ReserveVirtual(struct System *s, i64 virt, i64 size, u64 flags, int fd,
         if ((virt += 4096) >= end) {
           s->rss += rss_delta;
           s->vss += vss_delta;
-#ifndef DISABLE_JIT
+#ifdef HAVE_JIT
           if (HasLinearMapping() && !IsJitDisabled(&s->jit)) {
             result = ProtectRwxMemory(s, result, result, size, pagesize, prot);
           }
@@ -1311,7 +1311,7 @@ FinishedCrawling:
     free(ranges.p);
   }
   if (!hostonly) {
-#ifndef DISABLE_JIT
+#ifdef HAVE_JIT
     if (HasLinearMapping() && !IsJitDisabled(&s->jit)) {
       ProtectRwxMemory(s, rc, orig_virt, size, pagesize, prot);
     }

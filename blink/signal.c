@@ -24,6 +24,7 @@
 #include "blink/assert.h"
 #include "blink/atomic.h"
 #include "blink/bitscan.h"
+#include "blink/builtin.h"
 #include "blink/endian.h"
 #include "blink/fpu.h"
 #include "blink/linux.h"
@@ -271,7 +272,7 @@ void CheckForSignals(struct Machine *m) {
   int sig;
   if (atomic_load_explicit(&m->killed, memory_order_acquire)) {
     SysExit(m, 0);
-#ifndef DISABLE_JIT
+#ifdef HAVE_JIT
   } else if (m->selfmodifying) {
     FlushSmcQueue(m);
     m->selfmodifying = false;

@@ -21,111 +21,11 @@
 #include "blink/assert.h"
 #include "blink/builtin.h"
 #include "blink/bus.h"
+#include "blink/dubble.h"
 #include "blink/endian.h"
 #include "blink/flags.h"
 #include "blink/machine.h"
 #include "blink/modrm.h"
-
-struct Dubble {
-  u64 lo;
-  u64 hi;
-};
-
-static inline struct Dubble DubbleNeg(struct Dubble x) {
-  struct Dubble d;
-  d.lo = -x.lo;
-  d.hi = ~(x.hi - (x.lo - 1 > x.lo));
-  return d;
-}
-
-static inline struct Dubble DubbleShl(struct Dubble x) {
-  struct Dubble d;
-  d.lo = x.lo << 1;
-  d.hi = x.hi << 1 | x.lo >> 63;
-  return d;
-}
-
-static inline struct Dubble DubbleShr(struct Dubble x) {
-  struct Dubble d;
-  d.lo = x.lo >> 1 | x.hi << 63;
-  d.hi = x.hi >> 1;
-  return d;
-}
-
-static inline unsigned DubbleLte(struct Dubble a, struct Dubble b) {
-  return a.hi == b.hi ? a.lo <= b.lo : a.hi <= b.hi;
-}
-
-static struct Dubble DubbleMul(u64 a, u64 b) {
-  u64 x, y, t;
-  struct Dubble d;
-  x = (a & 0xffffffff) * (b & 0xffffffff);
-  t = x >> 32;
-  x &= 0xffffffff;
-  t += (a >> 32) * (b & 0xffffffff);
-  x += (t & 0xffffffff) << 32;
-  y = t >> 32;
-  t = x >> 32;
-  x &= 0xffffffff;
-  t += (b >> 32) * (a & 0xffffffff);
-  x += (t & 0xffffffff) << 32;
-  y += t >> 32;
-  y += (a >> 32) * (b >> 32);
-  d.lo = x;
-  d.hi = y;
-  return d;
-}
-
-static struct Dubble DubbleImul(u64 a, u64 b) {
-  unsigned s, t;
-  struct Dubble p;
-  if ((s = a >> 63))
-    a = -a;
-  if ((t = b >> 63))
-    b = -b;
-  p = DubbleMul(a, b);
-  return s ^ t ? DubbleNeg(p) : p;
-}
-
-static struct Dubble DubbleDiv(struct Dubble a, u64 b, u64 *r) {
-  u64 s;
-  int n, c;
-  struct Dubble d, q, t;
-  d.lo = b, d.hi = 0;
-  q.lo = 0, q.hi = 0;
-  for (n = 0; DubbleLte(d, a) && n < 128; ++n) {
-    d = DubbleShl(d);
-  }
-  for (; n > 0; --n) {
-    t = a;
-    d = DubbleShr(d);
-    q = DubbleShl(q);
-    s = a.lo, a.lo -= d.lo + 0, c = a.lo > s;
-    s = a.hi, a.hi -= d.hi + c, c = a.hi > s;
-    if (c) {
-      a = t;
-    } else {
-      q.lo++;
-    }
-  }
-  *r = a.lo;
-  return q;
-}
-
-static struct Dubble DubbleIdiv(struct Dubble a, u64 b, u64 *r) {
-  unsigned s, t;
-  struct Dubble q;
-  if ((s = a.hi >> 63))
-    a = DubbleNeg(a);
-  if ((t = b >> 63))
-    b = -b;
-  q = DubbleDiv(a, b, r);
-  if (s ^ t)
-    q = DubbleNeg(q);
-  if (s)
-    *r = -*r;
-  return q;
-}
 
 void OpDivAlAhAxEbSigned(P) {
   i8 y, r;
@@ -160,40 +60,33 @@ void OpDivAlAhAxEbUnsigned(P) {
 }
 
 static void OpDivRdxRaxEvqpSigned64(P, u8 *p) {
-#ifdef HAVE_INT128
-  i64 y, r;
-  __int128 x, q;
-  x = (unsigned __int128)Get64(m->dx) << 64 | Get64(m->ax);
-  y = Load64(p);
-  if (!y)
+  i64 d;
+  u64 ud;
+  bool nneg, dneg;
+  struct Quorem qr;
+  struct Dubble n;
+  n.lo = Get64(m->ax);
+  n.hi = Get64(m->dx);
+  d = Load64(p);
+  nneg = (i64)n.hi < 0;
+  dneg = d < 0;
+  ud = dneg ? -(u64)d : (u64)d;
+  if (nneg)
+    n = DubbleNeg(n);
+  // quotient magnitude must fit in 64 bits; this also catches d=0, and
+  // the most negative dividend, whose negation leaves hi = 2^63 >= ud
+  if (n.hi >= ud)
     RaiseDivideError(m);
-  if (x == (unsigned __int128)UINT64_C(0x8000000000000000) << 64) {
+  qr = DubbleUdiv(n.hi, n.lo, ud);
+  if (nneg ^ dneg) {
+    if (qr.quo > (u64)INT64_MIN)
+      RaiseDivideError(m);
+    qr.quo = -qr.quo;
+  } else if (qr.quo > INT64_MAX) {
     RaiseDivideError(m);
   }
-  q = x / y;
-  r = x % y;
-  if (q != (i64)q)
-    RaiseDivideError(m);
-  Put64(m->ax, q);
-  Put64(m->dx, r);
-#else
-  u64 d, r;
-  struct Dubble q;
-  q.lo = Get64(m->ax);
-  q.hi = Get64(m->dx);
-  d = Load64(p);
-  if (!d)
-    RaiseDivideError(m);
-  if (!q.lo && q.hi == 0x8000000000000000)
-    RaiseDivideError(m);
-  q = DubbleIdiv(q, d, &r);
-  if ((i64)q.lo < 0 && (i64)q.hi != -1)
-    RaiseDivideError(m);
-  if ((i64)q.lo >= 0 && q.hi)
-    RaiseDivideError(m);
-  Put64(m->ax, q.lo);
-  Put64(m->dx, r);
-#endif
+  Put64(m->ax, qr.quo);
+  Put64(m->dx, nneg ? -qr.rem : qr.rem);
 }
 
 static void OpDivRdxRaxEvqpSigned32(P, u8 *p) {
@@ -261,33 +154,16 @@ static void OpDivRdxRaxEvqpUnsigned32(P, u8 *p) {
 }
 
 static void OpDivRdxRaxEvqpUnsigned64(P, u8 *p) {
-#ifdef HAVE_INT128
-  u64 y, r;
-  unsigned __int128 x, q;
-  x = (unsigned __int128)Get64(m->dx) << 64 | Get64(m->ax);
-  y = Load64(p);
-  if (!y)
-    RaiseDivideError(m);
-  q = x / y;
-  r = x % y;
-  if (q > UINT64_MAX)
-    RaiseDivideError(m);
-  Put64(m->ax, q);
-  Put64(m->dx, r);
-#else
-  u64 d, r;
-  struct Dubble q;
-  q.lo = Get64(m->ax);
-  q.hi = Get64(m->dx);
+  u64 d, hi;
+  struct Quorem qr;
+  hi = Get64(m->dx);
   d = Load64(p);
-  if (!d)
+  // quotient must fit in 64 bits; this also catches d=0
+  if (hi >= d)
     RaiseDivideError(m);
-  q = DubbleDiv(q, d, &r);
-  if (q.hi)
-    RaiseDivideError(m);
-  Put64(m->ax, q.lo);
-  Put64(m->dx, r);
-#endif
+  qr = DubbleUdiv(hi, Get64(m->ax), d);
+  Put64(m->ax, qr.quo);
+  Put64(m->dx, qr.rem);
 }
 
 void OpDivRdxRaxEvqpSigned(P) {
@@ -337,17 +213,10 @@ void OpMulAxAlEbUnsigned(P) {
 }
 
 static void OpMulRdxRaxEvqpSigned64(struct Machine *m, i64 x) {
-#ifdef HAVE_INT128
-  __int128 rdxrax = (__int128)(i64)Get64(m->ax) * x;
-  unsigned of = rdxrax != (i64)rdxrax;
-  Put64(m->ax, rdxrax);
-  Put64(m->dx, rdxrax >> 64);
-#else
   struct Dubble rdxrax = DubbleImul(Get64(m->ax), x);
-  unsigned of = !!(rdxrax.hi + (rdxrax.lo >> 63));
+  unsigned of = rdxrax.hi != (u64)((i64)rdxrax.lo >> 63);
   Put64(m->ax, rdxrax.lo);
   Put64(m->dx, rdxrax.hi);
-#endif
   m->flags = SetFlag(m->flags, FLAGS_CF, of);
   m->flags = SetFlag(m->flags, FLAGS_OF, of);
 }
@@ -382,17 +251,10 @@ void OpMulRdxRaxEvqpSigned(P) {
 }
 
 static void OpMulRdxRaxEvqpUnsigned64(struct Machine *m, u64 x) {
-#ifdef HAVE_INT128
-  unsigned __int128 rdxrax = (unsigned __int128)Get64(m->ax) * x;
-  unsigned of = (u64)rdxrax != rdxrax;
-  Put64(m->ax, rdxrax);
-  Put64(m->dx, rdxrax >> 64);
-#else
   struct Dubble rdxrax = DubbleMul(Get64(m->ax), x);
   unsigned of = !!rdxrax.hi;
   Put64(m->ax, rdxrax.lo);
   Put64(m->dx, rdxrax.hi);
-#endif
   m->flags = SetFlag(m->flags, FLAGS_CF, of);
   m->flags = SetFlag(m->flags, FLAGS_OF, of);
 }
@@ -456,17 +318,10 @@ void OpMulRdxRaxEvqpUnsigned(P) {
 static void AluImul(P, u8 *a, u8 *b) {
   unsigned of;
   if (Rexw(rde)) {
-#ifdef HAVE_INT128
-    __int128 z;
-    z = (__int128)(i64)Get64(a) * (i64)Load64(b);
-    of = z != (i64)z;
-    Put64(RegRexrReg(m, rde), z);
-#else
     struct Dubble p;
     p = DubbleImul(Get64(a), Load64(b));
-    of = !!(p.hi + (p.lo >> 63));
+    of = p.hi != (u64)((i64)p.lo >> 63);
     Put64(RegRexrReg(m, rde), p.lo);
-#endif
   } else if (!Osz(rde)) {
     i64 z;
     z = (i64)(i32)Get32(a) * (i32)Load32(b);
@@ -590,10 +445,10 @@ static void OpMulx(P) {
     u64 x, y;
     x = Load64(GetModrmRegisterWordPointerRead8(A));
     y = Get64(m->dx);
+    struct Dubble z = DubbleMul(y, x);
+    Put64(RegVreg(m, rde), z.lo);
+    Put64(RegRexrReg(m, rde), z.hi);
 #ifdef HAVE_INT128
-    unsigned __int128 z = (unsigned __int128)y * x;
-    Put64(RegVreg(m, rde), z);
-    Put64(RegRexrReg(m, rde), z >> 64);
     if (IsMakingPath(m)) {
       Jitter(A,
              "z3B"    // res0 = GetRegOrMem[force64bit](RexbRm)
@@ -604,10 +459,6 @@ static void OpMulx(P) {
              "m",     // call micro-op
              RexrReg(rde), Vreg(rde), Mulx64);
     }
-#else
-    struct Dubble z = DubbleMul(y, x);
-    Put64(RegVreg(m, rde), z.lo);
-    Put64(RegRexrReg(m, rde), z.hi);
 #endif
   } else {
     u64 x;

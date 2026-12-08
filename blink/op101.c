@@ -121,7 +121,7 @@ static void InvlpgM(P) {
     // then INVLPG is the same as a NOP. -Quoth Intel §invlpg
     return;
   }
-#ifndef DISABLE_JIT
+#ifdef HAVE_JIT
   if (!IsJitDisabled(&m->system->jit)) {
     ResetJitPage(&m->system->jit, virt);
   }

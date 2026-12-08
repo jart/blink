@@ -430,7 +430,9 @@ static int Fork(struct Machine *m, u64 flags, u64 stack, u64 ctid) {
     LOCK(&m->system->jit.lock);
 #endif
     // leaf locks
+#ifdef HAVE_JIT
     LockJitGlobals();
+#endif
     LockHostPages();
     LockRdrand();
     LockPte32();
@@ -446,8 +448,8 @@ static int Fork(struct Machine *m, u64 flags, u64 stack, u64 ctid) {
     UnlockPte32();
     UnlockRdrand();
     UnlockHostPages();
-    UnlockJitGlobals();
 #ifdef HAVE_JIT
+    UnlockJitGlobals();
     UNLOCK(&m->system->jit.lock);
 #endif
 #ifndef HAVE_PTHREAD_PROCESS_SHARED

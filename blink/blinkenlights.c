@@ -3919,7 +3919,7 @@ static void OnSigSegv(int sig, siginfo_t *si, void *uc) {
 #ifdef __APPLE__
   sig = FixXnuSignal(m, sig, si);
 #endif
-#ifndef DISABLE_JIT
+#ifdef HAVE_JIT
   if (IsSelfModifyingCodeSegfault(m, si))
     return;
 #endif

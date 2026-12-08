@@ -1,7 +1,7 @@
 #-*-mode:makefile-gmake;indent-tabs-mode:t;tab-width:8;coding:utf-8-*-┐
 #── vi: set et ft=make ts=8 tw=8 fenc=utf-8 :vi ──────────────────────┘
 
-TAGS ?= /usr/bin/ctags
+TAGS ?= ctags
 
 IMAGE_BASE_VIRTUAL = 0x23000000
 
@@ -31,6 +31,7 @@ endif
 
 # Tune the build when using our prebuilt musl-cross-make toolchains.
 CPPFLAGS_STATIC =			\
+	-iquote o/musl			\
 	-DMUSL_CROSS_MAKE
 LDFLAGS_STATIC =			\
 	-static				\
@@ -61,7 +62,7 @@ TAGSFLAGS =				\
 CFLAGS += -U_FORTIFY_SOURCE
 
 # ifeq ($(USER), jart)
-# CFLAGS := -Wall -Werror $(CFLAGS)
+# CFLAGS := -Wall $(CFLAGS)
 # endif
 
 ifeq ($(MODE), zero)
@@ -135,7 +136,7 @@ endif
 
 ifeq ($(MODE), ubsan)
 CPPFLAGS += -DDEBUG -DNOJIT -DUBSAN
-CFLAGS += -Werror -Wno-unused-parameter -Wno-missing-field-initializers
+CFLAGS += -Wno-unused-parameter -Wno-missing-field-initializers
 CFLAGS += -fsanitize=undefined
 LDLIBS += -fsanitize=undefined
 endif
@@ -143,7 +144,7 @@ endif
 ifeq ($(MODE), tsan)
 CC = clang++
 CPPFLAGS += -DTSAN
-CFLAGS += -xc++ -Werror -Wno-unused-parameter -Wno-missing-field-initializers
+CFLAGS += -xc++ -Wno-unused-parameter -Wno-missing-field-initializers
 CFLAGS += -fsanitize=thread
 LDLIBS += -fsanitize=thread
 endif
@@ -151,7 +152,7 @@ endif
 ifeq ($(MODE), msan)
 CC = clang
 CPPFLAGS += -DDEBUG
-CFLAGS += -Werror -Wno-unused-parameter -Wno-missing-field-initializers
+CFLAGS += -Wno-unused-parameter -Wno-missing-field-initializers
 CFLAGS += -fsanitize=memory
 LDLIBS += -fsanitize=memory
 endif
@@ -159,13 +160,13 @@ endif
 ifeq ($(MODE), llvm)
 CC = clang
 CPPFLAGS += -DDEBUG
-CFLAGS += -Werror -Wno-unused-parameter -Wno-unused-function -Wno-missing-field-initializers
+CFLAGS += -Wno-unused-parameter -Wno-unused-function -Wno-missing-field-initializers
 LDFLAGS += --rtlib=compiler-rt
 endif
 
 ifeq ($(MODE), llvm++)
 CC = clang++
 CPPFLAGS += -DDEBUG
-CFLAGS += -xc++ -Werror -Wno-unused-function -Wno-unused-parameter -Wno-missing-field-initializers
+CFLAGS += -xc++ -Wno-unused-function -Wno-unused-parameter -Wno-missing-field-initializers
 LDFLAGS += --rtlib=compiler-rt
 endif

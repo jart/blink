@@ -17,6 +17,7 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/bitscan.h"
+#include "blink/dubble.h"
 #include "blink/x87.h"
 
 /**
@@ -92,18 +93,6 @@ static const u64 kPio2Limbs[4] = {
 
 ////////////////////////////////////////////////////////////////////////////////
 // 128-BIT SIGNIFICAND ARITHMETIC
-
-static void Mul64(u64 a, u64 b, u64 *hi, u64 *lo) {
-  u64 a0 = (u32)a, a1 = a >> 32;
-  u64 b0 = (u32)b, b1 = b >> 32;
-  u64 p00 = a0 * b0;
-  u64 p01 = a0 * b1;
-  u64 p10 = a1 * b0;
-  u64 p11 = a1 * b1;
-  u64 mid = (p00 >> 32) + (u32)p01 + (u32)p10;
-  *lo = (mid << 32) | (u32)p00;
-  *hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
-}
 
 static bool QIsZero(struct Q a) {
   return !a.h && !a.l;
@@ -275,21 +264,22 @@ static void Acc(u64 w[4], int i, u64 v) {
 }
 
 static struct Q QMul(struct Q a, struct Q b) {
-  u64 w[4] = {0}, hi, lo;
+  u64 w[4] = {0};
+  struct Dubble p;
   if (QIsZero(a) || QIsZero(b))
     return QZero();
-  Mul64(a.l, b.l, &hi, &lo);
-  Acc(w, 0, lo);
-  Acc(w, 1, hi);
-  Mul64(a.h, b.l, &hi, &lo);
-  Acc(w, 1, lo);
-  Acc(w, 2, hi);
-  Mul64(a.l, b.h, &hi, &lo);
-  Acc(w, 1, lo);
-  Acc(w, 2, hi);
-  Mul64(a.h, b.h, &hi, &lo);
-  Acc(w, 2, lo);
-  Acc(w, 3, hi);
+  p = DubbleMul(a.l, b.l);
+  Acc(w, 0, p.lo);
+  Acc(w, 1, p.hi);
+  p = DubbleMul(a.h, b.l);
+  Acc(w, 1, p.lo);
+  Acc(w, 2, p.hi);
+  p = DubbleMul(a.l, b.h);
+  Acc(w, 1, p.lo);
+  Acc(w, 2, p.hi);
+  p = DubbleMul(a.h, b.h);
+  Acc(w, 2, p.lo);
+  Acc(w, 3, p.hi);
   if (w[3] & kIntBit) {
     return QNorm(a.s ^ b.s, a.e + b.e + 1, w[3], w[2] | !!(w[1] | w[0]));
   } else {
@@ -507,7 +497,8 @@ static u64 GetBits(const u64 w[5], int i) {
 static int Reduce(struct X87 x, struct Q *r) {
   bool s, neg;
   int i, e, sh, pos;
-  u64 m, k, hi, lo, borrow, X[5], K[5];
+  u64 m, k, borrow, X[5], K[5];
+  struct Dubble p;
   struct Q ax, t;
   ax = QAbs(QFromX87(x));
   if (QCmpAbs(ax, kPio4) <= 0) {
@@ -532,13 +523,13 @@ static int Reduce(struct X87 x, struct Q *r) {
   for (i = 0; i < 4; ++i) {
     int j;
     u64 v;
-    Mul64(k, kPio2Limbs[i], &hi, &lo);
-    for (v = lo, j = i; j < 5 && v; ++j, v = 1) {
+    p = DubbleMul(k, kPio2Limbs[i]);
+    for (v = p.lo, j = i; j < 5 && v; ++j, v = 1) {
       K[j] += v;
       if (K[j] >= v)
         break;
     }
-    for (v = hi, j = i + 1; j < 5 && v; ++j, v = 1) {
+    for (v = p.hi, j = i + 1; j < 5 && v; ++j, v = 1) {
       K[j] += v;
       if (K[j] >= v)
         break;
