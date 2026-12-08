@@ -2385,17 +2385,72 @@ static int GetsockoptLinger(struct Machine *m, i32 fd, i64 optvaladdr,
   return rc;
 }
 
+// Linux rounds socket timeouts up to a whole number of jiffies, so the
+// smallest nonzero timeout lasts at least 1/HZ seconds. Some programs depend
+// on this, e.g. setting SO_RCVTIMEO to 1µs and then expecting a datagram that
+// was just sent over loopback to arrive. XNU honors tiny timeouts exactly and
+// delivers loopback packets asynchronously, so such reads fail with EAGAIN.
+// Do the same rounding as Linux with HZ=250 so that every host behaves alike.
+// Linux rounds socket timeouts up to a whole number of jiffies, so the
+// smallest nonzero timeout lasts at least 1/HZ seconds. Some programs depend
+// on this, e.g. setting SO_RCVTIMEO to 1µs and then expecting a datagram that
+// was just sent over loopback to arrive. XNU honors tiny timeouts exactly and
+// delivers loopback packets asynchronously, so such reads fail with EAGAIN.
+// Do the same as Linux's sock_set_timeout() with HZ=250 so hosts behave alike.
+static int SetsockoptTimeout(struct Machine *m, i32 fildes, int sysoptname,
+                             i64 optvaladdr, u32 optvalsize) {
+  int rc;
+  i64 sec, usec;
+  u8 tv[16];
+  struct Fd *fd;
+  struct timeval htv;
+  const i64 kJiffyUs = 1000000 / 250;
+  if (optvalsize < sizeof(tv)) return einval();
+  if (CopyFromUserRead(m, tv, optvaladdr, sizeof(tv)) == -1) return -1;
+  sec = Read64(tv);
+  usec = Read64(tv + 8);
+  if (usec < 0 || usec >= 1000000) {
+    errno = EDOM;
+    return -1;
+  }
+  if (sec < 0) {
+    sec = usec = 0;  // linux treats negative timeouts as infinite
+  } else {
+    usec = (usec + kJiffyUs - 1) / kJiffyUs * kJiffyUs;
+    if (usec == 1000000) {
+      usec = 0;
+      ++sec;
+    }
+  }
+  // linux's timeval layout only matches the host's on 64-bit hosts
+  htv.tv_sec = MIN(sec, NUMERIC_MAX(time_t));
+  htv.tv_usec = usec;
+  rc = VfsSetsockopt(fildes, SOL_SOCKET, sysoptname, &htv, sizeof(htv));
+  if (rc != -1 && sysoptname == SO_RCVTIMEO) {
+    LOCK(&m->system->fds.lock);
+    if ((fd = GetFd(&m->system->fds, fildes))) {
+      fd->norestart = sec || usec;
+    }
+    UNLOCK(&m->system->fds.lock);
+  }
+  return rc;
+}
+
 static int SysSetsockopt(struct Machine *m, i32 fildes, i32 level, i32 optname,
                          i64 optvaladdr, u32 optvalsize) {
-  int rc;
   void *optval;
-  struct Fd *fd;
   int syslevel, sysoptname;
   switch (level) {
     case SOL_SOCKET_LINUX:
       switch (optname) {
         case SO_LINGER_LINUX:
           return SetsockoptLinger(m, fildes, optvaladdr, optvalsize);
+        case SO_RCVTIMEO_LINUX:
+          return SetsockoptTimeout(m, fildes, SO_RCVTIMEO, optvaladdr,
+                                   optvalsize);
+        case SO_SNDTIMEO_LINUX:
+          return SetsockoptTimeout(m, fildes, SO_SNDTIMEO, optvaladdr,
+                                   optvalsize);
         default:
           break;
       }
@@ -2411,18 +2466,7 @@ static int SysSetsockopt(struct Machine *m, i32 fildes, i32 level, i32 optname,
     return -1;
   if (!(optval = SchlepR(m, optvaladdr, optvalsize)))
     return -1;
-  rc = VfsSetsockopt(fildes, syslevel, sysoptname, optval, optvalsize);
-  if (rc != -1 &&                      //
-      level == SOL_SOCKET_LINUX &&     //
-      optname == SO_RCVTIMEO_LINUX &&  //
-      optvalsize >= 4) {
-    LOCK(&m->system->fds.lock);
-    if ((fd = GetFd(&m->system->fds, fildes))) {
-      fd->norestart = !!Read32((u8 *)optval);
-    }
-    UNLOCK(&m->system->fds.lock);
-  }
-  return rc;
+  return VfsSetsockopt(fildes, syslevel, sysoptname, optval, optvalsize);
 }
 
 static int SysGetsockopt(struct Machine *m, i32 fildes, i32 level, i32 optname,
