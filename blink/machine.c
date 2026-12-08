@@ -2318,8 +2318,13 @@ void Blink(struct Machine *m) {
 
 void HandleFatalSystemSignal(struct Machine *m, const siginfo_t *si) {
   int sig;
+  u64 pte;
   RestoreIp(m);
-  m->faultaddr = ConvertHostToGuestAddress(m->system, si->si_addr, 0);
+  m->faultaddr = ConvertHostToGuestAddress(m->system, si->si_addr, &pte);
+  // blink never executes guest memory natively, and the host page is
+  // readable whenever the guest page is. therefore if the guest page
+  // is readable, then the host fault must have been caused by a write
+  m->faultwrite = (pte & (PAGE_V | PAGE_U)) == (PAGE_V | PAGE_U);
   sig = UnXlatSignal(si->si_signo);
   DeliverSignalToUser(m, sig, UnXlatSiCode(sig, si->si_code));
 }

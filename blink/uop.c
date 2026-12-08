@@ -779,8 +779,9 @@ const putreg64_f kPutReg64[] = {
 typedef i64 (*load_f)(const u8 *);
 typedef void (*store_f)(u8 *, u64);
 
-MICRO_OP static u8 *ResolveHost(i64 v) {
-  return ToHost(v);
+// the jit passes kSkew as an immediate since micro-ops can't use globals
+MICRO_OP static u8 *ResolveHost(i64 v, i64 skew) {
+  return (u8 *)(uintptr_t)(v + skew);
 }
 
 MICRO_OP static u8 *GetBegPtr(struct Machine *m, long i) {
@@ -1420,39 +1421,39 @@ const aluop_f kFastDec[4] = {
 MICRO_OP void FastPush(struct Machine *m, long rexbsrm) {
   u64 v, x = Get64(m->weg[rexbsrm]);
   Put64(m->sp, (v = Get64(m->sp) - 8));
-  Write64(ToHost(v), x);
+  Write64(ToHostM(m, v), x);
 }
 
 MICRO_OP void FastPop(struct Machine *m, long rexbsrm) {
   u64 v = Get64(m->sp);
   Put64(m->sp, v + 8);
-  Put64(m->weg[rexbsrm], Read64(ToHost(v)));
+  Put64(m->weg[rexbsrm], Read64(ToHostM(m, v)));
 }
 
 MICRO_OP void FastCall(struct Machine *m, u64 disp) {
   u64 v, x = m->ip + disp;
   Put64(m->sp, (v = Get64(m->sp) - 8));
-  Write64(ToHost(v), m->ip);
+  Write64(ToHostM(m, v), m->ip);
   m->ip = x;
 }
 
 MICRO_OP void FastCallAbs(u64 x, struct Machine *m) {
   u64 v;
   Put64(m->sp, (v = Get64(m->sp) - 8));
-  Write64(ToHost(v), m->ip);
+  Write64(ToHostM(m, v), m->ip);
   m->ip = x;
 }
 
 MICRO_OP void FastLeave(struct Machine *m) {
   u64 v = Get64(m->bp);
   Put64(m->sp, v + 8);
-  Put64(m->bp, Read64(ToHost(v)));
+  Put64(m->bp, Read64(ToHostM(m, v)));
 }
 
 MICRO_OP i64 PredictRet(struct Machine *m, i64 prediction) {
   u64 v = Get64(m->sp);
   Put64(m->sp, v + 8);
-  m->ip = Read64(ToHost(v));
+  m->ip = Read64(ToHostM(m, v));
   return m->ip ^ prediction;
 }
 
@@ -1844,10 +1845,11 @@ static unsigned JitterImpl(P, const char *fmt, va_list va, unsigned k,
             Jitter(A,
                    "L"         // load effective address
                    "t"         // arg0 = virtual address
+                   "a1i"       // arg1 = skew
                    "m"         // call micro-op (turn virtual into pointer)
                    "t"         // arg0 = pointer
                    LOADSTORE,  // call function (read word shared memory)
-                   ResolveHost, kLoad[log2sz]);
+                   (u64)kSkew, ResolveHost, kLoad[log2sz]);
           }
         } else {
           Jitter(A,
@@ -1882,11 +1884,12 @@ static unsigned JitterImpl(P, const char *fmt, va_list va, unsigned k,
                      "s3="       // sav3 = <pop>
                      "L"         // load effective address
                      "t"         // arg0 = virtual address
+                     "a1i"       // arg1 = skew
                      "m"         // call micro-op
                      "s3a1="     // arg1 = sav3
                      "t"         // arg0 = res0
                      LOADSTORE,  // call micro-op (write word to shared memory)
-                     ResolveHost, kStore[log2sz]);
+                     (u64)kSkew, ResolveHost, kStore[log2sz]);
             }
           } else {
             Jitter(A,
@@ -1934,12 +1937,13 @@ static unsigned JitterImpl(P, const char *fmt, va_list va, unsigned k,
                   "r0s3="     // sav3 = res0
                   "L"         // load effective address
                   "t"         // arg0 = virtual address
+                  "a1i"       // arg1 = skew
                   "m"         // call micro-op
                   "s4a2="     // arg2 = sav4
                   "s3a1="     // arg1 = sav3
                   "t"         // arg0 = res0
                   LOADSTORE,  // call micro-op (store vector to shared memory)
-                  ResolveHost, kStore[log2sz]);
+                  (u64)kSkew, ResolveHost, kStore[log2sz]);
             }
           } else {
             Jitter(A,
@@ -2051,10 +2055,11 @@ static unsigned JitterImpl(P, const char *fmt, va_list va, unsigned k,
             Jitter(A, "L");  // load effective address
           } else {
             Jitter(A,
-                   "L"   // load effective address
-                   "t"   // arg0 = virtual address
-                   "m",  // res0 = call micro-op (turn virtual into pointer)
-                   ResolveHost);
+                   "L"    // load effective address
+                   "t"    // arg0 = virtual address
+                   "a1i"  // arg1 = skew
+                   "m",   // res0 = call micro-op (turn virtual into pointer)
+                   (u64)kSkew, ResolveHost);
           }
         } else {
           Jitter(A,

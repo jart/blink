@@ -29,6 +29,7 @@
 #include "blink/debug.h"
 #include "blink/log.h"
 #include "blink/macros.h"
+#include "blink/random.h"
 #include "blink/tunables.h"
 #include "blink/types.h"
 #include "blink/util.h"
@@ -146,10 +147,55 @@ static u64 ScaleAddress(u64 address) {
 // then the goal is to supply mmap(0, ...) to the host kernel too;
 // but we can't do that on systems like rasberry pi, since they'll
 // assign addresses greater than 2**47 which won't fit with x86_64
+#ifdef HAVE_SKEW
+int64_t g_skew = kSkewDefault;
+
+// picks a random 4gb-aligned skew for this process. it must not change
+// once guest memory or jit code exists, so this must run very early. a
+// BLINK_SKEW environment variable may be passed to choose it manually,
+// which can be useful for reproducing crashes.
+//
+// guest address plus skew must fit in the host address space, which we
+// probed earlier, e.g. 47 bits on apple silicon. if the host has enough
+// room, then the entire x86-64 user address space is made available to
+// the guest. otherwise we sacrifice its very top, since linux programs
+// don't normally use it.
+static void InitSkew(void) {
+  char *s;
+  u64 top, max, guest, rand = 0;
+  if ((s = getenv("BLINK_SKEW")) && *s) {
+    g_skew = strtoll(s, 0, 0);
+    return;
+  }
+  top = FLAG_vaspace + 1;
+  if (top >= kSkewMinimum + kSkewGuestMax) {
+    guest = kSkewGuestMax;
+  } else {
+    guest = kSkewGuestMin;
+  }
+  if (top < kSkewMinimum + guest) {
+    // the host address space is too small, e.g. a raspberry pi with 39
+    // bits, so we have no choice but to use the traditional layout
+    g_skew = kSkewDefault;
+    return;
+  }
+  max = MIN(top - guest, kSkewMaximum);
+  GetRandom(&rand, sizeof(rand), 0);
+  g_skew = kSkewMinimum +
+           rand % ((max - kSkewMinimum) / kSkewAlign + 1) * kSkewAlign;
+  MEM_LOGF("host has %d-bit address space so choosing skew %#" PRIx64
+           " leaves guest with [0,%#" PRIx64 ")",
+           FLAG_vabits, g_skew, top - g_skew);
+}
+#endif
+
 void InitMap(void) {
   FLAG_pagesize = GetSystemPageSize();
   FLAG_vabits = GetBitsInAddressSpace();
   FLAG_vaspace = GetVirtualAddressSpace(FLAG_vabits, FLAG_pagesize);
+#ifdef HAVE_SKEW
+  InitSkew();
+#endif
   FLAG_aslrmask = ScaleAddress(kAslrMask);
   FLAG_imagestart = ScaleAddress(kImageStart);
   FLAG_automapstart = ScaleAddress(kAutomapStart);

@@ -425,6 +425,7 @@ struct Machine *NewMachine(struct System *system, struct Machine *parent) {
   m->oplen = 0;
   m->system = system;
   m->mode = system->mode;
+  m->skew = kSkew;
   // a spawned machine doesn't have a thread until SysSpawn() makes it
   m->thread = pthread_self();
   m->hasthread = !parent;
@@ -814,6 +815,11 @@ static int DetermineHostProtection(int prot) {
   int sysprot;
   // blink never executes guest memory on metal
   sysprot = prot & ~PROT_EXEC;
+  // x86 page tables can't express execute-only or write-only memory,
+  // so linux makes such pages readable, e.g. ape uses exec-only text
+  if (prot & (PROT_EXEC | PROT_WRITE)) {
+    sysprot |= PROT_READ;
+  }
   // when memory is being fully virtualized,
   // blink will check permissions on its own
   // note we can't force write permission in
@@ -1144,7 +1150,8 @@ int GetProtection(u64 key) {
 
 u64 SetProtection(int prot) {
   u64 key = 0;
-  if (prot & PROT_READ)
+  // x86 page tables can't express execute-only or write-only memory
+  if (prot & (PROT_READ | PROT_WRITE | PROT_EXEC))
     key |= PAGE_U;
   if (prot & PROT_WRITE)
     key |= PAGE_RW;

@@ -68,6 +68,15 @@ void DeliverSignal(struct Machine *m, int sig, int code) {
       sig == SIGBUS_LINUX ||   //
       sig == SIGTRAP_LINUX) {
     Write64(sf.si.addr, m->faultaddr);
+    if (sig == SIGSEGV_LINUX) {
+      // linux reports the x86 page fault error code to signal handlers
+      // which programs like qemu need, to detect self-modifying code.
+      // bit 0 means page was present, bit 1 means the access was write
+      // and bit 2 means it happened in user mode.
+      Write64(sf.uc.trapno, 14);
+      Write64(sf.uc.err, 4 | (code == SEGV_ACCERR_LINUX ? 1 : 0) |
+                             (m->faultwrite ? 2 : 0));
+    }
     SYS_LOGF("delivering %s {.si_code = %d, .si_addr = %#" PRIx64 "}",
              DescribeSignal(sig), code, m->faultaddr);
   } else {

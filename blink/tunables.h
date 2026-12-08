@@ -16,10 +16,29 @@
 #define LINUX_VERSION       MKVERSION(LINUX_MAJOR, LINUX_MINOR, LINUX_PATCH)
 #define BLINK_VERSION       MKVERSION(BLINK_MAJOR, BLINK_MINOR, BLINK_PATCH)
 
-#if CAN_64BIT && defined(__APPLE__)
-#define kSkew 0x088800000000
+#if CAN_64BIT
+// with linear memory, guest addresses are moved up by a random 4gb-aligned
+// amount chosen once per process in InitMap(). this way the guest program
+// can't collide with the blink executable, even if they're linked at the
+// same address, e.g. when blink runs itself. it's also needed on macOS
+// since it reserves the first 4gb of address space (__PAGEZERO). JIT code
+// can't read globals, so micro-ops must use m->skew, or have the JIT bake
+// kSkew into the generated code as an immediate.
+#define HAVE_SKEW
+#define kSkew g_skew
+#ifdef __APPLE__
+#define kSkewDefault 0x088800000000  // used until InitMap() is called
 #else
-#define kSkew 0x000000000000
+#define kSkewDefault 0
+#endif
+#define kSkewMinimum  0x010000000000  // stay above blink image, heap, etc.
+#define kSkewMaximum  0x050000000000  // guest stack must stay below linux pie
+#define kSkewAlign    0x000100000000  // 4gb aligned
+#define kSkewGuestMin 0x780000000000  // cosmo uses 0x7000'00000000 area
+#define kSkewGuestMax 0x800000000000  // x86-64 user address space
+extern int64_t g_skew;
+#else
+#define kSkew 0
 #endif
 
 #define kAslrMask      0x03ffff000000  // 16mb before pointers get nasty

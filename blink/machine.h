@@ -143,9 +143,17 @@
 #define _Atomicish(t) t
 #endif
 
-MICRO_OP_SAFE u8 *ToHost(i64 v) {
+// converts guest address to host address w/ linear memory
+// this can't be used by micro-ops; they must use ToHostM()
+static inline u8 *ToHost(i64 v) {
   return (u8 *)(uintptr_t)(v + kSkew);
 }
+
+#ifdef HAVE_SKEW
+#define ToHostM(m, v) ((u8 *)(uintptr_t)((v) + (m)->skew))
+#else
+#define ToHostM(m, v) ((u8 *)(uintptr_t)(v))
+#endif
 
 static inline i64 ToGuest(void *r) {
   i64 v = (uintptr_t)r - kSkew;
@@ -425,6 +433,7 @@ struct Machine {               //
   };  //
   struct MachineFpu fpu;                 // FLOATING-POINT REGISTER FILE
   u32 mxcsr;                             // SIMD status control register
+  i64 skew;                              // copy of kSkew for micro-ops
   pthread_t thread;                      // [machines_lock] POSIX thread
   bool hasthread;                        // [machines_lock] thread is valid
   struct FreeList freelist;              // to make system calls simpler
@@ -453,6 +462,7 @@ struct Machine {               //
   bool boop;                             //
   i8 trapno;                             //
   i8 segvcode;                           //
+  bool faultwrite;                       // segfault was caused by write
   struct MachineTlb tlb[32];             //
   sigjmp_buf onhalt;                     //
   struct sigaltstack_linux sigaltstack;  //
