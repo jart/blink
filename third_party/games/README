@@ -17,3 +17,33 @@ ORIGIN
     TetrOS
     https://github.com/daniel-e/tetros/tree/master/tetros.img
     MIT License
+
+  invaders.bin
+    Invaders
+    https://github.com/nanochess/Invaders/raw/refs/heads/master/invaders.img
+    BSD-2-Clause License
+
+  ray.bin
+    Ray Tracer
+    https://github.com/nanochess/RayTracer/raw/refs/heads/master/ray.img
+    BSD-2-Clause License
+
+  heart.bin
+    Heart
+    https://github.com/nanochess/heart/raw/refs/heads/main/heart.img
+    BSD-2-Clause License
+
+  bricks.bin
+    Bricks
+    https://github.com/nanochess/bricks/raw/refs/heads/master/bricks.img
+    BSD-2-Clause License
+
+  doom.bin
+    cubicDoom
+    https://github.com/nanochess/cubicDoom/raw/refs/heads/master/doom.img
+    BSD-2-Clause License
+
+  rogue.bin
+    Rogue
+    https://github.com/nanochess/bootRogue/raw/refs/heads/master/rogue.img
+    BSD-2-Clause License

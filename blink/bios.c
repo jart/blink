@@ -41,6 +41,7 @@
 #include "blink/timespec.h"
 #include "blink/util.h"
 #include "blink/vfs.h"
+#include "blink/vga.h"
 
 static const struct Chs {
   ssize_t imagesize;
@@ -831,40 +832,60 @@ update:
 
 void VidyaServiceSetMode(int mode) {
   int cols, lines;
-  vidya = mode;
-  if (SpyAddress(m, 0xB0000)) {
-    ptyisenabled = true;
-    lines = 25;
-    switch (mode) {
-      case 0:  // CGA 40x25 16-gray
-      case 1:  // CGA 40x25 16-color
-        cols = 40;
-        break;
-      case 2:  // CGA 80x25 16-gray
-      case 3:  // CGA 80x25 16-color
-      case 7:  // MDA 80x25 4-gray
-        cols = 80;
-        break;
-      default:
-        unassert(mode == kModePty);
-        pty->conf &= ~kPtyNocursor;
-        break;
-    }
-    if (mode == kModePty)
+  bool noclear = false;
+  if (mode != kModePty) {
+    noclear = mode & 0x80;  // int 0x10 ah=0 al bit 7 keeps video memory
+    mode &= 0x7F;
+  }
+  switch (mode) {
+    case 0:  // CGA 40x25 16-gray
+    case 1:  // CGA 40x25 16-color
+      cols = 40;
+      break;
+    case 2:  // CGA 80x25 16-gray
+    case 3:  // CGA 80x25 16-color
+    case 7:  // MDA 80x25 4-gray
+      cols = 80;
+      break;
+    case kVgaMode13:  // VGA 320x200 256-color (bios text is 40x25)
+      cols = 40;
+      break;
+    case kModePty:
+      cols = 0;
+      break;
+    default:
+      LOGF("video mode %#x isn't supported", mode);
       return;
-    SetBdaVmode(mode);
-    SetBdaLines(lines);  // EGA BIOS - max valid line #
-    SetBdaCols(cols);
-    SetBdaPagesz(cols * BdaLines * 2);
-    SetBdaCurpage(0);
-    SetBdaCurx(0);
-    SetBdaCury(0);
-    SetBdaCurstart(5);  // cursor ▂ scan lines 5..7 of 0..7
-    SetBdaCurend(7);
-    SetBdaCrtc(0x3D4);
-    VidyaServiceClearScreen(0, 0, cols, BdaLines, ATTR_DEFAULT);
-  } else {
+  }
+  vidya = mode;
+  if (!SpyAddress(m, 0xB0000)) {
     LOGF("maybe you forgot -r flag");
+    return;
+  }
+  ptyisenabled = true;
+  if (mode == kModePty) {
+    pty->conf &= ~kPtyNocursor;
+    return;
+  }
+  lines = 25;
+  SetBdaVmode(mode);
+  SetBdaLines(lines);  // EGA BIOS - max valid line #
+  SetBdaCols(cols);
+  SetBdaPagesz(mode == kVgaMode13 ? kVgaPixels : cols * BdaLines * 2);
+  SetBdaCurpage(0);
+  SetBdaCurx(0);
+  SetBdaCury(0);
+  SetBdaCurstart(5);  // cursor ▂ scan lines 5..7 of 0..7
+  SetBdaCurend(7);
+  SetBdaCrtc(0x3D4);
+  if (mode == kVgaMode13) {
+    ResetVgaPalette();
+    if (!noclear) {
+      memset(m->system->real + kVgaBase, 0, kVgaPixels);
+      SetWriteAddr(m, kVgaBase, kVgaPixels);
+    }
+  } else if (!noclear) {
+    VidyaServiceClearScreen(0, 0, cols, BdaLines, ATTR_DEFAULT);
   }
 }
 
@@ -1049,6 +1070,74 @@ static void OnVidyaServiceFont(void) {
   }
 }
 
+// int 0x10 ah=0x0c writes pixel al at column cx and row dx
+static void OnVidyaServiceWritePixel(void) {
+  u8 *px;
+  unsigned x = Get16(m->cx), y = Get16(m->dx);
+  if (vidya != kVgaMode13 || x >= kVgaWidth || y >= kVgaHeight)
+    return;
+  px = m->system->real + kVgaBase + y * kVgaWidth + x;
+  if (m->al & 0x80) {
+    *px ^= m->al & 0x7F;  // like ibm bios, bit 7 means xor
+  } else {
+    *px = m->al;
+  }
+  SetWriteAddr(m, kVgaBase + y * kVgaWidth + x, 1);
+}
+
+// int 0x10 ah=0x0d reads pixel at column cx and row dx into al
+static void OnVidyaServiceReadPixel(void) {
+  unsigned x = Get16(m->cx), y = Get16(m->dx);
+  if (vidya != kVgaMode13 || x >= kVgaWidth || y >= kVgaHeight) {
+    m->al = 0;
+    return;
+  }
+  m->al = m->system->real[kVgaBase + y * kVgaWidth + x];
+}
+
+// int 0x10 ah=0x10 manages the palette
+static void OnVidyaServicePalette(void) {
+  u8 *p;
+  unsigned i, n;
+  i64 addr;
+  switch (m->al) {
+    case 0x10:  // set dac register bx to dh,ch,cl as r,g,b
+      i = Get16(m->bx) & 255;
+      g_vgadac[i][0] = m->dh & 63;
+      g_vgadac[i][1] = m->ch & 63;
+      g_vgadac[i][2] = m->cl & 63;
+      break;
+    case 0x15:  // get dac register bx into dh,ch,cl as r,g,b
+      i = Get16(m->bx) & 255;
+      m->dh = g_vgadac[i][0];
+      m->ch = g_vgadac[i][1];
+      m->cl = g_vgadac[i][2];
+      break;
+    case 0x12:  // set cx dac registers starting at bx from es:dx
+    case 0x17:  // get cx dac registers starting at bx into es:dx
+      i = Get16(m->bx);
+      n = Get16(m->cx);
+      addr = m->es.base + Get16(m->dx);
+      if (i > 256 || n > 256 - i || addr + n * 3 > kRealSize)
+        break;
+      p = m->system->real + addr;
+      if (m->al == 0x12) {
+        SetReadAddr(m, addr, n * 3);
+        for (; n--; ++i, p += 3) {
+          g_vgadac[i][0] = p[0] & 63;
+          g_vgadac[i][1] = p[1] & 63;
+          g_vgadac[i][2] = p[2] & 63;
+        }
+      } else {
+        SetWriteAddr(m, addr, n * 3);
+        memcpy(p, g_vgadac[i], n * 3);
+      }
+      break;
+    default:  // ega palette and attribute registers don't affect mode 13h
+      break;
+  }
+}
+
 static void OnVidyaServiceDisplayCombination(void) {
   if (m->al == 0x00) {
     m->al = 0x1A;                      // function supported
@@ -1102,7 +1191,15 @@ static void OnVidyaService(void) {
       OnVidyaServiceSetActivePage();
       break;
     case 0x0B:  // set cga palette
-    case 0x10:  // ega/vga palette registers
+      break;
+    case 0x0C:
+      OnVidyaServiceWritePixel();
+      break;
+    case 0x0D:
+      OnVidyaServiceReadPixel();
+      break;
+    case 0x10:
+      OnVidyaServicePalette();
       break;
     case 0x11:
       OnVidyaServiceFont();
@@ -1233,6 +1330,67 @@ static u8 saveal;
 static u16 stuffed[16];  // keystrokes queued by int 0x16 ah=0x05
 static unsigned stuffedcount;
 
+// The terminal only tells us about shift, ctrl, and alt as part of the
+// keys they modify, so we can't know when they're held down by themselves.
+// We guess instead, by holding the modifiers of each key typed for a bit.
+// That lets games which poll int 0x16 ah=0x02, e.g. nanochess invaders,
+// be played using ctrl/alt/shift chords like ^A, ESC a, and A, or xterm
+// sequences like shift+arrow. If the key repeats, it's still held down.
+static u8 heldmods;          // bda 0x17 bits implied by recent keystrokes
+static struct timespec heldtil;  // when we stop thinking they're held
+
+static u8 GetKeyModifiers(const char *p, size_t n) {
+  size_t i;
+  int x, mods;
+  if (n >= 3 && p[0] == 033 && (p[1] == '[' || p[1] == 'O')) {
+    // csi with modifier parameter, e.g. \e[1;2A is shift+up
+    for (i = n; i > 2; --i) {
+      if (p[i - 1] == ';') {
+        x = atoi(p + i) - 1;
+        mods = 0;
+        if (x & 1)
+          mods |= 0x02;  // left shift
+        if (x & 2)
+          mods |= 0x08;  // alt
+        if (x & 4)
+          mods |= 0x04;  // ctrl
+        return mods;
+      }
+    }
+    return 0;
+  } else if (n >= 2 && p[0] == 033) {
+    return 0x08;  // alt, which terminals send as an escape prefix
+  } else if (n == 1 && (p[0] & 255) < 32 && p[0] != '\t' && p[0] != '\r' &&
+             p[0] != '\n' && p[0] != '\b' && p[0] != 033) {
+    return 0x04;  // ctrl
+  } else if (n == 1 && 'A' <= p[0] && p[0] <= 'Z') {
+    return 0x02;  // left shift
+  } else {
+    return 0;
+  }
+}
+
+static void NoteKeyModifiers(const char *p, size_t n) {
+  u8 mods;
+  struct timespec now;
+  now = GetTime();
+  mods = GetKeyModifiers(p, n);
+  if (mods && mods == heldmods && CompareTime(now, heldtil) < 0) {
+    // keyboard auto-repeat is happening, so the chord is still held
+    heldtil = AddTime(now, FromMilliseconds(120));
+  } else {
+    // wait longer for the first repeat, since keyboards delay it
+    heldmods = mods;
+    heldtil = AddTime(now, FromMilliseconds(550));
+  }
+}
+
+static u8 GetHeldModifiers(void) {
+  if (heldmods && CompareTime(GetTime(), heldtil) >= 0)
+    heldmods = 0;
+  return heldmods;
+}
+
 static void OnKeyboardServiceReadKeyPress(void) {
   uint8_t b;
   ssize_t rc;
@@ -1258,6 +1416,7 @@ static void OnKeyboardServiceReadKeyPress(void) {
     rc = ReadAnsi(ttyin, buf, sizeof(buf));
     if (rc > 0) {
       pending = rc;
+      NoteKeyModifiers(buf, rc);
     } else {
       HandleAppReadInterrupt(rc != -1 || errno != EINTR);
       return;
@@ -1311,6 +1470,24 @@ static void OnKeyboardServiceCheckKeyPress(void) {
   }
 }
 
+// reads pending keystrokes so we learn which modifiers are held, for a
+// program that's polling the shift state. One keystroke is kept for it to
+// read with ah=0x00 later. Older ones get dropped, like when the typeahead
+// buffer of a real pc gets full, since the program isn't reading them.
+static void PumpKeyboard(void) {
+  int i;
+  u16 ax = Get16(m->ax);
+  // bound the loop, since a held key auto-repeats faster than we redraw
+  for (i = 0; i < 4 && !stuffedcount && HasPendingKeyboard(); ++i) {
+    savechar = false;
+    OnKeyboardServiceReadKeyPress();
+    savechar = true;
+    saveah = m->ah;
+    saveal = m->al;
+  }
+  Put16(m->ax, ax);
+}
+
 static void OnKeyboardServiceStuffKey(void) {
   if (stuffedcount < ARRAYLEN(stuffed)) {
     stuffed[stuffedcount++] = Get16(m->cx);
@@ -1329,6 +1506,12 @@ static void OnKeyboardService(void) {
       ((ah == 0x01 || ah == 0x11) && !GetFlag(m->flags, FLAGS_ZF))) {
     LOGF("int16 ah=%02x -> key ax=%04x '%c'", ah, Get16(m->ax),
          0x20 <= m->al && m->al < 0x7f ? m->al : '.');
+  } else if (ah == 0x02 || ah == 0x12) {
+    static u8 lastshift;
+    if (m->al != lastshift) {  // games poll this constantly
+      LOGF("int16 ah=%02x -> shift state %02x", ah, m->al);
+      lastshift = m->al;
+    }
   } else if (ah != 0x01 && ah != 0x11) {
     LOGF("int16 ah=%02x -> ax=%04x", ah, Get16(m->ax));
   }
@@ -1345,11 +1528,12 @@ static void OnKeyboardService2(void) {
       OnKeyboardServiceCheckKeyPress();
       break;
     case 0x02:
-      // the terminal doesn't tell us about shift keys being held down
-      m->al = GetBda8(0x17);
+      PumpKeyboard();
+      m->al = GetBda8(0x17) | GetHeldModifiers();
       break;
     case 0x12:
-      m->al = GetBda8(0x17);
+      PumpKeyboard();
+      m->al = GetBda8(0x17) | GetHeldModifiers();
       m->ah = GetBda8(0x18);
       break;
     case 0x03:  // set typematic rate

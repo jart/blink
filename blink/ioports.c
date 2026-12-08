@@ -30,6 +30,7 @@
 #include "blink/syscall.h"
 #include "blink/thread.h"
 #include "blink/timespec.h"
+#include "blink/vga.h"
 #include "blink/uart.h"
 
 #ifndef DISABLE_METAL
@@ -339,6 +340,12 @@ u64 OpIn(struct Machine *m, u16 p) {
     case 0x3FE:
     case 0x3FF:
       return OpSerialIn(m, p - 0x3F8);
+    case 0x3C6:
+    case 0x3C7:
+    case 0x3C8:
+    case 0x3C9:
+    case 0x3DA:
+      return VgaIn(p);
     default:
       return -1;
   }
@@ -374,6 +381,12 @@ int OpOut(struct Machine *m, u16 p, u32 x) {
       return 0;
     case 0x61:
       port61 = (port61 & 0x30) | (x & 0x0F);
+      return 0;
+    case 0x3C6:
+    case 0x3C7:
+    case 0x3C8:
+    case 0x3C9:
+      VgaOut(p, x);
       return 0;
     case 0x64:
       kbccmd = x;

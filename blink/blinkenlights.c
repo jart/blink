@@ -79,6 +79,7 @@
 #include "blink/types.h"
 #include "blink/unwind.h"
 #include "blink/util.h"
+#include "blink/vga.h"
 #include "blink/vfs.h"
 #include "blink/watch.h"
 #include "blink/web.h"
@@ -1445,6 +1446,10 @@ static void DrawDisplay(struct Panel *p) {
     case 7:  // MDA 80x25 4-gray
       DrawHr(&pan.displayhr, "MONOCHROME DISPLAY ADAPTER");
       DrawMda(p, (u8(*)[80][2])(m->system->real + 0xb0000), pty->x, pty->y);
+      break;
+    case kVgaMode13:  // VGA 320x200 256-color
+      DrawHr(&pan.displayhr, "VIDEO GRAPHICS ARRAY");
+      DrawVga(p, m->system->real + kVgaBase);
       break;
     case kModePty:
     default:
