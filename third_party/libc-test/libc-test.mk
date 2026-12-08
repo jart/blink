@@ -82,8 +82,13 @@ LIBC_TEST_TESTS =										\
 	o/$(MODE)/third_party/libc-test/bin/2/regression/regex-backref-0.elf.ok			\
 	o/$(MODE)/third_party/libc-test/bin/2/regression/regex-negated-range.elf.ok		\
 	o/$(MODE)/third_party/libc-test/bin/2/regression/sigreturn.elf.ok			\
+	o/$(MODE)/third_party/libc-test/bin/2/regression/execle-env.elf.ok			\
+	o/$(MODE)/third_party/libc-test/bin/2/functional/vfork.elf.ok				\
+	o/$(MODE)/third_party/libc-test/bin/3/functional/popen.elf.ok				\
+	o/$(MODE)/third_party/libc-test/bin/2/functional/tls_init.elf.ok			\
 	o/$(MODE)/third_party/libc-test/bin/2/regression/rewind-clear-error.elf.ok		\
 	o/$(MODE)/third_party/libc-test/bin/2/regression/sigaltstack.elf.ok			\
+	o/$(MODE)/third_party/libc-test/bin/2/regression/pthread_cond-smasher.elf.ok		\
 	o/$(MODE)/third_party/libc-test/bin/2/regression/pthread_condattr_setclock.elf.ok	\
 	o/$(MODE)/third_party/libc-test/bin/2/regression/fgets-eof.elf.ok			\
 	o/$(MODE)/third_party/libc-test/bin/2/regression/setvbuf-unget.elf.ok			\
@@ -129,9 +134,6 @@ LIBC_TEST_TESTS =										\
 	o/$(MODE)/third_party/libc-test/bin/3/regression/daemon-failure.elf.ok			\
 	o/$(MODE)/third_party/libc-test/bin/3/functional/inet_pton.elf.ok
 
-# TODO(jart): This needs a longer timeout.
-# o/$(MODE)/third_party/libc-test/bin/2/regression/pthread_cond-smasher.elf.ok
-
 ifneq ($(wildcard /dev/shm),)
 ifneq ($(HOST_SYSTEM), FreeBSD)
 LIBC_TEST_TESTS +=										\
@@ -163,32 +165,6 @@ LIBC_TEST_TESTS +=										\
 	o/$(MODE)/third_party/libc-test/bin/3/regression/malloc-oom.elf.ok			\
 	o/$(MODE)/third_party/libc-test/bin/3/regression/setenv-oom.elf.ok
 endif
-
-################################################################################
-# FLAKY TESTS
-
-# This test execve()'s the system /bin/sh. GitHub Actions Linux
-# environment reports "sh: error while loading shared libraries:
-# libc.so.6: cannot stat shared object: No such file or directory".
-#
-# o/$(MODE)/third_party/libc-test/bin/2/regression/execle-env.elf.ok
-
-# This test also executes /bin/sh so it's failing on GitHub Actions. It
-# also fails for unexplained reasons on OpenBSD.
-#
-# o/$(MODE)/third_party/libc-test/bin/2/functional/vfork.elf.ok
-
-# These tests work fine but they launch /bin/sh so avoiding adding them
-# to `make check` until we find some way to detect GA environment.
-#
-# o/$(MODE)/third_party/libc-test/bin/3/functional/popen.elf.ok
-# o/$(MODE)/third_party/libc-test/bin/3/functional/spawn.elf.ok
-
-# Fails on GitHub Actions Linux with "SEGMENTATION FAULT AT ADDRESS 10"
-# and this hasn't happened in any other environment.
-# https://github.com/jart/blink/actions/runs/4131367559/jobs/7138932392
-#
-# o/$(MODE)/third_party/libc-test/bin/2/functional/tls_init.elf.ok
 
 ################################################################################
 
