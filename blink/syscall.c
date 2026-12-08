@@ -1140,13 +1140,18 @@ static int SysMadvise(struct Machine *m, i64 addr, u64 len, int advice) {
   return 0;
 }
 
+// Linux returns the exact break that was asked for, while mapping memory
+// up to the next page boundary. glibc's malloc() depends on that, since it
+// assumes that heap memory past the old break was obtained by someone else
+// if the break doesn't end up where it asked, i.e. "corrupted top size".
 static i64 SysBrk(struct Machine *m, i64 addr) {
-  i64 rc, size;
   long pagesize;
+  i64 rc, size, want;
   BEGIN_NO_PAGE_FAULTS;
   LOCK(&m->system->mmap_lock);
   MEM_LOGF("brk(%#" PRIx64 ") currently %#" PRIx64, addr, m->system->brk);
   pagesize = FLAG_pagesize;
+  want = addr;
   addr = ROUNDUP(addr, pagesize);
   if (addr >= kNullSize) {
     if (addr > m->system->brk) {
@@ -1180,8 +1185,16 @@ static i64 SysBrk(struct Machine *m, i64 addr) {
         m->system->brk = addr;
       }
     }
+    if (m->system->brk == addr) {
+      m->system->brkcur = want;
+    }
   }
-  rc = m->system->brk;
+  if (m->system->brkcur &&
+      ROUNDUP(m->system->brkcur, pagesize) == m->system->brk) {
+    rc = m->system->brkcur;
+  } else {
+    rc = m->system->brk;
+  }
   unassert(CheckMemoryInvariants(m->system));
   UNLOCK(&m->system->mmap_lock);
   END_NO_PAGE_FAULTS;

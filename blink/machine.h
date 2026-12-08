@@ -293,7 +293,8 @@ struct System {
   u64 cr2;
   u64 cr3;
   u64 cr4;
-  i64 brk;
+  i64 brk;     // end of heap memory, which is rounded up to page size
+  i64 brkcur;  // exact break reported to program, or 0 if same as brk
   i64 automap;
   i64 memchurn;
   i64 codestart;

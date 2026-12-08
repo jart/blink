@@ -777,6 +777,7 @@ error: unsupported executable; we need:\n\
   m->system->codesize = 0;
   m->system->codestart = 0;
   m->system->brk = FLAG_imagestart;
+  m->system->brkcur = 0;
   m->system->automap = FLAG_automapstart;
   if (HasLinearMapping()) {
     m->system->brk ^= Read64(elf->rng) & FLAG_aslrmask;
