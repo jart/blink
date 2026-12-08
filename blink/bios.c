@@ -986,6 +986,144 @@ static wint_t VidyaServiceXlatTeletype(u8 c) {
   }
 }
 
+// Programs like the ELKS headless console send ANSI escape sequences
+// through bios teletype, expecting them to be shown on a terminal. A
+// real bios would display them as cp437 glyphs, so in text modes, we
+// interpret common CSI sequences, like ANSI.SYS does on MS-DOS. The
+// sequences we don't support are swallowed instead of being printed.
+static struct VidyaAnsi {
+  u8 state;  // 0 is normal, 1 saw ESC, 2 inside CSI
+  u8 n;      // number of parameters
+  u16 p[8];  // parameters
+} vidya_ansi;
+
+static int VidyaAnsiParam(int i, int dflt) {
+  return i < vidya_ansi.n && vidya_ansi.p[i] ? vidya_ansi.p[i] : dflt;
+}
+
+static void VidyaAnsiExecute(u8 c) {
+  u8 attr;
+  int x, y, xn, yn, k;
+  x = BdaCurx;
+  y = BdaCury;
+  xn = BdaCols;
+  yn = BdaLines;
+  attr = video_ram()[(page_offsetw() + y * xn + x) * 2 + 1];
+  switch (c) {
+    case 'A':  // CUU: cursor up
+      y -= VidyaAnsiParam(0, 1);
+      break;
+    case 'B':  // CUD: cursor down
+      y += VidyaAnsiParam(0, 1);
+      break;
+    case 'C':  // CUF: cursor forward
+      x += VidyaAnsiParam(0, 1);
+      break;
+    case 'D':  // CUB: cursor backward
+      x -= VidyaAnsiParam(0, 1);
+      break;
+    case 'G':  // CHA: cursor column
+      x = VidyaAnsiParam(0, 1) - 1;
+      break;
+    case 'd':  // VPA: cursor row
+      y = VidyaAnsiParam(0, 1) - 1;
+      break;
+    case 'H':  // CUP: cursor position
+    case 'f':
+      y = VidyaAnsiParam(0, 1) - 1;
+      x = VidyaAnsiParam(1, 1) - 1;
+      break;
+    case 'K':  // EL: erase in line
+      switch (VidyaAnsiParam(0, 0)) {
+        case 0:
+          VidyaServiceClearLine(x, xn - 1, y, attr);
+          break;
+        case 1:
+          VidyaServiceClearLine(0, x, y, attr);
+          break;
+        case 2:
+          VidyaServiceClearLine(0, xn - 1, y, attr);
+          break;
+      }
+      return;
+    case 'J':  // ED: erase in display
+      switch (VidyaAnsiParam(0, 0)) {
+        case 0:
+          VidyaServiceClearLine(x, xn - 1, y, attr);
+          for (k = y + 1; k < yn; ++k) {
+            VidyaServiceClearLine(0, xn - 1, k, attr);
+          }
+          break;
+        case 1:
+          for (k = 0; k < y; ++k) {
+            VidyaServiceClearLine(0, xn - 1, k, attr);
+          }
+          VidyaServiceClearLine(0, x, y, attr);
+          break;
+        case 2:
+        case 3:
+          for (k = 0; k < yn; ++k) {
+            VidyaServiceClearLine(0, xn - 1, k, attr);
+          }
+          break;
+      }
+      return;
+    default:  // e.g. SGR colors aren't supported yet
+      return;
+  }
+  SetBdaCurx(MAX(0, MIN(x, xn - 1)));
+  SetBdaCury(MAX(0, MIN(y, yn - 1)));
+}
+
+// returns true if byte was consumed by an escape sequence
+static bool VidyaAnsiFeed(u8 c) {
+  switch (vidya_ansi.state) {
+    case 0:
+      if (c != 033)
+        return false;
+      vidya_ansi.state = 1;
+      return true;
+    case 1:
+      if (c == '[') {
+        vidya_ansi.state = 2;
+        vidya_ansi.n = 0;
+        memset(vidya_ansi.p, 0, sizeof(vidya_ansi.p));
+      } else {
+        vidya_ansi.state = 0;  // e.g. ESC c; ignore two byte sequences
+      }
+      return true;
+    case 2:
+      if ('0' <= c && c <= '9') {
+        if (!vidya_ansi.n)
+          vidya_ansi.n = 1;
+        if (vidya_ansi.n <= ARRAYLEN(vidya_ansi.p)) {
+          vidya_ansi.p[vidya_ansi.n - 1] =
+              MIN(9999, vidya_ansi.p[vidya_ansi.n - 1] * 10 + (c - '0'));
+        }
+      } else if (c == ';') {
+        if (!vidya_ansi.n)
+          vidya_ansi.n = 1;
+        if (vidya_ansi.n < ARRAYLEN(vidya_ansi.p))
+          ++vidya_ansi.n;
+      } else if (0x20 <= c && c <= 0x3f) {
+        // private markers like ? and intermediate bytes are ignored
+      } else {
+        vidya_ansi.state = 0;
+        if (0x40 <= c && c <= 0x7e) {
+          VidyaAnsiExecute(c);
+        }
+      }
+      return true;
+    default:
+      vidya_ansi.state = 0;
+      return false;
+  }
+}
+
+static bool IsVidyaTextMode(void) {
+  return vidya == 0 || vidya == 1 || vidya == 2 || vidya == 3 || vidya == 7;
+}
+
 static void OnVidyaServiceWriteTeletype(void) {
   int n;
   u64 w;
@@ -995,6 +1133,8 @@ static void OnVidyaServiceWriteTeletype(void) {
     ReactiveDraw();
   }
   if (vidya != kModePty) {
+    if (IsVidyaTextMode() && VidyaAnsiFeed(m->al))
+      return;
     VidyaServiceWriteTeletype(m->al);
     return;
   }
