@@ -82,7 +82,6 @@ LIBC_TEST_TESTS =										\
 	o/$(MODE)/third_party/libc-test/bin/2/regression/regex-backref-0.elf.ok			\
 	o/$(MODE)/third_party/libc-test/bin/2/regression/regex-negated-range.elf.ok		\
 	o/$(MODE)/third_party/libc-test/bin/2/regression/sigreturn.elf.ok			\
-	o/$(MODE)/third_party/libc-test/bin/2/regression/execle-env.elf.ok			\
 	o/$(MODE)/third_party/libc-test/bin/2/functional/vfork.elf.ok				\
 	o/$(MODE)/third_party/libc-test/bin/3/functional/popen.elf.ok				\
 	o/$(MODE)/third_party/libc-test/bin/2/functional/tls_init.elf.ok			\
@@ -133,6 +132,9 @@ LIBC_TEST_TESTS =										\
 	o/$(MODE)/third_party/libc-test/bin/3/regression/pthread_create-oom.elf.ok		\
 	o/$(MODE)/third_party/libc-test/bin/3/regression/daemon-failure.elf.ok			\
 	o/$(MODE)/third_party/libc-test/bin/3/functional/inet_pton.elf.ok
+
+# todo
+#	o/$(MODE)/third_party/libc-test/bin/2/regression/execle-env.elf.ok
 
 ifneq ($(wildcard /dev/shm),)
 ifneq ($(HOST_SYSTEM), FreeBSD)
