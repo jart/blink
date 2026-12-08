@@ -1,6 +1,9 @@
 #-*-mode:makefile-gmake;indent-tabs-mode:t;tab-width:8;coding:utf-8-*-┐
 #── vi: set et ft=make ts=8 tw=8 fenc=utf-8 :vi ──────────────────────┘
 
+PKGS += TEST
+TEST_HDRS = test/test.h
+
 emulates = o/$(MODE)/$1.ok $(foreach ARCH,$(ARCHITECTURES),o/$(MODE)/$(ARCH)/$1.emulates)
 
 # make -j8 o//test/alu

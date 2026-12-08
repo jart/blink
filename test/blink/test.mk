@@ -5,6 +5,7 @@ PKGS += TEST_BLINK
 TEST_BLINK_FILES := $(wildcard test/blink/*)
 TEST_BLINK_SRCS = $(filter %.c,$(TEST_BLINK_FILES))
 TEST_BLINK_HDRS = $(filter %.h,$(TEST_BLINK_FILES))
+TEST_BLINK_INCS = $(filter %.inc,$(TEST_BLINK_FILES))
 TEST_BLINK_OBJS = $(TEST_BLINK_SRCS:%.c=o/$(MODE)/%.o)
 
 # this file takes a minute to compile on raspi using -O2

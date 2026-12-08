@@ -5,7 +5,7 @@ PKGS += BLINK
 BLINK_FILES := $(wildcard blink/*)
 BLINK_SRCS = $(filter %.c,$(BLINK_FILES))
 BLINK_HDRS = $(filter %.h,$(BLINK_FILES))
-BLINK_SRCS = $(filter %.c,$(BLINK_FILES))
+BLINK_INCS = $(filter %.inc,$(BLINK_FILES))
 BLINK_OBJS = $(BLINK_SRCS:%.c=o/$(MODE)/%.o)
 
 BLINK_NEED_BUILDINFO_SRCS =				\
