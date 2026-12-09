@@ -1264,7 +1264,7 @@ static void OpFxsave(P) {
     }
   }
 #endif
-  Write32(buf + 24, m->mxcsr);
+  Write32(buf + 24, GetMxcsr(m));
   Write32(buf + 28, 0xffff);  // mxcsr_mask
   v = ComputeAddress(A);
   CopyToUser(m, v + 0, buf, sizeof(buf));
@@ -1387,7 +1387,7 @@ static void OpLdmxcsr(P) {
 }
 
 static void OpStmxcsr(P) {
-  Store32(ComputeReserveAddressWrite4(A), m->mxcsr);
+  Store32(ComputeReserveAddressWrite4(A), GetMxcsr(m));
 }
 
 static void OpRdfsbase(P) {

@@ -695,6 +695,7 @@ bool IsVexNonVector(u64);
 nexgen32e_f GetOpForRde(u64);
 void UnmuteJit(struct Machine *);
 void SetMxcsr(struct Machine *, u32);
+u32 GetMxcsr(struct Machine *);
 
 void FreeBig(void *, size_t);
 void *AllocateBig(size_t, int, int, int, off_t);

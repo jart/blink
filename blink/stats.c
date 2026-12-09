@@ -16,6 +16,7 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
+#include <fenv.h>
 #include "blink/stats.h"
 #include "blink/log.h"
 
@@ -43,4 +44,14 @@ void PrintStats(void) {
 #undef S
   WriteErrorString(b);
 #endif
+}
+
+// updates running average. this doesn't disturb the floating point
+// exception flags of the host thread, since those get reported to the
+// guest program whenever it reads the mxcsr register.
+void UpdateAverage(struct Average *s, double x) {
+  fexcept_t e;
+  fegetexceptflag(&e, FE_ALL_EXCEPT);
+  s->a += (x - s->a) / ++s->i;
+  fesetexceptflag(&e, FE_ALL_EXCEPT);
 }

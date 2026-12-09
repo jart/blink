@@ -120,7 +120,7 @@ void DeliverSignal(struct Machine *m, int sig, int code) {
   }
 #endif
   memcpy(sf.fp.xmm, m->xmm, sizeof(sf.fp.xmm));
-  Write32(sf.fp.mxcsr, m->mxcsr);
+  Write32(sf.fp.mxcsr, GetMxcsr(m));
   // save avx state the same way linux does
   Write64(sf.uc.uc__flags, UC_FP_XSTATE_LINUX);
   Write32(sf.fp.sw_magic1, FP_XSTATE_MAGIC1_LINUX);

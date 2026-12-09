@@ -1,4 +1,5 @@
-// tests that sse and avx arithmetic honor the mxcsr rounding control
+// tests that sse and avx arithmetic honor the mxcsr rounding control,
+// and that the mxcsr exception flags get raised
 #include <cpuid.h>
 #include <pthread.h>
 #include <signal.h>
@@ -10,6 +11,7 @@
 enum { RC_NEAREST, RC_DOWN, RC_UP, RC_ZERO };
 
 volatile double one = 1, two = 2, ten = 10, tiny = 0x1p-60, x01 = 0.1;
+volatile double zero = 0, huge = 0x1p1000;
 volatile float onef = 1, tinyf = 0x1p-30;
 volatile unsigned handler_mxcsr;
 
@@ -79,6 +81,36 @@ void Expect(const char *what, int rc, uint64_t want, uint64_t got) {
   }
 }
 
+// returns exception flags of mxcsr, except denormal which isn't supported
+unsigned GetFlags(void) {
+  return GetMxcsr() & 0x3d;
+}
+
+void ClearFlags(void) {
+  SetMxcsr(GetMxcsr() & ~0x3f);
+}
+
+// checks that exception flags get raised and cleared, which code like
+// glibc's software fmaf() depends on, since it uses fetestexcept()
+void CheckFlags(void) {
+  int i;
+  for (i = 0; i < 1000; ++i) {
+    ClearFlags();
+    Div(two, two);
+    Expect("exact divsd flags", 0, 0x00, GetFlags());
+    Div(one, ten);
+    Expect("inexact divsd flags", 0, 0x20, GetFlags());  // PE
+    ClearFlags();
+    Expect("cleared flags", 0, 0x00, GetFlags());
+    Div(one, zero);
+    Expect("divide by zero flags", 0, 0x04, GetFlags());  // ZE
+    ClearFlags();
+    Div(huge, tiny);
+    Expect("overflow flags", 0, 0x28, GetFlags());  // OE|PE
+  }
+  ClearFlags();
+}
+
 // checks every operation in rounding mode rc. we loop many times, so
 // that the jit has a chance to generate code for these instructions.
 void CheckSse(int rc) {
@@ -145,6 +177,7 @@ int main(int argc, char *argv[]) {
     CheckSse(rc);
     CheckAvx(rc);
   }
+  CheckFlags();
 
   // rounding mode is per-thread
   SetRounding(RC_UP);
