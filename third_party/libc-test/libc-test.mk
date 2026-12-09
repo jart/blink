@@ -153,9 +153,12 @@ endif
 # endif
 # endif
 
-# No RLIMIT_NPROC on Cygwin
+# No RLIMIT_NPROC on Cygwin. It also isn't enforced for root, which is
+# the case for the BSD virtual machines that run our GitHub Actions.
 ifneq ($(HOST_OS), Cygwin)
+ifneq ($(shell id -u), 0)
 LIBC_TEST_TESTS += o/$(MODE)/third_party/libc-test/bin/2/regression/pthread_atfork-errno-clobber.elf.ok
+endif
 endif
 
 ifneq ($(HOST_SYSTEM), OpenBSD)

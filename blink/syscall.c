@@ -2653,8 +2653,8 @@ static i64 SysWrite(struct Machine *m, i32 fildes, i64 addr, u64 size) {
       RESTARTABLE(rc = writev_impl(fildes, iv.p, iv.i));
       if (rc != -1)
         SetReadAddr(m, addr, rc);
-#ifdef __APPLE__
-      // xnu says ENOBUFS when a unix socket fills up with tiny writes,
+#ifndef __linux
+      // bsds say ENOBUFS when a unix socket fills up with tiny writes,
       // whereas linux would say EAGAIN if the socket is non-blocking
       if (rc == -1 && errno == ENOBUFS && (oflags & O_NONBLOCK))
         errno = EAGAIN;
@@ -2924,8 +2924,8 @@ static i64 SysSendfile(struct Machine *m, i32 out_fd, i32 in_fd, i64 offsetaddr,
   }
   return toto;
 OnFailure:
-#ifdef __APPLE__
-  // xnu says ENOBUFS when a unix socket fills up with tiny writes,
+#ifndef __linux
+  // bsds say ENOBUFS when a unix socket fills up with tiny writes,
   // whereas linux would say EAGAIN if the socket is non-blocking
   if (errno == ENOBUFS && (out_oflags & O_NONBLOCK))
     errno = EAGAIN;
@@ -4259,14 +4259,25 @@ static int SysSigaction(struct Machine *m, int sig, i64 act, i64 old,
   return 0;
 }
 
-#ifdef __APPLE__
-// XNU won't schedule ITIMER_REAL more than 100,000,000 seconds (~3 years)
-// in the future, so larger requests get clamped. We remember the deadline
-// that was actually requested, so that alarm(), getitimer() and setitimer()
-// report the remaining time which linux programs would expect.
+// some kernels won't schedule ITIMER_REAL more than 100,000,000 seconds
+#if defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__)
+#define HAVE_ITIMER_LIMIT
+#endif
+
+// some kernels coalesce timers by making them fire late, by an amount
+// that's proportional to the duration, e.g. 5% by default on FreeBSD
+#if defined(__APPLE__) || defined(__FreeBSD__)
+#define HAVE_TIMER_LEEWAY
+#endif
+
+#ifdef HAVE_ITIMER_LIMIT
+// XNU and the BSDs won't schedule ITIMER_REAL more than 100,000,000 seconds
+// (~3 years) in the future, so larger requests get clamped. We remember the
+// deadline that was actually requested, so that alarm(), getitimer() and
+// setitimer() report the remaining time which linux programs would expect.
 #define kMaxItimerSecs 100000000
 
-// clamps new timer value to what xnu supports, returning true if the
+// clamps new timer value to what the host supports, returning true if the
 // requested value was too large, in which case *deadline is computed
 static bool ClampItimerReal(struct itimerval *it, struct timespec *deadline) {
   if (it->it_interval.tv_sec > kMaxItimerSecs)
@@ -4278,7 +4289,7 @@ static bool ClampItimerReal(struct itimerval *it, struct timespec *deadline) {
   return true;
 }
 
-// fixes old timer value reported by xnu, if we had clamped it earlier
+// fixes old timer value reported by host, if we had clamped it earlier
 static void UnclampItimerReal(struct System *s, struct itimerval *it) {
   struct timespec now, left;
   if (!s->alarm_clamped)
@@ -4296,7 +4307,7 @@ static void UnclampItimerReal(struct System *s, struct itimerval *it) {
 
 static int Getitimer(struct Machine *m, int which, struct itimerval *it) {
   int rc;
-#ifdef __APPLE__
+#ifdef HAVE_ITIMER_LIMIT
   if (which == ITIMER_REAL_LINUX) {
     LOCK(&m->system->sig_lock);
     if ((rc = getitimer(ITIMER_REAL, it)) != -1)
@@ -4311,7 +4322,7 @@ static int Getitimer(struct Machine *m, int which, struct itimerval *it) {
 static int Setitimer(struct Machine *m, int which, struct itimerval *neu,
                      struct itimerval *old) {
   int rc;
-#ifdef __APPLE__
+#ifdef HAVE_ITIMER_LIMIT
   if (which == ITIMER_REAL_LINUX) {
     bool clamped = false;
     struct timespec deadline = {0, 0};
@@ -4371,13 +4382,14 @@ static int SysSetitimer(struct Machine *m, int which, i64 neuaddr,
 
 // Sleeps for a relative amount of time on the host.
 //
-// XNU adds "leeway" to timers so it can coalesce wakeups, and the amount
-// it adds is roughly proportional to the requested duration, e.g. 10ms
-// sleeps usually take 11ms or more. To be as precise as Linux, we sleep
-// for 3/4 of the remaining time until little remains. That costs a few
-// extra wakeups, but it avoids overshooting by more than microseconds.
+// XNU and FreeBSD add "leeway" to timers so they can coalesce wakeups,
+// and the amount added is roughly proportional to the requested duration,
+// e.g. 10ms sleeps usually take 11ms or more on macOS. To be as precise
+// as Linux, we sleep for 3/4 of the remaining time until little remains.
+// That costs a few extra wakeups, but avoids overshooting by more than a
+// few microseconds.
 static int HostNanosleep(const struct timespec *req, struct timespec *rem) {
-#ifdef __APPLE__
+#ifdef HAVE_TIMER_LEEWAY
   clockid_t clock;
   struct timespec now, deadline, ts;
   // use the same host clock as the guest's CLOCK_MONOTONIC, so that if
@@ -5770,7 +5782,7 @@ static int SysGetpgrp(struct Machine *m) {
 }
 
 static int SysAlarm(struct Machine *m, unsigned seconds) {
-#ifdef __APPLE__
+#ifdef HAVE_ITIMER_LIMIT
   struct itimerval neu, old;
   memset(&neu, 0, sizeof(neu));
   neu.it_value.tv_sec = seconds;

@@ -199,7 +199,7 @@ printf "checking for flock... " >&2
 if command -v flock >/dev/null; then
   echo yes >&2
   FLOCK=flock
-elif [ -x o/tool/flock ]; then
+elif [ -x o/tool/flock ] && [ o/tool/flock -nt tool/flock.c ]; then
   echo o/tool/flock >&2
   FLOCK=o/tool/flock
 else
@@ -301,12 +301,16 @@ hassstr() {
   fi
 }
 
+# edits config.h while holding the lock, since checks run in parallel.
+# we don't pass the lock as an inherited fd (e.g. `exec 7<>lock; flock 7`)
+# because shells like openbsd ksh and netbsd sh make fds above 2 that are
+# opened by exec close-on-exec, which would silently disable the lock.
 replace() {
-  exec 7<>"${LOCK}"
-  "${FLOCK}" -x 7
-  sed "s@$1@$2@" <"${CONFIG}" >"${CONFIG}.tmp" &&
-  mv -f "${CONFIG}.tmp" "${CONFIG}"
-  exec 7<&-
+  "${FLOCK}" -x "${LOCK}" sh -c 'sed "s@$1@$2@" <"$3" >"$3.tmp" && mv -f "$3.tmp" "$3"' \
+    sh "$1" "$2" "${CONFIG}" || {
+    echo "error: failed to edit config.h with lock" >&2
+    exit 1
+  }
 }
 
 comment() {

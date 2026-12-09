@@ -385,12 +385,11 @@ ifneq ($(HOST_SYSTEM), FreeBSD)
 LTP_TESTS += o/$(MODE)/third_party/ltp/bin/1/open01.elf.ok
 endif
 
-ifneq ($(HOST_SYSTEM), FreeBSD)
 # The FreeBSD manual states "The maximum number of seconds allowed for
 # it_interval and it_value in setitimer() is 100000000", but this test
-# needs the platform to support values like INT_MAX.
+# needs the platform to support values like INT_MAX, which Blink now
+# polyfills by clamping the host timer and remembering the deadline.
 LTP_TESTS += o/$(MODE)/third_party/ltp/bin/1/alarm02.elf.ok
-endif
 
 ifneq ($(HOST_SYSTEM), FreeBSD)
 # This passes but complains about an EXDEV errno mismatch (possibly with
@@ -398,13 +397,11 @@ ifneq ($(HOST_SYSTEM), FreeBSD)
 LTP_TESTS += o/$(MODE)/third_party/ltp/bin/1/linkat01.elf.ok
 endif
 
-# These tests won't pass unless Linux-specific rlimits are present,
-# RLIMIT_LOCKS, RLIMIT_MSGQUEUE, RLIMIT_RTTIME, etc.
-ifneq ($(HOST_SYSTEM), FreeBSD)
+# These tests need Linux-specific rlimits, e.g. RLIMIT_LOCKS, which Blink
+# emulates when the host doesn't have them.
 LTP_TESTS +=								\
 	o/$(MODE)/third_party/ltp/bin/1/getrlimit01.elf.ok		\
 	o/$(MODE)/third_party/ltp/bin/1/getrlimit03.elf.ok
-endif
 
 # These tests require procfs which currently isn't simulated.
 ifneq ($(HOST_SYSTEM), FreeBSD)
