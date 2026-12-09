@@ -4206,6 +4206,46 @@ static int SysSetitimer(struct Machine *m, int which, i64 neuaddr,
   return rc;
 }
 
+// Sleeps for a relative amount of time on the host.
+//
+// XNU adds "leeway" to timers so it can coalesce wakeups, and the amount
+// it adds is roughly proportional to the requested duration, e.g. 10ms
+// sleeps usually take 11ms or more. To be as precise as Linux, we sleep
+// for 3/4 of the remaining time until little remains. That costs a few
+// extra wakeups, but it avoids overshooting by more than microseconds.
+static int HostNanosleep(const struct timespec *req, struct timespec *rem) {
+#ifdef __APPLE__
+  struct timespec now, deadline, ts;
+  now = GetMonotonic();
+  deadline = AddTime(now, *req);
+  for (;;) {
+    if (CompareTime(now, deadline) >= 0)
+      return 0;
+    ts = SubtractTime(deadline, now);
+    if (ts.tv_sec || ts.tv_nsec > 50000) {
+      struct timespec quarter;
+      quarter.tv_sec = ts.tv_sec / 4;
+      quarter.tv_nsec = ts.tv_sec % 4 * 250000000 + ts.tv_nsec / 4;
+      ts = SubtractTime(ts, quarter);
+    }
+    if (nanosleep(&ts, 0)) {
+      if (errno == EINTR && rem) {
+        now = GetMonotonic();
+        if (CompareTime(now, deadline) < 0) {
+          *rem = SubtractTime(deadline, now);
+        } else {
+          *rem = GetZeroTime();
+        }
+      }
+      return -1;
+    }
+    now = GetMonotonic();
+  }
+#else
+  return nanosleep(req, rem);
+#endif
+}
+
 static int SysNanosleep(struct Machine *m, i64 req, i64 rem) {
   struct timespec_linux gt;
   const struct timespec_linux *gtp;
@@ -4226,7 +4266,7 @@ static int SysNanosleep(struct Machine *m, i64 req, i64 rem) {
     if (CompareTime(now, deadline) >= 0)
       return 0;
     ts = SubtractTime(deadline, now);
-    if (nanosleep(&ts, 0)) {
+    if (HostNanosleep(&ts, 0)) {
       unassert(errno == EINTR);
       // this may run a guest signal handler before returning
       if (CheckInterrupt(m, false)) {
@@ -4277,7 +4317,7 @@ TryAgain:
 #else
   if (!flags) {
     if (sysclock == CLOCK_REALTIME || sysclock == CLOCK_MONOTONIC) {
-      rc = nanosleep(&req, &rem);
+      rc = HostNanosleep(&req, &rem);
     } else {
       rc = einval();
     }
@@ -4286,7 +4326,7 @@ TryAgain:
     if (!(rc = clock_gettime(sysclock, &now))) {
       if (CompareTime(now, req) < 0) {
         req = SubtractTime(req, now);
-        rc = nanosleep(&req, &rem);
+        rc = HostNanosleep(&req, &rem);
       } else {
         rc = 0;
       }

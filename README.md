@@ -673,11 +673,13 @@ same NaN bits as x86 hardware, then use `./configure --enable-nanfix`.
 The rounding control bits of the `MXCSR` register are supported, and
 Blink implements them by changing the rounding mode of the host. Since
 the host has only one rounding mode, x87 arithmetic will round the same
-way as SSE, rather than consulting its own control word. Trapping math
-currently isn't supported. Blink doesn't update the exception status
-flags of `MXCSR` (except for `COMISS` / `UCOMISS`), unmasking those
-exceptions won't cause `SIGFPE` to be raised, and the `DAZ` and `FTZ`
-bits are ignored.
+way as SSE, rather than consulting its own control word. The exception
+status flags of `MXCSR` are supported too, since Blink reports the flags
+raised by the host whenever `MXCSR` is read, although the denormal flag
+is never set, and x87 exceptions will be reported there as well, rather
+than in the x87 status word. Trapping math currently isn't supported,
+i.e. unmasking exceptions won't cause `SIGFPE` to be raised, and the
+`DAZ` and `FTZ` bits are ignored.
 
 Blink has reasonably comprehensive coverage of the baseline ISAs,
 including even support for BCD operations (even in long mode!). But there
