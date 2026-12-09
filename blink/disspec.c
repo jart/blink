@@ -1299,14 +1299,14 @@ const char *DisSpecMap2(struct XedDecodedInst *x, char *p) {
     RCASE(0x81, "invvpid %Gq Mdq");
     case 0xF0:
       if (Rep(x->op.rde) == 2) {
-        return "crc32 %Gvqp Eb";
+        return "crc32 %Gdqp Eb";
       } else {
         return "movbe %Gvqp M";
       }
       break;
     case 0xF1:
       if (Rep(x->op.rde) == 2) {
-        return "crc32 %Gvqp Evqp";
+        return "crc32 %Gdqp Evqp";
       } else {
         return "movbe M %Gvqp";
       }
@@ -1368,6 +1368,10 @@ const char *DisSpecMap3(struct XedDecodedInst *x, char *p) {
     RCASE(0x40, "dpps %Vdq Wdq Ib");
     RCASE(0x41, "dppd %Vdq Wdq Ib");
     RCASE(0x42, "mpsadbw %Vdq Wdq Ib");
+    RCASE(0x60, "pcmpestrm %Vdq Wdq Ib");
+    RCASE(0x61, "pcmpestri %Vdq Wdq Ib");
+    RCASE(0x62, "pcmpistrm %Vdq Wdq Ib");
+    RCASE(0x63, "pcmpistri %Vdq Wdq Ib");
     RCASE(0xF0, "rorx %Gdqp Edqp Ib");
     case 0x44:  // pclmulqdq
       if (Osz(x->op.rde)) {
@@ -1477,6 +1481,63 @@ static const char *DisSpecVexSpecial(struct XedDecodedInst *x, char *p) {
       return "vbroadcastsd %Vdq Wo";
     case 0x21A:
       return "vbroadcastf128 %Vdq Mdq";
+    case 0x1D1:
+      return Osz(rde) && Ymm(rde) ? "vpsrlw %Vdq %Hx Wo" : 0;
+    case 0x1D2:
+      return Osz(rde) && Ymm(rde) ? "vpsrld %Vdq %Hx Wo" : 0;
+    case 0x1D3:
+      return Osz(rde) && Ymm(rde) ? "vpsrlq %Vdq %Hx Wo" : 0;
+    case 0x1E1:
+      return Osz(rde) && Ymm(rde) ? "vpsraw %Vdq %Hx Wo" : 0;
+    case 0x1E2:
+      return Osz(rde) && Ymm(rde) ? "vpsrad %Vdq %Hx Wo" : 0;
+    case 0x1F1:
+      return Osz(rde) && Ymm(rde) ? "vpsllw %Vdq %Hx Wo" : 0;
+    case 0x1F2:
+      return Osz(rde) && Ymm(rde) ? "vpslld %Vdq %Hx Wo" : 0;
+    case 0x1F3:
+      return Osz(rde) && Ymm(rde) ? "vpsllq %Vdq %Hx Wo" : 0;
+    case 0x220 ... 0x225:
+    case 0x230 ... 0x235:
+      if (Osz(rde) && Ymm(rde)) {
+        static const char kPmovx[6][3] = {"bw", "bd", "bq", "wd", "wq", "dq"};
+        sprintf(p, "vpmov%cx%s %%Vdq Wo", Mopcode(rde) & 0x10 ? 'z' : 's',
+                kPmovx[Mopcode(rde) & 15]);
+        return p;
+      }
+      return 0;
+    case 0x216:
+      return "vpermps %Vdq %Hx Wdq";
+    case 0x236:
+      return "vpermd %Vdq %Hx Wdq";
+    case 0x245:
+      return Rexw(rde) ? "vpsrlvq %Vdq %Hx Wdq" : "vpsrlvd %Vdq %Hx Wdq";
+    case 0x246:
+      return "vpsravd %Vdq %Hx Wdq";
+    case 0x247:
+      return Rexw(rde) ? "vpsllvq %Vdq %Hx Wdq" : "vpsllvd %Vdq %Hx Wdq";
+    case 0x258:
+      return "vpbroadcastd %Vdq Wo";
+    case 0x259:
+      return "vpbroadcastq %Vdq Wo";
+    case 0x25A:
+      return "vbroadcasti128 %Vdq Mdq";
+    case 0x278:
+      return "vpbroadcastb %Vdq Wo";
+    case 0x279:
+      return "vpbroadcastw %Vdq Wo";
+    case 0x28C:
+      return Rexw(rde) ? "vpmaskmovq %Vdq %Hx Mdq" : "vpmaskmovd %Vdq %Hx Mdq";
+    case 0x28E:
+      return Rexw(rde) ? "vpmaskmovq Mdq %Hx %Vdq" : "vpmaskmovd Mdq %Hx %Vdq";
+    case 0x290:
+      return Rexw(rde) ? "vpgatherdq %Vdq M %Hx" : "vpgatherdd %Vdq M %Hx";
+    case 0x291:
+      return Rexw(rde) ? "vpgatherqq %Vdq M %Hx" : "vpgatherqd %Vo M %Ho";
+    case 0x292:
+      return Rexw(rde) ? "vgatherdpd %Vdq M %Hx" : "vgatherdps %Vdq M %Hx";
+    case 0x293:
+      return Rexw(rde) ? "vgatherqpd %Vdq M %Hx" : "vgatherqps %Vo M %Ho";
     case 0x22C:
       return "vmaskmovps %Vdq %Hx Mdq";
     case 0x22D:
@@ -1493,8 +1554,20 @@ static const char *DisSpecVexSpecial(struct XedDecodedInst *x, char *p) {
       return "vpermilps %Vdq Wdq Ib";
     case 0x305:
       return "vpermilpd %Vdq Wdq Ib";
+    case 0x300:
+      return "vpermq %Vdq Wdq Ib";
+    case 0x301:
+      return "vpermpd %Vdq Wdq Ib";
+    case 0x302:
+      return "vpblendd %Vdq %Hx Wdq Ib";
     case 0x306:
       return "vperm2f128 %Vdq %Hx Wdq Ib";
+    case 0x338:
+      return "vinserti128 %Vdq %Hx Wo Ib";
+    case 0x339:
+      return "vextracti128 Wo %Vdq Ib";
+    case 0x346:
+      return "vperm2i128 %Vdq %Hx Wdq Ib";
     case 0x318:
       return "vinsertf128 %Vdq %Hx Wo Ib";
     case 0x319:

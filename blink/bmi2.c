@@ -24,6 +24,7 @@
 #include "blink/modrm.h"
 #include "blink/rde.h"
 
+#ifndef DISABLE_AVX
 #ifndef DISABLE_BMI2
 
 // BMI2
@@ -217,3 +218,4 @@ void OpShx(P) {
 }
 
 #endif /* DISABLE_BMI2 */
+#endif /* DISABLE_AVX */

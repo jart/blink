@@ -732,9 +732,11 @@ static int xed_decode_instruction_length(struct XedDecodedInst *x) {
   int disp_width = 0;
   if ((e = xed_prefix_scanner(x)))
     return e;
+#ifndef DISABLE_AVX
 #ifndef DISABLE_BMI2
   if ((e = xed_vex_scanner(x, &imm_width, &vexvalid)))
     return e;
+#endif
 #endif
   if (vexvalid) {
     x->op.rde |= (u64)1 << 59;  // IsVex()

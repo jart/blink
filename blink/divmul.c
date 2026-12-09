@@ -401,6 +401,7 @@ void OpImulGvqpEvqpImm(P) {
   }
 }
 
+#ifndef DISABLE_AVX
 #ifndef DISABLE_BMI2
 
 static void OpAdx(P, i64 op64(u64, u64, struct Machine *),
@@ -482,3 +483,4 @@ void Op2f6(P) {
 }
 
 #endif /* DISABLE_BMI2 */
+#endif /* DISABLE_AVX */

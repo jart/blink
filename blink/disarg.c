@@ -198,7 +198,20 @@ static char *DisDisp(struct Dis *d, u64 rde, char *p) {
   return p;
 }
 
+static char *DisXmm(struct Dis *, u64, char *, const char *, int);
+
+// avx2 gathers use a vector register as the sib index (vsib)
+static bool IsVsib(u64 rde) {
+  return IsVex(rde) && (Mopcode(rde) & ~3) == 0x290;
+}
+
+// gathers with dword indices and qword elements use half the width
+static const char *VsibName(u64 rde) {
+  return Ymm(rde) && !(!(Mopcode(rde) & 1) && Rexw(rde)) ? "ymm" : "xmm";
+}
+
 static char *DisBis(struct Dis *d, u64 rde, char *p) {
+  bool vsib = false;
   const char *base, *index, *scale;
   base = index = scale = NULL;
   if (Eamode(rde) != XED_MODE_REAL) {
@@ -210,11 +223,13 @@ static char *DisBis(struct Dis *d, u64 rde, char *p) {
       } else {
         base = GetAddrReg(d, rde, Rexb(rde), ModrmRm(rde));
       }
-    } else if (!SibIsAbsolute(rde)) {
+    } else if (!SibIsAbsolute(rde) || IsVsib(rde)) {
       if (SibHasBase(rde)) {
         base = GetAddrReg(d, rde, Rexb(rde), SibBase(rde));
       }
-      if (SibHasIndex(rde)) {
+      if (IsVsib(rde)) {
+        vsib = true;
+      } else if (SibHasIndex(rde)) {
         index = GetAddrReg(d, rde, Rexx(rde), SibIndex(rde));
       } else if (SibScale(rde)) {
         index = kRiz[Eamode(rde) == XED_MODE_LONG];
@@ -256,14 +271,18 @@ static char *DisBis(struct Dis *d, u64 rde, char *p) {
         __builtin_unreachable();
     }
   }
-  if (base || index) {
+  if (base || index || vsib) {
     *p++ = '(';
     if (base) {
       p = DisRegister(p, base);
     }
-    if (index) {
+    if (index || vsib) {
       *p++ = ',';
-      p = DisRegister(p, index);
+      if (vsib) {
+        p = DisXmm(d, rde, p, VsibName(rde), Rexx(rde) << 3 | SibIndex(rde));
+      } else {
+        p = DisRegister(p, index);
+      }
       if (scale) {
         p = stpcpy(p, scale);
       }
@@ -525,6 +544,10 @@ static char *DisHx(struct Dis *d, u64 rde, char *p) {
   return DisXmm(d, rde, p, XmmName(rde), Vreg(rde));
 }
 
+static char *DisHo(struct Dis *d, u64 rde, char *p) {
+  return DisXmm(d, rde, p, "xmm", Vreg(rde));
+}
+
 static char *DisLx(struct Dis *d, u64 rde, char *p) {
   return DisXmm(d, rde, p, XmmName(rde), (d->xedd->op.uimm0 >> 4) & 15);
 }
@@ -653,6 +676,7 @@ static const struct DisArg {
     {"%Gv", DisGv},       //
     {"%Gvqp", DisGvqp},   //
     {"%Hd", DisHd},       //
+    {"%Ho", DisHo},       //
     {"%Hx", DisHx},       //
     {"%Lx", DisLx},       //
     {"%Nq", DisNq},       //

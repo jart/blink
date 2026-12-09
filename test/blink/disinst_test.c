@@ -318,3 +318,29 @@ TEST(DisInst, testMovSreg) {
   DisInst(d, b1, DisSpec(d->xedd, b2));
   EXPECT_STREQ("wut ", b1);
 }
+
+TEST(DisInst, testAvx2Gather_usesVectorIndex) {
+  u8 op1[] = {0xc4, 0xa2, 0x35, 0x90, 0x04, 0x9b};
+  u8 op2[] = {0xc4, 0xa2, 0xcd, 0x90, 0x04, 0x63};
+  u8 op3[] = {0xc4, 0xe2, 0x4d, 0x91, 0x04, 0x8b};
+  ILD(op1, XED_MODE_LONG);
+  DisInst(d, b1, DisSpec(d->xedd, b2));
+  EXPECT_STREQ("vpgatherdd %ymm9,(%rbx,%ymm11,4),%ymm0", b1);
+  ILD(op2, XED_MODE_LONG);
+  DisInst(d, b1, DisSpec(d->xedd, b2));
+  EXPECT_STREQ("vpgatherdq %ymm6,(%rbx,%xmm12,2),%ymm0", b1);
+  ILD(op3, XED_MODE_LONG);
+  DisInst(d, b1, DisSpec(d->xedd, b2));
+  EXPECT_STREQ("vpgatherqd %xmm6,(%rbx,%ymm1,4),%xmm0", b1);
+}
+
+TEST(DisInst, testAvx2_xmmSourceOperands) {
+  u8 op1[] = {0xc4, 0xc1, 0x2d, 0xf2, 0xc4};
+  u8 op2[] = {0xc4, 0xe2, 0x7d, 0x20, 0xc5};
+  ILD(op1, XED_MODE_LONG);
+  DisInst(d, b1, DisSpec(d->xedd, b2));
+  EXPECT_STREQ("vpslld %xmm12,%ymm10,%ymm0", b1);
+  ILD(op2, XED_MODE_LONG);
+  DisInst(d, b1, DisSpec(d->xedd, b2));
+  EXPECT_STREQ("vpmovsxbw %xmm5,%ymm0", b1);
+}

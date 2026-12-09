@@ -8,7 +8,7 @@ This project contains two programs:
 different operating systems and hardware architectures. It's designed to
 do the same thing as the `qemu-x86_64` command, except that
 
-1. Blink is 300kb in size (150kb with optional features disabled),
+1. Blink is 330kb in size (150kb with optional features disabled),
    whereas qemu-x86_64 is a 4mb binary.
 
 2. Blink will run your Linux binaries on any POSIX system, whereas
@@ -643,7 +643,9 @@ The following hardware ISAs are supported by Blink.
 - SSE3
 - SSSE3
 - SSE4.1
+- SSE4.2
 - AVX
+- AVX2
 - FMA
 - XSAVE
 - CLMUL
@@ -656,11 +658,11 @@ The following hardware ISAs are supported by Blink.
 
 Programs may use `CPUID` to confirm the presence or absence of optional
 instruction sets. Please note that Blink does not follow the same
-monotonic progress as Intel's hardware. For example, AVX, FMA, and BMI2
-are supported, but AVX2 and SSE4.2 aren't. Therefore it's important to
-not glob ISAs into "levels" (as Windows software tends to do) where it's
-assumed that BMI2 support implies AVX2 support; because with Blink that
-currently isn't the case.
+monotonic progress as Intel's hardware. For example, AVX2 and BMI2 are
+supported, but AES-NI isn't. Therefore it's important to not glob ISAs
+into "levels" (as Windows software tends to do) where it's assumed that
+one feature implies another; because with Blink that currently isn't
+the case.
 
 Blink passes floating point operations along to the host architecture,
 so there are some peculiar differences in NaN behavior, e.g. an op

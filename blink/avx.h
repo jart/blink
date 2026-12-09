@@ -13,6 +13,7 @@
 #define kVexYmm    8   // supports 256-bit by running on each 128-bit lane
 #define kVexImm2   16  // high lane uses immediate shifted right by 2
 #define kVexImm4   32  // high lane uses immediate shifted right by 4
+#define kVexImm3   64  // high lane uses immediate shifted right by 3
 
 struct Machine;
 

@@ -228,9 +228,11 @@ void FlushCod(struct JitBlock *jb) {
 }
 
 static bool IsPure(u64 rde) {
+#ifndef DISABLE_AVX
   if (IsVex(rde)) {
     return IsVexPure(rde);
   }
+#endif
   switch (Mopcode(rde)) {
     case 0x004:  // OpAluAlIbAdd
     case 0x005:  // OpAluRaxIvds

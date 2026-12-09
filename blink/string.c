@@ -201,7 +201,78 @@ static void StringOp(P, int op) {
   IGNORE_RACES_END();
 }
 
-static void RepMovsbEnhanced(P) {
+#define kRepMask (00000300000000000000000ull)
+
+// returns number of bytes that can be accessed at the guest address in
+// register di or si, before crossing a page or (in real mode) wrapping
+static long GetRoom(P, u64 actual, u8 reg[8]) {
+  long room = 4096 - (actual & 4095);
+  if (Eamode(rde) == XED_MODE_REAL) {
+    room = MIN(room, 65536 - Get16(reg));
+  }
+  return room;
+}
+
+// performs a single iteration of a rep string instruction, which is
+// used when an element straddles a page boundary
+static void StringOne(P, int op) {
+  StringOp(m, rde & ~kRepMask, disp, uimm0, op);
+  SubtractCx(A, 1);
+}
+
+// copies elements in ascending order, where overlapping copies need to
+// behave as though each element were read and written one at a time
+static void CopyForward(u8 *d, const u8 *s, long k, long n) {
+  long i;
+  if (d <= s || d >= s + k * n) {
+    memmove(d, s, k * n);
+  } else if (n == 1) {
+    for (i = 0; i < k; ++i) {
+      d[i] = s[i];
+    }
+  } else {
+    for (i = 0; i < k; ++i) {
+      memmove(d + i * n, s + i * n, n);
+    }
+  }
+}
+
+// rep movs{b,w,d,q} with the direction flag clear
+static void RepMovsForward(P) {
+  u8 *direal, *sireal;
+  u64 diactual, siactual, cx;
+  long k, n;
+  n = 1 << RegLog2(rde);
+  if (!(cx = ReadCx(A)))
+    return;
+  SetWriteAddr(m, AddressDi(A), cx * n);
+  SetReadAddr(m, AddressSi(A), cx * n);
+  IGNORE_RACES_START();
+  atomic_thread_fence(memory_order_acquire);
+  do {
+    diactual = AddressDi(A);
+    siactual = AddressSi(A);
+    k = MIN(GetRoom(A, diactual, m->di), GetRoom(A, siactual, m->si)) / n;
+    if (!k) {
+      StringOne(A, STRING_MOVS);
+    } else {
+      k = MIN(cx, (u64)k);
+      direal = ResolveAddress(m, diactual);
+      sireal = ResolveAddress(m, siactual);
+      if (!IsRomAddress(m, direal)) {
+        CopyForward(direal, sireal, k, n);
+      }
+      AddDi(A, k * n);
+      AddSi(A, k * n);
+      SubtractCx(A, k);
+    }
+  } while ((cx = ReadCx(A)));
+  atomic_thread_fence(memory_order_release);
+  IGNORE_RACES_END();
+}
+
+// rep movsb with the direction flag set
+static void RepMovsbBackward(P) {
   u8 *direal, *sireal;
   u64 diactual, siactual, cx;
   u16 dilow, silow;
@@ -209,89 +280,89 @@ static void RepMovsbEnhanced(P) {
   if ((cx = ReadCx(A))) {
     diactual = AddressDi(A);
     siactual = AddressSi(A);
-    if (diactual != siactual) {
-      if (!GetFlag(m->flags, FLAGS_DF)) {
-        SetWriteAddr(m, diactual, cx);
-        SetReadAddr(m, siactual, cx);
-      } else {
-        SetWriteAddr(m, diactual - cx + 1, cx);
-        SetReadAddr(m, siactual - cx + 1, cx);
-      }
-      IGNORE_RACES_START();
-      atomic_thread_fence(memory_order_acquire);
-      do {
-        direal = ResolveAddress(m, diactual);
-        sireal = ResolveAddress(m, siactual);
-        dilow = Get16(m->di);
-        silow = Get16(m->si);
-        if (!GetFlag(m->flags, FLAGS_DF)) {
-          diremain = 4096 - (diactual & 4095);
-          diremain = MIN(diremain, 65536 - dilow);
-          siremain = 4096 - (siactual & 4095);
-          siremain = MIN(siremain, 65536 - silow);
-          n = MIN(cx, MIN(diremain, siremain));
-          if (!IsRomAddress(m, direal)) {
-            for (i = 0; i < n; ++i) {
-              direal[i] = sireal[i];
-            }
-          }
-          AddDi(A, n);
-          AddSi(A, n);
-        } else {
-          diremain = (diactual & 4095) + 1;
-          diremain = MIN(diremain, (long)dilow + 1);
-          siremain = (siactual & 4095) + 1;
-          siremain = MIN(siremain, (long)silow + 1);
-          n = MIN(cx, MIN(diremain, siremain));
-          if (!IsRomAddress(m, direal)) {
-            for (i = 0; i < n; ++i) {
-              direal[-i] = sireal[-i];
-            }
-          }
-          AddDi(A, -n);
-          AddSi(A, -n);
-        }
-        cx = SubtractCx(A, n);
-        if (cx) {
-          diactual = AddressDi(A);
-          siactual = AddressSi(A);
-        }
-      } while (cx);
-      atomic_thread_fence(memory_order_release);
-      IGNORE_RACES_END();
-    }
-  }
-}
-
-static void RepStosbEnhanced(P) {
-  u8 *direal;
-  u64 diactual, cx;
-  u16 dilow;
-  unsigned diremain, n;
-  if ((cx = ReadCx(A))) {
-    diactual = AddressDi(A);
-    SetWriteAddr(m, diactual, cx);
+    SetWriteAddr(m, diactual - cx + 1, cx);
+    SetReadAddr(m, siactual - cx + 1, cx);
     IGNORE_RACES_START();
+    atomic_thread_fence(memory_order_acquire);
     do {
       direal = ResolveAddress(m, diactual);
+      sireal = ResolveAddress(m, siactual);
       dilow = Get16(m->di);
-      diremain = 4096 - (diactual & 4095);
-      diremain = MIN(diremain, 65536 - dilow);
-      n = MIN(cx, diremain);
-      if (!IsRomAddress(m, direal))
-        memset(direal, m->al, n);
-      AddDi(A, n);
+      silow = Get16(m->si);
+      diremain = (diactual & 4095) + 1;
+      diremain = MIN(diremain, (long)dilow + 1);
+      siremain = (siactual & 4095) + 1;
+      siremain = MIN(siremain, (long)silow + 1);
+      n = MIN(cx, MIN(diremain, siremain));
+      if (!IsRomAddress(m, direal)) {
+        for (i = 0; i < n; ++i) {
+          direal[-i] = sireal[-i];
+        }
+      }
+      AddDi(A, -n);
+      AddSi(A, -n);
       cx = SubtractCx(A, n);
-      if (cx)
+      if (cx) {
         diactual = AddressDi(A);
+        siactual = AddressSi(A);
+      }
     } while (cx);
     atomic_thread_fence(memory_order_release);
     IGNORE_RACES_END();
   }
 }
 
+// rep stos{b,w,d,q} with the direction flag clear
+static void RepStosForward(P) {
+  u8 *direal;
+  u64 diactual, cx, x;
+  long i, k, n;
+  n = 1 << RegLog2(rde);
+  x = Get64(m->ax);
+  if (!(cx = ReadCx(A)))
+    return;
+  SetWriteAddr(m, AddressDi(A), cx * n);
+  IGNORE_RACES_START();
+  do {
+    diactual = AddressDi(A);
+    if (!(k = GetRoom(A, diactual, m->di) / n)) {
+      StringOne(A, STRING_STOS);
+    } else {
+      k = MIN(cx, (u64)k);
+      direal = ResolveAddress(m, diactual);
+      if (!IsRomAddress(m, direal)) {
+        switch (n) {
+          case 1:
+            memset(direal, x, k);
+            break;
+          case 2:
+            for (i = 0; i < k; ++i)
+              Write16(direal + i * 2, x);
+            break;
+          case 4:
+            for (i = 0; i < k; ++i)
+              Write32(direal + i * 4, x);
+            break;
+          default:
+            for (i = 0; i < k; ++i)
+              Write64(direal + i * 8, x);
+            break;
+        }
+      }
+      AddDi(A, k * n);
+      SubtractCx(A, k);
+    }
+  } while ((cx = ReadCx(A)));
+  atomic_thread_fence(memory_order_release);
+  IGNORE_RACES_END();
+}
+
 void OpMovs(P) {
-  StringOp(A, STRING_MOVS);
+  if (Rep(rde) && !GetFlag(m->flags, FLAGS_DF)) {
+    RepMovsForward(A);
+  } else {
+    StringOp(A, STRING_MOVS);
+  }
 }
 
 void OpCmps(P) {
@@ -299,7 +370,11 @@ void OpCmps(P) {
 }
 
 void OpStos(P) {
-  StringOp(A, STRING_STOS);
+  if (Rep(rde) && !GetFlag(m->flags, FLAGS_DF)) {
+    RepStosForward(A);
+  } else {
+    StringOp(A, STRING_STOS);
+  }
 }
 
 void OpLods(P) {
@@ -319,17 +394,13 @@ void OpOuts(P) {
 }
 
 void OpMovsb(P) {
-  if (Rep(rde)) {
-    RepMovsbEnhanced(A);
+  if (Rep(rde) && GetFlag(m->flags, FLAGS_DF)) {
+    RepMovsbBackward(A);
   } else {
     OpMovs(A);
   }
 }
 
 void OpStosb(P) {
-  if (Rep(rde) && !GetFlag(m->flags, FLAGS_DF)) {
-    RepStosbEnhanced(A);
-  } else {
-    OpStos(A);
-  }
+  OpStos(A);
 }

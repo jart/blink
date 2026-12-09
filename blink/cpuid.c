@@ -129,13 +129,15 @@ void OpCpuid(P) {
       dx = Read32((const u8 *)ARCH_NAME + 8);
       break;
     case 1:
-      cx |= 1 << 0;    // sse3
-      cx |= 1 << 1;    // pclmulqdq
-      cx |= 1 << 9;    // ssse3
-      cx |= 1 << 12;   // fma
-      cx |= 1 << 26;   // xsave
-      cx |= 1 << 27;   // osxsave
-      cx |= 1 << 28;   // avx
+      cx |= 1 << 0;   // sse3
+      cx |= 1 << 1;   // pclmulqdq
+      cx |= 1 << 9;   // ssse3
+      cx |= 1 << 26;  // xsave
+      cx |= 1 << 27;  // osxsave
+#ifndef DISABLE_AVX
+      cx |= 1 << 28;  // avx
+      cx |= 1 << 12;  // fma
+#endif
       cx |= 1 << 23;   // popcnt
       cx |= 1 << 30;   // rdrnd
       cx |= 0 << 25;   // aes
@@ -151,7 +153,7 @@ void OpCpuid(P) {
       dx |= 1 << 25;   // sse
       dx |= 1 << 26;   // sse2
       cx |= 1 << 19;   // sse4.1
-      cx |= 0 << 20;   // sse4.2
+      cx |= 1 << 20;   // sse4.2
 #ifndef DISABLE_X87
       dx |= 1 << 0;  // fpu
 #endif
@@ -165,13 +167,18 @@ void OpCpuid(P) {
     case 7:
       switch (Get32(m->cx)) {
         case 0:
-          bx |= 1 << 0;   // fsgsbase
+          bx |= 1 << 0;  // fsgsbase
+#ifndef DISABLE_AVX
+          bx |= 1 << 5;  // avx2
+#endif
           bx |= 1 << 9;   // erms
           bx |= 1 << 18;  // rdseed
           cx |= 1 << 22;  // rdpid
+#ifndef DISABLE_AVX
 #ifndef DISABLE_BMI2
           bx |= 1 << 8;   // bmi2
           bx |= 1 << 19;  // adx
+#endif
 #endif
           break;
         default:

@@ -119,9 +119,8 @@ void CheckSse(int rc) {
                                      0x3ff6a09e667f3bcd, 0x3ff6a09e667f3bcc};
   static const uint64_t kTenth[4] = {0x3fb999999999999a, 0x3fb9999999999999,
                                      0x3fb999999999999a, 0x3fb9999999999999};
-  static const uint64_t kNegTenth[4] = {
-      0xbfb999999999999a, 0xbfb999999999999a, 0xbfb9999999999999,
-      0xbfb9999999999999};
+  static const uint64_t kNegTenth[4] = {0xbfb999999999999a, 0xbfb999999999999a,
+                                        0xbfb9999999999999, 0xbfb9999999999999};
   static const uint32_t kOnePlus[4] = {0x3f800000, 0x3f800000, 0x3f800001,
                                        0x3f800000};
   static const uint32_t kNarrow[4] = {0x3dcccccd, 0x3dcccccc, 0x3dcccccd,
@@ -144,12 +143,14 @@ void CheckAvx(int rc) {
   static const uint64_t kFma[4] = {0x3ff0000000000000, 0x3ff0000000000000,
                                    0x3ff0000000000001, 0x3ff0000000000000};
   __cpuid(1, a, b, c, d);
-  if (!(c & (1 << 27)) || !(c & (1 << 28))) return;  // osxsave, avx
+  if (!(c & (1 << 27)) || !(c & (1 << 28)))
+    return;  // osxsave, avx
   SetRounding(rc);
   for (i = 0; i < 1000; ++i) {
     Expect("vdivsd", rc, kTenth[rc], Bits(Vdiv(one, ten)));
   }
-  if (!(c & (1 << 12))) return;  // fma
+  if (!(c & (1 << 12)))
+    return;  // fma
   for (i = 0; i < 1000; ++i) {
     Expect("vfmadd231sd", rc, kFma[rc], Bits(Vfmadd(one, one, tiny)));
   }
@@ -181,16 +182,20 @@ int main(int argc, char *argv[]) {
 
   // rounding mode is per-thread
   SetRounding(RC_UP);
-  if (pthread_create(&th, 0, Thread, 0)) return 2;
-  if (pthread_join(th, 0)) return 3;
+  if (pthread_create(&th, 0, Thread, 0))
+    return 2;
+  if (pthread_join(th, 0))
+    return 3;
   Expect("main mxcsr", RC_UP, RC_UP, (GetMxcsr() >> 13) & 3);
   Expect("main sqrtsd", RC_UP, 0x3ff6a09e667f3bcd, Bits(Sqrt(two)));
 
   // signal handlers get the default mxcsr, which sigreturn restores
   memset(&sa, 0, sizeof(sa));
   sa.sa_handler = OnSignal;
-  if (sigaction(SIGUSR1, &sa, 0)) return 4;
-  if (raise(SIGUSR1)) return 5;
+  if (sigaction(SIGUSR1, &sa, 0))
+    return 4;
+  if (raise(SIGUSR1))
+    return 5;
   Expect("handler mxcsr", RC_UP, 0x1f80, handler_mxcsr);
   Expect("sigreturn mxcsr", RC_UP, RC_UP, (GetMxcsr() >> 13) & 3);
   Expect("sigreturn sqrtsd", RC_UP, 0x3ff6a09e667f3bcd, Bits(Sqrt(two)));

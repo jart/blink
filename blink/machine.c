@@ -1634,11 +1634,13 @@ static void OpEmms(P) {
 #define OpFwait OpUd
 #endif
 
+#ifdef DISABLE_AVX
 #ifdef DISABLE_BMI2
 #define Op2f5  OpUd
 #define Op2f6  OpUd
 #define OpShx  OpUd
 #define OpRorx OpUd
+#endif
 #endif
 
 #ifdef DISABLE_BCD
@@ -2194,6 +2196,10 @@ nexgen32e_f GetOp(long op) {
       XLAT(0x2f7, OpShx);
       XLAT(0x30f, OpSsePalignr);
       XLAT(0x344, OpSsePclmulqdq);
+      XLAT(0x360, OpSsePcmpestrm);
+      XLAT(0x361, OpSsePcmpestri);
+      XLAT(0x362, OpSsePcmpistrm);
+      XLAT(0x363, OpSsePcmpistri);
       XLAT(0x3f0, OpRorx);
       XLAT(0x210, OpSsePblendvb);
       XLAT(0x214, OpSseBlendvps);
@@ -2248,9 +2254,11 @@ nexgen32e_f GetOp(long op) {
 }
 
 nexgen32e_f GetOpForRde(u64 rde) {
+#ifndef DISABLE_AVX
   if (IsVex(rde) && !IsVexNonVector(rde)) {
     return OpVex;
   }
+#endif /* DISABLE_AVX */
   return GetOp(Mopcode(rde));
 }
 

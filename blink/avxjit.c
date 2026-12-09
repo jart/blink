@@ -28,6 +28,7 @@
 #include "blink/pun.h"
 #include "blink/rde.h"
 #include "blink/x86.h"
+#ifndef DISABLE_AVX
 
 // AVX Micro-Operations
 //
@@ -1711,23 +1712,23 @@ static void *GetVexKernel(u64 rde, u64 uimm0, int *flags) {
       *flags = kVexVvvv;
       break;
     case 0x1DB:  // vpand
-      if (Osz(rde) && !y)
-        k = (void *)VexAnd128;
+      if (Osz(rde))
+        k = PickWidth(y, VexAnd128, VexAnd256);
       *flags = kVexVvvv;
       break;
     case 0x1DF:  // vpandn
-      if (Osz(rde) && !y)
-        k = (void *)VexAndn128;
+      if (Osz(rde))
+        k = PickWidth(y, VexAndn128, VexAndn256);
       *flags = kVexVvvv;
       break;
     case 0x1EB:  // vpor
-      if (Osz(rde) && !y)
-        k = (void *)VexOr128;
+      if (Osz(rde))
+        k = PickWidth(y, VexOr128, VexOr256);
       *flags = kVexVvvv;
       break;
     case 0x1EF:  // vpxor
-      if (Osz(rde) && !y)
-        k = (void *)VexXor128;
+      if (Osz(rde))
+        k = PickWidth(y, VexXor128, VexXor256);
       *flags = kVexVvvv;
       break;
     case 0x158:
@@ -1962,3 +1963,4 @@ bool JitVex(P) {
 }
 
 #endif /* HAVE_JIT */
+#endif /* DISABLE_AVX */

@@ -36,7 +36,7 @@ static bool IsConditionalJump(u64 rde) {
 static int CrawlFlags(struct Machine *m,  //
                       i64 pc,             //
                       int myflags,        //
-                      int look,           //
+                      int *look,          //
                       int depth) {
   u64 place;
   int need, deps;
@@ -56,7 +56,7 @@ static int CrawlFlags(struct Machine *m,  //
     need |= deps & myflags;
     if (!(myflags &= ~GetFlagClobbers(m->xedd->op.rde))) {
       return need;
-    } else if (!--look) {
+    } else if (!--*look) {
       WriteCod("/\tgiving up on speculation\n");
       return -1;
     } else if (IsJump(m->xedd->op.rde)) {
@@ -73,8 +73,14 @@ static int CrawlFlags(struct Machine *m,  //
 }
 
 // returns bitset of flags read by code at pc, or -1 if unknown
+//
+// the lookahead budget is shared by every branch the crawl explores, so
+// that work is bounded. it's generous because simd code commonly has
+// long runs of instructions that neither read nor write the flags, e.g.
+// an add that increments a pointer at the top of an unrolled avx loop.
 int GetNeededFlags(struct Machine *m, i64 pc, int myflags) {
-  int rc = CrawlFlags(m, pc, myflags, 32, 0);
+  int look = 512;
+  int rc = CrawlFlags(m, pc, myflags, &look, 0);
   WriteCod("/\t%" PRIx64 " needs flags %s\n", pc, DescribeCpuFlags(rc));
   return rc;
 }

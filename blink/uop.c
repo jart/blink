@@ -84,6 +84,7 @@ MICRO_OP static void Convert16(P) {
 }
 const nexgen32e_f kConvert[] = {Convert16, Convert32, Convert64};
 
+#ifndef DISABLE_AVX
 #ifndef DISABLE_BMI2
 
 #if X86_INTRINSICS
@@ -220,6 +221,7 @@ MICRO_OP i64 Adox64(u64 x, u64 y, struct Machine *m) {
 #endif               /* !ARM_INTRINSICS */
 
 #endif /* !DISABLE_BMI2 */
+#endif /* !DISABLE_AVX */
 
 ////////////////////////////////////////////////////////////////////////////////
 // BRANCHING
@@ -1355,6 +1357,7 @@ MICRO_OP void MulAxDx(u64 x, struct Machine *m) {
   Put64(m->ax, z);
   Put64(m->dx, z >> 64);
 }
+#ifndef DISABLE_AVX
 #ifndef DISABLE_BMI2
 MICRO_OP void Mulx64(u64 x,              //
                      struct Machine *m,  //
@@ -1366,6 +1369,7 @@ MICRO_OP void Mulx64(u64 x,              //
   Put64(m->weg[rexrreg], z >> 64);
 }
 #endif /* !DISABLE_BMI2 */
+#endif /* !DISABLE_AVX */
 #endif /* HAVE_INT128 */
 
 MICRO_OP i64 JustNeg(u64 x) {

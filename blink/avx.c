@@ -22,11 +22,14 @@
 #include "blink/endian.h"
 #include "blink/flags.h"
 #include "blink/machine.h"
+#include "blink/macros.h"
 #include "blink/modrm.h"
 #include "blink/pun.h"
 #include "blink/rde.h"
+#include "blink/x86.h"
+#ifndef DISABLE_AVX
 
-// AVX and FMA3 instruction set support
+// AVX, AVX2, and FMA3 instruction set support
 //
 // Most VEX encoded instructions are three operand versions of an SSE
 // instruction, which zero the upper half of the ymm register. Rather
@@ -35,7 +38,8 @@
 // destination. 256-bit instructions which operate on each 128-bit lane
 // independently are implemented by running the legacy implementation
 // a second time, with the upper halves of the registers swapped in.
-// Everything else (e.g. cross-lane permutes, FMA) is implemented here.
+// Everything else (e.g. cross-lane permutes, FMA, gathers, and integer
+// instructions that change width) is implemented here.
 
 #define Lanes(rde) (Ymm(rde) ? 32 : 16)
 
@@ -94,16 +98,17 @@ int ClassifyVex(u64 rde) {
       return kVexUnary | y;
     case 0x160 ... 0x16D:  // punpck*, pack*, pcmpgt*
     case 0x174 ... 0x176:  // pcmpeq*
-    case 0x1C4:            // vpinsrw
-      return Osz(rde) ? (Mopcode(rde) == 0x1C4 ? kVexNdsGpr : kVexNds) : 0;
+      return Osz(rde) ? kVexNds | y : 0;
+    case 0x1C4:  // vpinsrw
+      return Osz(rde) ? kVexNdsGpr : 0;
     case 0x16E:  // vmovd, vmovq (gpr to xmm)
       return Osz(rde) ? kVexUnary : 0;
     case 0x16F:  // vmovdqa, vmovdqu
       return Osz(rde) || Rep(rde) == 3 ? kVexUnary | y : 0;
     case 0x170:  // vpshufd, vpshufhw, vpshuflw
-      return Osz(rde) || IsScalar(rde) ? kVexUnary : 0;
+      return Osz(rde) || IsScalar(rde) ? kVexUnary | y : 0;
     case 0x171 ... 0x173:  // vpsrlw, vpsraw, vpsllw, etc. by immediate
-      return Osz(rde) && IsModrmRegister(rde) ? kVexNdd : 0;
+      return Osz(rde) && IsModrmRegister(rde) ? kVexNdd | y : 0;
     case 0x17C:  // vhaddpd, vhaddps
     case 0x17D:  // vhsubpd, vhsubps
       return Osz(rde) || Rep(rde) == 2 ? kVexNds | y : 0;
@@ -125,13 +130,18 @@ int ClassifyVex(u64 rde) {
       return kVexNds | y | (Osz(rde) ? kVexImm2 : 0);
     case 0x1D0:  // vaddsubpd, vaddsubps
       return Osz(rde) || Rep(rde) == 2 ? kVexNds | y : 0;
-    case 0x1D1 ... 0x1D5:  // integer arithmetic
-    case 0x1D8 ... 0x1DF:
-    case 0x1E0 ... 0x1E5:
-    case 0x1E8 ... 0x1EF:
-    case 0x1F1 ... 0x1F6:
-    case 0x1F8 ... 0x1FE:
+    case 0x1D1 ... 0x1D3:  // vpsrlw, vpsrld, vpsrlq (256-bit is special)
+    case 0x1E1 ... 0x1E2:  // vpsraw, vpsrad (256-bit is special)
+    case 0x1F1 ... 0x1F3:  // vpsllw, vpslld, vpsllq (256-bit is special)
       return Osz(rde) ? kVexNds : 0;
+    case 0x1D4 ... 0x1D5:  // integer arithmetic
+    case 0x1D8 ... 0x1DF:
+    case 0x1E0:
+    case 0x1E3 ... 0x1E5:
+    case 0x1E8 ... 0x1EF:
+    case 0x1F4 ... 0x1F6:
+    case 0x1F8 ... 0x1FE:
+      return Osz(rde) ? kVexNds | y : 0;
     case 0x1D6:  // vmovq (store)
       return Osz(rde) ? kVexStore : 0;
     case 0x1E6:  // vcvttpd2dq, vcvtdq2pd, vcvtpd2dq
@@ -145,13 +155,14 @@ int ClassifyVex(u64 rde) {
     case 0x229:            // vpcmpeqq
     case 0x22B:            // vpackusdw
     case 0x237 ... 0x240:  // vpcmpgtq, vpmin*, vpmax*, vpmulld
-      return Osz(rde) ? kVexNds : 0;
+      return Osz(rde) ? kVexNds | y : 0;
     case 0x217:  // vptest (128-bit)
       return Osz(rde) ? kVexGpr : 0;
     case 0x21C ... 0x21E:  // vpabs*
-    case 0x220 ... 0x225:  // vpmovsx*
     case 0x22A:            // vmovntdqa
-    case 0x230 ... 0x235:  // vpmovzx*
+      return Osz(rde) ? kVexUnary | y : 0;
+    case 0x220 ... 0x225:  // vpmovsx* (256-bit is special)
+    case 0x230 ... 0x235:  // vpmovzx* (256-bit is special)
     case 0x241:            // vphminposuw
       return Osz(rde) ? kVexUnary : 0;
     case 0x308:  // vroundps
@@ -159,13 +170,15 @@ int ClassifyVex(u64 rde) {
       return Osz(rde) ? kVexUnary | y : 0;
     case 0x30A:  // vroundss
     case 0x30B:  // vroundsd
-    case 0x30E:  // vpblendw
-    case 0x30F:  // vpalignr
     case 0x321:  // vinsertps
     case 0x341:  // vdppd
-    case 0x342:  // vmpsadbw
     case 0x344:  // vpclmulqdq
       return Osz(rde) ? kVexNds : 0;
+    case 0x30E:  // vpblendw
+    case 0x30F:  // vpalignr
+      return Osz(rde) ? kVexNds | y : 0;
+    case 0x342:  // vmpsadbw
+      return Osz(rde) ? kVexNds | y | kVexImm3 : 0;
     case 0x30C:  // vblendps
       return Osz(rde) ? kVexNds | y | kVexImm4 : 0;
     case 0x30D:  // vblendpd
@@ -177,6 +190,8 @@ int ClassifyVex(u64 rde) {
       return Osz(rde) ? kVexNdsGpr : 0;
     case 0x340:  // vdpps
       return Osz(rde) ? kVexNds | y : 0;
+    case 0x360 ... 0x363:  // vpcmpestrm, vpcmpestri, vpcmpistrm, vpcmpistri
+      return Osz(rde) ? kVexGpr : 0;
     default:
       return 0;
   }
@@ -298,6 +313,10 @@ static int GetLaneRegs(u64 rde, int cls, int regs[3]) {
       if (IsModrmRegister(rde))
         regs[n++] = RexbRm(rde);
       break;
+    case kVexNdd:
+      regs[n++] = Vreg(rde);
+      regs[n++] = RexbRm(rde);
+      break;
     default:
       break;
   }
@@ -342,6 +361,8 @@ static void RunGeneric(P, int cls) {
     uimm0 >>= 2;
   if (cls & kVexImm4)
     uimm0 >>= 4;
+  if (cls & kVexImm3)
+    uimm0 >>= 3;
   RunLane(m, rde, disp + 16, uimm0, cls);
   for (i = 0; i < n; ++i) {
     for (j = 0; j < i && regs[j] != regs[i]; ++j) {
@@ -482,12 +503,14 @@ static void OpVzeroupper(P) {
   }
 }
 
-static void OpVbroadcast(P, int size) {
+// vbroadcastss, vbroadcastsd, vbroadcastf128, vpbroadcast[bwdq], and
+// vbroadcasti128. the register source forms were introduced by avx2.
+static void OpVbroadcast(P, int size, bool ymmonly) {
   int i, n;
   u8 x[32], y[16];
   if (!Osz(rde) || Rexw(rde))
     OpUdImpl(m);
-  if (size > 4 && !Ymm(rde))
+  if (ymmonly && !Ymm(rde))
     OpUdImpl(m);
   if (IsModrmRegister(rde)) {
     memcpy(y, m->xmm[RexbRm(rde)], size);
@@ -636,8 +659,6 @@ static void OpVblendv(P, int size) {
   u8 a[32], b[32], k[32];
   if (!Osz(rde) || Rexw(rde))
     OpUdImpl(m);
-  if (size == 1 && Ymm(rde))
-    OpUdImpl(m);  // avx2
   n = Lanes(rde);
   GetYmm(m, Vreg(rde), a);
   GetRm(A, b, n);
@@ -650,12 +671,13 @@ static void OpVblendv(P, int size) {
   PutYmm(m, RexrReg(rde), a, n);
 }
 
-// vmaskmovps, vmaskmovpd (only masked elements may fault)
+// vmaskmovps, vmaskmovpd, vpmaskmovd, vpmaskmovq
+// only elements that are selected by the mask may fault
 static void OpVmaskmov(P, int size, bool store) {
   i64 v;
   int i, n;
   u8 x[32], k[32];
-  if (!Osz(rde) || Rexw(rde) || IsModrmRegister(rde))
+  if (!Osz(rde) || IsModrmRegister(rde))
     OpUdImpl(m);
   n = Lanes(rde);
   v = ComputeAddress(A);
@@ -690,6 +712,257 @@ static void OpVmovsStoreReg(P) {
   memcpy(x, m->xmm[Vreg(rde)], 16);
   memcpy(x, m->xmm[RexrReg(rde)], size);
   PutYmm(m, RexbRm(rde), x, 16);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// AVX2 SPECIFIC INSTRUCTIONS
+
+static u64 GetN(const u8 *p, int size) {
+  switch (size) {
+    case 1:
+      return Get8(p);
+    case 2:
+      return Get16(p);
+    case 4:
+      return Get32(p);
+    default:
+      return Get64(p);
+  }
+}
+
+static void PutN(u8 *p, int size, u64 x) {
+  switch (size) {
+    case 1:
+      Put8(p, x);
+      break;
+    case 2:
+      Put16(p, x);
+      break;
+    case 4:
+      Put32(p, x);
+      break;
+    default:
+      Put64(p, x);
+      break;
+  }
+}
+
+static i64 SignExtendN(u64 x, int size) {
+  int b = 64 - size * 8;
+  return (i64)(x << b) >> b;
+}
+
+// shifts element in the way psrl, psra, and psll do, where counts that
+// are too large make logical shifts zero and arithmetic shifts all sign
+static u64 ShiftElement(u64 x, u64 count, int size, int op) {
+  int bits = size * 8;
+  switch (op) {
+    case 0:  // logical right
+      return count >= bits ? 0 : x >> count;
+    case 1:  // arithmetic right
+      return SignExtendN(x, size) >> (count >= bits ? bits - 1 : count);
+    default:  // logical left
+      return count >= bits ? 0 : x << count;
+  }
+}
+
+// vpsrlw, vpsrld, vpsrlq, vpsraw, vpsrad, vpsllw, vpslld, vpsllq with
+// 256-bit operands, where the count is the low quadword of xmm/m128 and
+// it's the same for both lanes
+static void OpVshiftByCount256(P) {
+  int i, op, size;
+  u64 count;
+  u8 a[32], c[32], r[32];
+  switch (Mopcode(rde)) {
+    case 0x1D1 ... 0x1D3:
+      op = 0;
+      size = 1 << (Mopcode(rde) - 0x1D1 + 1);
+      break;
+    case 0x1E1 ... 0x1E2:
+      op = 1;
+      size = 1 << (Mopcode(rde) - 0x1E1 + 1);
+      break;
+    default:
+      op = 2;
+      size = 1 << (Mopcode(rde) - 0x1F1 + 1);
+      break;
+  }
+  GetYmm(m, Vreg(rde), a);
+  GetRm(A, c, 16);
+  count = Get64(c);
+  for (i = 0; i < 32; i += size) {
+    PutN(r + i, size, ShiftElement(GetN(a + i, size), count, size, op));
+  }
+  PutYmm(m, RexrReg(rde), r, 32);
+}
+
+// vpsrlvd, vpsrlvq, vpsravd, vpsllvd, vpsllvq
+static void OpVshiftVariable(P) {
+  int i, n, op, size;
+  u8 a[32], c[32], r[32];
+  if (!Osz(rde))
+    OpUdImpl(m);
+  switch (Mopcode(rde)) {
+    case 0x245:
+      op = 0;
+      break;
+    case 0x246:
+      if (Rexw(rde))
+        OpUdImpl(m);  // vpsravq is avx512
+      op = 1;
+      break;
+    default:
+      op = 2;
+      break;
+  }
+  size = Rexw(rde) ? 8 : 4;
+  n = Lanes(rde);
+  GetYmm(m, Vreg(rde), a);
+  GetRm(A, c, n);
+  for (i = 0; i < n; i += size) {
+    PutN(r + i, size,
+         ShiftElement(GetN(a + i, size), GetN(c + i, size), size, op));
+  }
+  PutYmm(m, RexrReg(rde), r, n);
+}
+
+static void OpVpmovmskb256(P) {
+  int i;
+  u32 mask;
+  u8 x[32];
+  if (!Osz(rde) || !IsModrmRegister(rde))
+    OpUdImpl(m);
+  GetYmm(m, RexbRm(rde), x);
+  for (mask = i = 0; i < 32; ++i) {
+    mask |= (u32)(x[i] >> 7) << i;
+  }
+  Put64(RegRexrReg(m, rde), mask);
+}
+
+// vpmovsxbw, vpmovsxbd, vpmovsxbq, vpmovsxwd, vpmovsxwq, vpmovsxdq, and
+// their vpmovzx counterparts, with a 256-bit destination
+static void OpVpmovx256(P) {
+  static const u8 kFrom[6] = {1, 1, 1, 2, 2, 4};
+  static const u8 kTo[6] = {2, 4, 8, 4, 8, 8};
+  u64 x;
+  bool sx;
+  int i, k, from, to;
+  u8 src[32], r[32];
+  if (!Osz(rde))
+    OpUdImpl(m);
+  k = Mopcode(rde) & 15;
+  sx = !(Mopcode(rde) & 0x10);
+  from = kFrom[k];
+  to = kTo[k];
+  GetRm(A, src, 32 / to * from);
+  for (i = 0; i < 32 / to; ++i) {
+    x = GetN(src + i * from, from);
+    if (sx)
+      x = SignExtendN(x, from);
+    PutN(r + i * to, to, x);
+  }
+  PutYmm(m, RexrReg(rde), r, 32);
+}
+
+// vpermd, vpermps
+static void OpVpermVar(P) {
+  int i;
+  u8 idx[32], t[32], r[32];
+  if (!Osz(rde) || !Ymm(rde) || Rexw(rde))
+    OpUdImpl(m);
+  GetYmm(m, Vreg(rde), idx);
+  GetRm(A, t, 32);
+  for (i = 0; i < 8; ++i) {
+    memcpy(r + i * 4, t + (Get32(idx + i * 4) & 7) * 4, 4);
+  }
+  PutYmm(m, RexrReg(rde), r, 32);
+}
+
+// vpermq, vpermpd
+static void OpVpermImm(P) {
+  int i;
+  u8 t[32], r[32];
+  if (!Osz(rde) || !Ymm(rde) || !Rexw(rde))
+    OpUdImpl(m);
+  GetRm(A, t, 32);
+  for (i = 0; i < 4; ++i) {
+    memcpy(r + i * 8, t + ((uimm0 >> (i * 2)) & 3) * 8, 8);
+  }
+  PutYmm(m, RexrReg(rde), r, 32);
+}
+
+static void OpVpblendd(P) {
+  int i, n;
+  u8 a[32], b[32];
+  if (!Osz(rde) || Rexw(rde))
+    OpUdImpl(m);
+  n = Lanes(rde);
+  GetYmm(m, Vreg(rde), a);
+  GetRm(A, b, n);
+  for (i = 0; i < n / 4; ++i) {
+    if ((uimm0 >> i) & 1) {
+      memcpy(a + i * 4, b + i * 4, 4);
+    }
+  }
+  PutYmm(m, RexrReg(rde), a, n);
+}
+
+// vpgatherdd, vpgatherdq, vpgatherqd, vpgatherqq, vgatherdps,
+// vgatherdpd, vgatherqps, and vgatherqpd
+//
+// each element whose mask is set gets loaded from base + index * scale
+// + disp, where the index comes from a vector register (vsib). elements
+// are loaded in order, and each one's mask is cleared once it's loaded,
+// so if a fault happens, the signal handler can resume the gather.
+static void OpVgather(P) {
+  i64 idx;
+  u64 base, seg, addr;
+  int i, n, d, k, x, isz, esz;
+  u8 dst[32], msk[32], ind[32], t[8];
+  if (!Osz(rde) || IsModrmRegister(rde) || !SibExists(rde))
+    OpUdImpl(m);
+  d = RexrReg(rde);
+  k = Vreg(rde);
+  x = Rexx(rde) << 3 | SibIndex(rde);
+  if (d == k || d == x || k == x)
+    OpUdImpl(m);
+  isz = Mopcode(rde) & 1 ? 8 : 4;
+  esz = Rexw(rde) ? 8 : 4;
+  n = Lanes(rde) / MAX(isz, esz);
+  base = disp;
+  seg = m->ds.base;
+  if (SibHasBase(rde)) {
+    base += Get64(RegRexbBase(m, rde));
+    if (RexbBase(rde) == 4 || RexbBase(rde) == 5) {
+      seg = m->ss.base;
+    }
+  }
+  GetYmm(m, d, dst);
+  GetYmm(m, k, msk);
+  GetYmm(m, x, ind);
+  for (i = 0; i < n; ++i) {
+    if (!(msk[i * esz + esz - 1] & 0x80))
+      continue;
+    if (isz == 4) {
+      idx = (i32)Get32(ind + i * 4);
+    } else {
+      idx = Get64(ind + i * 8);
+    }
+    addr = base + ((u64)idx << SibScale(rde));
+    if (Eamode(rde) == XED_MODE_LEGACY)
+      addr &= 0xffffffff;
+    addr = AddSegment(A, addr, seg);
+    if (CopyFromUserRead(m, t, addr, esz) == -1) {
+      PutYmm(m, d, dst, n * esz);
+      PutYmm(m, k, msk, n * esz);
+      ThrowSegmentationFault(m, addr);
+    }
+    memcpy(dst + i * esz, t, esz);
+    memset(msk + i * esz, 0, esz);
+  }
+  memset(msk, 0, sizeof(msk));
+  PutYmm(m, d, dst, n * esz);
+  PutYmm(m, k, msk, 32);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -813,28 +1086,71 @@ static bool DispatchSpecial(P) {
         return true;
       }
       return false;
+    case 0x1D1 ... 0x1D3:
+    case 0x1E1 ... 0x1E2:
+    case 0x1F1 ... 0x1F3:
+      if (Ymm(rde) && Osz(rde)) {
+        OpVshiftByCount256(A);
+        return true;
+      }
+      return false;
+    case 0x1D7:
+      if (Ymm(rde)) {
+        OpVpmovmskb256(A);
+        return true;
+      }
+      return false;
+    case 0x216:
+    case 0x236:
+      OpVpermVar(A);
+      return true;
     case 0x218:
-      OpVbroadcast(A, 4);
+      OpVbroadcast(A, 4, false);
       return true;
     case 0x219:
-      OpVbroadcast(A, 8);
+      OpVbroadcast(A, 8, true);
       return true;
     case 0x21A:
+    case 0x25A:
       if (IsModrmRegister(rde))
         OpUdImpl(m);
-      OpVbroadcast(A, 16);
+      OpVbroadcast(A, 16, true);
       return true;
-    case 0x22C:
-      OpVmaskmov(A, 4, false);
+    case 0x220 ... 0x225:
+    case 0x230 ... 0x235:
+      if (Ymm(rde)) {
+        OpVpmovx256(A);
+        return true;
+      }
+      return false;
+    case 0x22C ... 0x22F:
+      if (Rexw(rde))
+        OpUdImpl(m);
+      OpVmaskmov(A, Mopcode(rde) & 1 ? 8 : 4, Mopcode(rde) >= 0x22E);
       return true;
-    case 0x22D:
-      OpVmaskmov(A, 8, false);
+    case 0x245 ... 0x247:
+      OpVshiftVariable(A);
       return true;
-    case 0x22E:
-      OpVmaskmov(A, 4, true);
+    case 0x258:
+      OpVbroadcast(A, 4, false);
       return true;
-    case 0x22F:
-      OpVmaskmov(A, 8, true);
+    case 0x259:
+      OpVbroadcast(A, 8, false);
+      return true;
+    case 0x278:
+      OpVbroadcast(A, 1, false);
+      return true;
+    case 0x279:
+      OpVbroadcast(A, 2, false);
+      return true;
+    case 0x28C:
+      OpVmaskmov(A, Rexw(rde) ? 8 : 4, false);
+      return true;
+    case 0x28E:
+      OpVmaskmov(A, Rexw(rde) ? 8 : 4, true);
+      return true;
+    case 0x290 ... 0x293:
+      OpVgather(A);
       return true;
     case 0x296 ... 0x29F:
     case 0x2A6 ... 0x2AF:
@@ -847,14 +1163,31 @@ static bool DispatchSpecial(P) {
     case 0x305:
       OpVpermilImm(A, true);
       return true;
+    case 0x300:
+    case 0x301:
+      OpVpermImm(A);
+      return true;
+    case 0x302:
+      OpVpblendd(A);
+      return true;
     case 0x306:
+    case 0x346:
       OpVperm2f128(A);
       return true;
     case 0x318:
+    case 0x338:
       OpVinsertf128(A);
       return true;
     case 0x319:
+    case 0x339:
       OpVextractf128(A);
+      return true;
+    case 0x360 ... 0x363:
+      if (Ymm(rde) || !Osz(rde))
+        OpUdImpl(m);
+      CallLegacy(A);
+      if (!(Mopcode(rde) & 1))
+        ZeroUpper(m, 0);  // vpcmpestrm and vpcmpistrm write xmm0
       return true;
     case 0x34A:
       OpVblendv(A, 4);
@@ -912,3 +1245,5 @@ void OpVex(P) {
     OpVexImpl(A);
   }
 }
+
+#endif /* DISABLE_AVX */

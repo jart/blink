@@ -68,8 +68,8 @@ static void OpCrc32(P) {
 void Op2f01(P) {
   if (!Rep(rde) && !Osz(rde)) {
     OpUdImpl(m);  // TODO: movbe
-  } else if (Rep(rde) == 2 && !Osz(rde)) {
-    OpCrc32(A);
+  } else if (Rep(rde) == 2 && (!Osz(rde) || (Opcode(rde) & 1))) {
+    OpCrc32(A);  // crc32w uses the 66 prefix
   } else {
     OpUdImpl(m);
   }
