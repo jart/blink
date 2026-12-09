@@ -18,11 +18,13 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stddef.h>
 #include <string.h>
+#include "blink/assert.h"
+#include "blink/avx.h"
 #include "blink/endian.h"
 #include "blink/machine.h"
 #include "blink/macros.h"
-#include "blink/macros.h"
 #include "blink/pun.h"
+#include "blink/x86.h"
 #include "test/test.h"
 
 // Tests the AVX micro-op kernels by calling them directly.
@@ -390,9 +392,23 @@ TEST(avxjit, fmadd213ss_keepsUpperDestElements) {
   EXPECT_EQ(0, Read64(m->ymmh[1]));
 }
 
+// returns the kernel blink would actually select for this host, which
+// on x86-64 hosts that support fma, is the one using vfmadd instructions
+vex_kernel_f GetFmadd213ssKernel(void) {
+  struct XedDecodedInst x;
+  // vfmadd213ss (%rdi),%xmm2,%xmm1
+  static const u8 kCode[] = {0xc4, 0xe2, 0x69, 0xa9, 0x0f};
+  unassert(!DecodeInstruction(&x, kCode, sizeof(kCode), XED_MODE_LONG));
+  return GetVexFmaKernel(x.op.rde);
+}
+
 // these inputs are rounded incorrectly by a naive (double)x*y+z, so they
-// check that fma is computed with a single rounding
+// check that fma is computed with a single rounding. we test the kernel
+// blink selects, because on x86-64 hosts lacking fma, blink calls fmaf()
+// from the c library, which is double rounded on some platforms, e.g.
+// cygwin's newlib, in which case this test is expected to fail.
 TEST(avxjit, fmadd213ss_roundsOnlyOnce) {
+  vex_kernel_f k = GetFmadd213ssKernel();
   static const u32 kCases[][4] = {
       // x * y + z = fma
       {0xbfa30060, 0x3f860000, 0xa3ccdcc8, 0xbfaaa465},
@@ -404,7 +420,7 @@ TEST(avxjit, fmadd213ss_roundsOnlyOnce) {
     Write32(m->xmm[1], kCases[i][1]);  // multiplier (dest)
     Write32(m->xmm[2], kCases[i][0]);  // multiplicand (vvvv)
     Write32(mem, kCases[i][2]);        // addend (r/m)
-    VexFmadd213ss(mem, m->xmm[2], m->xmm[1], 16);
+    k(mem, m->xmm[2], m->xmm[1], 16);
     EXPECT_EQ(kCases[i][3], Read32(m->xmm[1]));
   }
 }

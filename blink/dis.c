@@ -18,10 +18,12 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/dis.h"
 #include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "blink/assert.h"
 #include "blink/debug.h"
+#include "blink/demangler.h"
 #include "blink/endian.h"
 #include "blink/high.h"
 #include "blink/log.h"
@@ -174,9 +176,12 @@ static char *DisLineCode(struct Dis *d, char *p, int err) {
 }
 
 static char *DisLabel(struct Dis *d, char *p, const char *name) {
+  char buf[8192];
+  if (blink_is_mangled(name) && blink_demangle(buf, name, sizeof(buf)) != -1)
+    name = buf;
   p = DisColumn(DisAddr(d, p), p, ADDRLEN);
   p = HighStart(p, g_high.label);
-  p = Demangle(p, name, DIS_MAX_SYMBOL_LENGTH);
+  p += sprintf(p, "%.*s", DIS_MAX_SYMBOL_LENGTH, name);
   p = HighEnd(p);
   *p++ = ':';
   *p = '\0';

@@ -1,0 +1,142 @@
+name: build
+
+on:
+  push:
+    branches:
+      - "master"
+      - "flake"
+      - "ga"
+  pull_request:
+    branches:
+      - "master"
+
+  # run workflow manually from the Actions tab
+  workflow_dispatch:
+
+# cancel older runs of the same branch or pull request
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  # builds blink natively and runs the test suites on each host platform
+  native:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux x86-64 gcc
+            os: ubuntu-24.04
+            make: make
+          - name: linux x86-64 clang
+            os: ubuntu-24.04
+            make: make
+            cc: clang
+          - name: linux x86-64 vfs
+            os: ubuntu-24.04
+            make: make
+            configure: --enable-vfs
+            prefix: o
+          - name: linux arm64
+            os: ubuntu-24.04-arm
+            make: make
+          - name: macos arm64
+            os: macos-15
+            make: gmake
+          - name: macos x86-64
+            os: macos-15-intel
+            make: gmake
+    steps:
+      - uses: actions/checkout@v4
+
+      # macos ships gnu make 3.81 which is too old
+      - name: install gnu make
+        if: runner.os == 'macOS'
+        run: brew install make
+
+      # some test binaries are actually portable executables
+      - name: register ape loader
+        if: runner.os == 'Linux' && runner.arch == 'X64'
+        run: |
+          sudo curl -so /usr/bin/ape https://justine.lol/ape.elf
+          sudo chmod +x /usr/bin/ape
+          sudo sh -c "echo ':APE:M::MZqFpD::/usr/bin/ape:' >/proc/sys/fs/binfmt_misc/register"
+          sudo sh -c "echo ':APE-jart:M::jartsr::/usr/bin/ape:' >/proc/sys/fs/binfmt_misc/register"
+
+      - name: configure
+        run: |
+          if [ -n "${{ matrix.cc }}" ]; then export CC=${{ matrix.cc }}; fi
+          ./configure ${{ matrix.configure }} || { cat config.log; exit 1; }
+
+      - name: test
+        run: |
+          if [ -n "${{ matrix.prefix }}" ]; then export BLINK_PREFIX=${{ matrix.prefix }}; fi
+          ${{ matrix.make }} -j$(getconf _NPROCESSORS_ONLN) check \
+            o//test/blink o//test/asm o//test/func o//test/metal
+
+  # cross compiles blink for many architectures (big endian, 32-bit, and
+  # strict alignment) and runs the unit tests for each of them in qemu
+  emulates:
+    name: linux cross architectures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: configure
+        run: ./configure || { cat config.log; exit 1; }
+
+      - name: test
+        run: make -j$(getconf _NPROCESSORS_ONLN) o//test/blink/emulates
+
+  # runs the unit tests on the bsds inside virtual machines
+  bsd:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: freebsd
+          - name: openbsd
+          - name: netbsd
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: freebsd
+        if: matrix.name == 'freebsd'
+        uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          mem: 4096
+          prepare: pkg install -y gmake curl
+          run: |
+            ./configure || { cat config.log; exit 1; }
+            gmake -j$(sysctl -n hw.ncpu) check o//test/blink
+
+      - name: openbsd
+        if: matrix.name == 'openbsd'
+        uses: vmactions/openbsd-vm@v1
+        with:
+          usesh: true
+          mem: 4096
+          prepare: pkg_add gmake curl
+          run: |
+            ./configure || { cat config.log; exit 1; }
+            gmake -j$(sysctl -n hw.ncpu) check o//test/blink
+
+      - name: netbsd
+        if: matrix.name == 'netbsd'
+        uses: vmactions/netbsd-vm@v1
+        with:
+          usesh: true
+          mem: 4096
+          prepare: /usr/sbin/pkg_add gmake curl
+          run: |
+            ./configure || { cat config.log; exit 1; }
+            gmake -j$(sysctl -n hw.ncpu) check o//test/blink

@@ -48,6 +48,7 @@
 #include "blink/case.h"
 #include "blink/cga.h"
 #include "blink/debug.h"
+#include "blink/demangler.h"
 #include "blink/dis.h"
 #include "blink/endian.h"
 #include "blink/errno.h"
@@ -1950,7 +1951,7 @@ static void DrawDwarfFrames(struct Panel *p) {
   i64 sym;
   bool precise;
   const char *name;
-  char *s, line[256];
+  char *s, line[256], demangled[8192];
   i64 sp, bp, rp, base;
   struct UnwindRegs regs;
   struct UnwindFrame frame;
@@ -1968,10 +1969,13 @@ static void DrawDwarfFrames(struct Panel *p) {
       sym = DisFindSym(dis, rp);
     base = frame.cfa ? frame.cfa : bp;
     name = sym != -1 ? dis->syms.p[sym].name : "UNKNOWN";
+    if (blink_is_mangled(name) &&
+        blink_demangle(demangled, name, sizeof(demangled)) != -1)
+      name = demangled;
     s = line;
     s += sprintf(s, "%0*" PRIx64 " %0*" PRIx64 " ", GetAddrHexWidth(), base,
                  GetAddrHexWidth(), rp);
-    s = Demangle(s, name, DIS_MAX_SYMBOL_LENGTH);
+    s += sprintf(s, "%.*s", DIS_MAX_SYMBOL_LENGTH, name);
     AppendPanel(p, i - framesstart, line);
     if (sym != -1 && rp != dis->syms.p[sym].addr) {
       snprintf(line, sizeof(line), "+%#" PRIx64 "", rp - dis->syms.p[sym].addr);
@@ -1996,7 +2000,7 @@ static void DrawFrames(struct Panel *p) {
   i64 sym;
   u8 *r;
   const char *name;
-  char *s, line[256];
+  char *s, line[256], demangled[8192];
   i64 sp, bp, rp;
   if (p->top == p->bottom)
     return;
@@ -2010,10 +2014,13 @@ static void DrawFrames(struct Panel *p) {
   for (i = 0; i < p->bottom - p->top;) {
     sym = DisFindSym(dis, rp);
     name = sym != -1 ? dis->syms.p[sym].name : "UNKNOWN";
+    if (blink_is_mangled(name) &&
+        blink_demangle(demangled, name, sizeof(demangled)) != -1)
+      name = demangled;
     s = line;
     s += sprintf(s, "%0*" PRIx64 " %0*" PRIx64 " ", GetAddrHexWidth(),
                  m->ss.base + bp, GetAddrHexWidth(), rp);
-    s = Demangle(s, name, DIS_MAX_SYMBOL_LENGTH);
+    s += sprintf(s, "%.*s", DIS_MAX_SYMBOL_LENGTH, name);
     AppendPanel(p, i - framesstart, line);
     if (sym != -1 && rp != dis->syms.p[sym].addr) {
       snprintf(line, sizeof(line), "+%#" PRIx64 "", rp - dis->syms.p[sym].addr);

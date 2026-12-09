@@ -21,6 +21,7 @@
 #include <string.h>
 #include "blink/assert.h"
 #include "blink/builtin.h"
+#include "blink/demangler.h"
 #include "blink/dis.h"
 #include "blink/endian.h"
 #include "blink/high.h"
@@ -117,9 +118,12 @@ static char *DisInt(char *p, i64 x) {
 static char *DisSymImpl(struct Dis *d, char *p, i64 x, long sym) {
   i64 addend;
   const char *name;
+  char buf[8192];
   addend = x - d->syms.p[sym].addr;
   name = d->syms.p[sym].name;
-  p = Demangle(p, name, DIS_MAX_SYMBOL_LENGTH);
+  if (blink_is_mangled(name) && blink_demangle(buf, name, sizeof(buf)) != -1)
+    name = buf;
+  p += sprintf(p, "%.*s", DIS_MAX_SYMBOL_LENGTH, name);
   if (addend) {
     *p++ = '+';
     p = DisInt(p, addend);
