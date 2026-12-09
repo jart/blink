@@ -724,6 +724,7 @@ void LoadProgram(struct Machine *m, char *execfn, char *prog, char **args,
   }
   elf = &m->system->elf;
   m->system->loaded = false;
+  m->system->iscosmo = false;
   unassert(GetRandom(elf->rng, sizeof(elf->rng), 0) == sizeof(elf->rng));
   for (isfirst = true;;) {
     unassert(prog);

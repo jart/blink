@@ -150,9 +150,21 @@ static void Lmsw(P) {
                    (Read16(GetModrmRegisterWordPointerRead2(A)) & 0xf);
 }
 
+static void OpXgetbv(P) {
+  if (Get32(m->cx)) {
+    ThrowProtectionFault(m);
+  }
+  Put64(m->ax, 7);  // xcr0: x87, sse, and avx state are enabled
+  Put64(m->dx, 0);
+}
+
 void Op101(P) {
   bool ismem;
   ismem = !IsModrmRegister(rde);
+  if (!ismem && ModrmReg(rde) == 2 && ModrmRm(rde) == 0) {
+    OpXgetbv(A);
+    return;
+  }
   switch (ModrmReg(rde)) {
 #ifndef DISABLE_METAL
     case 0:

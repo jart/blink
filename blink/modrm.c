@@ -297,6 +297,9 @@ static u8 *GetVectorAddress(P, size_t n) {
   i64 v;
   if (IsModrmRegister(rde)) {
     p = XmmRexbRm(m, rde);
+  } else if (IsVex(rde)) {
+    // vex encoded instructions generally don't require alignment
+    p = ComputeReserveAddressRead(A, n);
   } else {
     v = ComputeAddress(A);
     SetReadAddr(m, v, n);

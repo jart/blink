@@ -102,7 +102,11 @@ static void MovdqaVdqWdq(P) {
 static void MovdqaWdqVdq(P) {
   u8 *dst;
   IGNORE_RACES_START();
-  dst = GetXmmAddress(A);
+  if (IsVex(rde) && !IsModrmRegister(rde)) {
+    dst = ComputeReserveAddressWrite(A, 16);
+  } else {
+    dst = GetXmmAddress(A);
+  }
   if (!IsRomAddress(m, dst)) {
     memcpy(dst, XmmRexrReg(m, rde), 16);
   }

@@ -512,6 +512,27 @@ static char *DisXmm(struct Dis *d, u64 rde, char *p, const char *s, int reg) {
   return p;
 }
 
+// vex encoded instructions use ymm registers when vex.l is set
+static const char *XmmName(u64 rde) {
+  return IsVex(rde) && Ymm(rde) ? "ymm" : "xmm";
+}
+
+static char *DisHx(struct Dis *d, u64 rde, char *p) {
+  return DisXmm(d, rde, p, XmmName(rde), Vreg(rde));
+}
+
+static char *DisLx(struct Dis *d, u64 rde, char *p) {
+  return DisXmm(d, rde, p, XmmName(rde), (d->xedd->op.uimm0 >> 4) & 15);
+}
+
+static char *DisUo(struct Dis *d, u64 rde, char *p) {
+  return DisXmm(d, rde, p, "xmm", RexbRm(rde));
+}
+
+static char *DisVo(struct Dis *d, u64 rde, char *p) {
+  return DisXmm(d, rde, p, "xmm", RexrReg(rde));
+}
+
 static char *DisNq(struct Dis *d, u64 rde, char *p) {
   return DisXmm(d, rde, p, "mm", ModrmRm(rde));
 }
@@ -525,11 +546,11 @@ static char *DisUq(struct Dis *d, u64 rde, char *p) {
 }
 
 static char *DisUdq(struct Dis *d, u64 rde, char *p) {
-  return DisXmm(d, rde, p, "xmm", RexbRm(rde));
+  return DisXmm(d, rde, p, XmmName(rde), RexbRm(rde));
 }
 
 static char *DisVdq(struct Dis *d, u64 rde, char *p) {
-  return DisXmm(d, rde, p, "xmm", RexrReg(rde));
+  return DisXmm(d, rde, p, XmmName(rde), RexrReg(rde));
 }
 
 static char *DisQq(struct Dis *d, u64 rde, char *p) {
@@ -564,6 +585,10 @@ static char *DisWps(struct Dis *d, u64 rde, char *p) {
   return DisRegMem(d, rde, p, DisUdq);
 }
 
+static char *DisWo(struct Dis *d, u64 rde, char *p) {
+  return DisRegMem(d, rde, p, DisUo);
+}
+
 #define DisEdr  DisM
 #define DisEqp  DisEq
 #define DisEsr  DisM
@@ -574,6 +599,7 @@ static char *DisWps(struct Dis *d, u64 rde, char *p) {
 #define DisIvds DisImm
 #define DisIvqp DisImm
 #define DisIvs  DisImm
+#define DisMd   DisM
 #define DisMdi  DisM
 #define DisMdq  DisM
 #define DisMdqp DisM
@@ -623,6 +649,8 @@ static const struct DisArg {
     {"%Gv", DisGv},       //
     {"%Gvqp", DisGvqp},   //
     {"%Hd", DisHd},       //
+    {"%Hx", DisHx},       //
+    {"%Lx", DisLx},       //
     {"%Nq", DisNq},       //
     {"%Ppi", DisPpi},     //
     {"%Pq", DisPq},       //
@@ -630,8 +658,10 @@ static const struct DisArg {
     {"%Rvqp", DisRvqp},   //
     {"%Sw", DisSw},       //
     {"%Udq", DisUdq},     //
+    {"%Uo", DisUo},       //
     {"%Uq", DisUq},       //
     {"%Vdq", DisVdq},     //
+    {"%Vo", DisVo},       //
     {"%Vpd", DisVpd},     //
     {"%Vps", DisVps},     //
     {"%Vq", DisVq},       //
@@ -674,6 +704,7 @@ static const struct DisArg {
     {"Jvds", DisJvds},    //
     {"Kvds", DisKvds},    //
     {"M", DisM},          //
+    {"Md", DisMd},        //
     {"Mdi", DisMdi},      //
     {"Mdq", DisMdq},      //
     {"Mdqp", DisMdqp},    //
@@ -695,6 +726,7 @@ static const struct DisArg {
     {"Qq", DisQq},        //
     {"Rvds", DisRvds},    //
     {"Wdq", DisWdq},      //
+    {"Wo", DisWo},        //
     {"Wpd", DisWpd},      //
     {"Wps", DisWps},      //
     {"Wpsq", DisWpsq},    //

@@ -85,6 +85,9 @@ if [ "$1" = "--help" ]; then
   echo "  --disable-mmx"
   echo "    disables rarely used intel mmx legacy instructions (shaves ~3kb off MODE=tiny)"
   echo
+  echo "  --disable-avx"
+  echo "    disables heavy hitting avx instructions"
+  echo
   echo "  --disable-fork"
   echo "    disables fork() and interprocess communication (shaves ~3kb off MODE=tiny)"
   echo
@@ -97,6 +100,10 @@ if [ "$1" = "--help" ]; then
   echo
   echo "  --disable-bmi2"
   echo "    disables bmi2 and adx instruction sets (shaves ~3kb off MODE=tiny)"
+  echo
+  echo "  --enable-nanfix"
+  echo "    makes sse/avx nans bit-identical to x86 hardware, e.g. the sign"
+  echo "    of 0/0, at the cost of ~30% slower floating point math"
   echo
   echo "  --disable-ancillary"
   echo "    disables sendmsg/recvmsg control data support (shaves ~2kb off MODE=tiny)"
@@ -356,6 +363,11 @@ for x; do
   elif [ x"$x" = x"--disable-mmx" ]; then
     uncomment "#define DISABLE_MMX"
 
+  elif [ x"$x" = x"--enable-avx" ]; then
+    comment "#define DISABLE_AVX"
+  elif [ x"$x" = x"--disable-avx" ]; then
+    uncomment "#define DISABLE_AVX"
+
   elif [ x"$x" = x"--enable-metal" ]; then
     comment "#define DISABLE_METAL"
   elif [ x"$x" = x"--disable-metal" ]; then
@@ -418,6 +430,11 @@ for x; do
     comment "#define DISABLE_BMI2"
   elif [ x"$x" = x"--disable-bmi2" ]; then
     uncomment "#define DISABLE_BMI2"
+
+  elif [ x"$x" = x"--enable-nanfix" ]; then
+    comment "#define DISABLE_NANFIX"
+  elif [ x"$x" = x"--disable-nanfix" ]; then
+    uncomment "#define DISABLE_NANFIX"
 
   elif [ x"$x" = x"--enable-bcd" ]; then
     comment "#define DISABLE_BCD"
@@ -557,11 +574,11 @@ if config noop "checking for -fno-stack-protector... "; then
   UOPFLAGS="-fno-stack-protector ${UOPFLAGS}"
 fi
 
-# avoid cosmo libc function call tracing messing up micro-ops
-EXTRA_CFLAGS=-fpatchable-function-entry=0,0
-if config noop "checking for -fpatchable-function-entry=0,0... "; then
-  UOPFLAGS="-fpatchable-function-entry=0,0 ${UOPFLAGS}"
-fi
+# # avoid cosmo libc function call tracing messing up micro-ops
+# EXTRA_CFLAGS=-fpatchable-function-entry=0,0
+# if config noop "checking for -fpatchable-function-entry=0,0... "; then
+#   UOPFLAGS="-fpatchable-function-entry=0,0 ${UOPFLAGS}"
+# fi
 
 # avoid creating stack frames in micro-op functions
 if [ "${MODE}" != "prof" ]; then

@@ -1077,8 +1077,18 @@ struct fpstate_linux {
   u8 mxcr_mask[4];
   u8 st[8][16];
   u8 xmm[16][16];
-  u8 padding_[96];
+  u8 padding_[48];
+  // these fields are used if the fpstate is followed by xsave state
+  u8 sw_magic1[4];  // FP_XSTATE_MAGIC1
+  u8 sw_extended_size[4];
+  u8 sw_xfeatures[8];
+  u8 sw_xstate_size[4];
+  u8 sw_padding[28];
 };
+
+#define FP_XSTATE_MAGIC1_LINUX 0x46505853
+#define FP_XSTATE_MAGIC2_LINUX 0x46505845
+#define UC_FP_XSTATE_LINUX     1
 
 struct ucontext_linux {
   u8 uc__flags[8];

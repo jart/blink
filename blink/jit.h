@@ -246,6 +246,7 @@ bool AppendJitJump(struct JitBlock *, void *);
 bool AppendJitCall(struct JitBlock *, void *);
 bool AppendJitSetReg(struct JitBlock *, int, u64);
 bool AppendJitMovReg(struct JitBlock *, int, int);
+bool AppendJitLea(struct JitBlock *, int, int, u32);
 bool FinishJit(struct Jit *, struct JitBlock *);
 bool RecordJitJump(struct JitBlock *, u64, int);
 bool RecordJitPageDependency(struct Jit *, i64, i64);

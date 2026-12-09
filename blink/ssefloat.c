@@ -106,7 +106,7 @@ void OpUnpckhpsd(P) {
   b = GetModrmRegisterXmmPointerRead16(A);
   IGNORE_RACES_START();
   if (Osz(rde)) {
-    memcpy(a + 0, b + 8, 8);
+    memcpy(a + 0, a + 8, 8);
     memcpy(a + 8, b + 8, 8);
   } else {
     memcpy(a + 4 * 0, a + 4 * 2, 4);
@@ -121,7 +121,7 @@ void OpPextrwGdqpUdqIb(P) {
   u8 i;
   i = uimm0;
   i &= Osz(rde) ? 7 : 3;
-  Put16(RegRexrReg(m, rde), Get16(XmmRexbRm(m, rde) + i * 2));
+  Put64(RegRexrReg(m, rde), Get16(XmmRexbRm(m, rde) + i * 2));  // zero extends
 }
 
 void OpPinsrwVdqEwIb(P) {
@@ -263,7 +263,7 @@ void OpSqrtpsd(P) {
       u[2].i = Read32(p + 2 * 4);
       u[3].i = Read32(p + 3 * 4);
       for (i = 0; i < 4; ++i)
-        u[i].f = sqrtf(u[i].f);
+        u[i].f = FixNan1f(sqrtf(u[i].f), u[i].f);
       p = XmmRexrReg(m, rde);
       Write32(p + 0 * 4, u[0].i);
       Write32(p + 1 * 4, u[1].i);
@@ -276,26 +276,26 @@ void OpSqrtpsd(P) {
       u8 *p;
       union DoublePun u[2];
       p = GetModrmRegisterXmmPointerRead16(A);
-      u[0].i = Read32(p + 0 * 8);
-      u[1].i = Read32(p + 1 * 8);
+      u[0].i = Read64(p + 0 * 8);
+      u[1].i = Read64(p + 1 * 8);
       for (i = 0; i < 2; ++i)
-        u[i].f = sqrt(u[i].f);
+        u[i].f = FixNan1d(sqrt(u[i].f), u[i].f);
       p = XmmRexrReg(m, rde);
-      Write32(p + 0 * 8, u[0].i);
-      Write32(p + 1 * 8, u[1].i);
+      Write64(p + 0 * 8, u[0].i);
+      Write64(p + 1 * 8, u[1].i);
       break;
     }
     case 2: {
       union DoublePun u;
       u.i = Read64(GetModrmRegisterXmmPointerRead8(A));
-      u.f = sqrt(u.f);
+      u.f = FixNan1d(sqrt(u.f), u.f);
       Write64(XmmRexrReg(m, rde), u.i);
       break;
     }
     case 3: {
       union FloatPun u;
       u.i = Read32(GetModrmRegisterXmmPointerRead4(A));
-      u.f = sqrtf(u.f);
+      u.f = FixNan1f(sqrtf(u.f), u.f);
       Write32(XmmRexrReg(m, rde), u.i);
       break;
     }
@@ -317,7 +317,7 @@ void OpRsqrtps(P) {
     u[2].i = Read32(p + 2 * 4);
     u[3].i = Read32(p + 3 * 4);
     for (i = 0; i < 4; ++i)
-      u[i].f = 1.f / sqrtf(u[i].f);
+      u[i].f = 1.f / FixNan1f(sqrtf(u[i].f), u[i].f);
     p = XmmRexrReg(m, rde);
     Write32(p + 0 * 4, u[0].i);
     Write32(p + 1 * 4, u[1].i);
@@ -326,7 +326,7 @@ void OpRsqrtps(P) {
   } else {
     union FloatPun u;
     u.i = Read32(GetModrmRegisterXmmPointerRead4(A));
-    u.f = 1.f / sqrtf(u.f);
+    u.f = 1.f / FixNan1f(sqrtf(u.f), u.f);
     Write32(XmmRexrReg(m, rde), u.i);
   }
   IGNORE_RACES_END();
@@ -344,7 +344,7 @@ void OpRcpps(P) {
     u[2].i = Read32(p + 2 * 4);
     u[3].i = Read32(p + 3 * 4);
     for (i = 0; i < 4; ++i)
-      u[i].f = 1.f / u[i].f;
+      u[i].f = FixNan2f(1.f / u[i].f, 1.f, u[i].f);
     p = XmmRexrReg(m, rde);
     Write32(p + 0 * 4, u[0].i);
     Write32(p + 1 * 4, u[1].i);
@@ -353,7 +353,7 @@ void OpRcpps(P) {
   } else {
     union FloatPun u;
     u.i = Read32(GetModrmRegisterXmmPointerRead4(A));
-    u.f = 1.f / u.f;
+    u.f = FixNan2f(1.f / u.f, 1.f, u.f);
     Write32(XmmRexrReg(m, rde), u.i);
   }
   IGNORE_RACES_END();
@@ -513,11 +513,11 @@ static void OpPsd(P, float fs(float x, float y), double fd(double x, double y),
 }
 
 static inline float Adds(float x, float y) {
-  return x + y;
+  return FixNan2f(x + y, x, y);
 }
 
 static inline double Addd(double x, double y) {
-  return x + y;
+  return FixNan2d(x + y, x, y);
 }
 
 void OpAddpsd(P) {
@@ -525,11 +525,11 @@ void OpAddpsd(P) {
 }
 
 static inline float Subs(float x, float y) {
-  return x - y;
+  return FixNan2f(x - y, x, y);
 }
 
 static inline double Subd(double x, double y) {
-  return x - y;
+  return FixNan2d(x - y, x, y);
 }
 
 void OpSubpsd(P) {
@@ -537,11 +537,11 @@ void OpSubpsd(P) {
 }
 
 static inline float Muls(float x, float y) {
-  return x * y;
+  return FixNan2f(x * y, x, y);
 }
 
 static inline double Muld(double x, double y) {
-  return x * y;
+  return FixNan2d(x * y, x, y);
 }
 
 void OpMulpsd(P) {
@@ -549,11 +549,11 @@ void OpMulpsd(P) {
 }
 
 static inline float Divs(float x, float y) {
-  return x / y;
+  return FixNan2f(x / y, x, y);
 }
 
 static inline double Divd(double x, double y) {
-  return x / y;
+  return FixNan2d(x / y, x, y);
 }
 
 void OpDivpsd(P) {
@@ -742,10 +742,10 @@ void OpHaddpsd(P) {
     x[1].i = Read32(p + 1 * 4);
     x[2].i = Read32(p + 2 * 4);
     x[3].i = Read32(p + 3 * 4);
-    z[0].f = x[0].f + x[1].f;
-    z[1].f = x[2].f + x[3].f;
-    z[2].f = y[0].f + y[1].f;
-    z[3].f = y[2].f + y[3].f;
+    z[0].f = FixNan2f(x[0].f + x[1].f, x[0].f, x[1].f);
+    z[1].f = FixNan2f(x[2].f + x[3].f, x[2].f, x[3].f);
+    z[2].f = FixNan2f(y[0].f + y[1].f, y[0].f, y[1].f);
+    z[3].f = FixNan2f(y[2].f + y[3].f, y[2].f, y[3].f);
     Write32(p + 0 * 4, z[0].i);
     Write32(p + 1 * 4, z[1].i);
     Write32(p + 2 * 4, z[2].i);
@@ -758,8 +758,8 @@ void OpHaddpsd(P) {
     p = XmmRexrReg(m, rde);
     x[0].i = Read64(p + 0 * 8);
     x[1].i = Read64(p + 1 * 8);
-    z[0].f = x[0].f + x[1].f;
-    z[1].f = y[0].f + y[1].f;
+    z[0].f = FixNan2d(x[0].f + x[1].f, x[0].f, x[1].f);
+    z[1].f = FixNan2d(y[0].f + y[1].f, y[0].f, y[1].f);
     Write64(p + 0 * 8, z[0].i);
     Write64(p + 1 * 8, z[1].i);
   } else {
@@ -783,10 +783,10 @@ void OpHsubpsd(P) {
     x[1].i = Read32(p + 1 * 4);
     x[2].i = Read32(p + 2 * 4);
     x[3].i = Read32(p + 3 * 4);
-    z[0].f = x[0].f - x[1].f;
-    z[1].f = x[2].f - x[3].f;
-    z[2].f = y[0].f - y[1].f;
-    z[3].f = y[2].f - y[3].f;
+    z[0].f = FixNan2f(x[0].f - x[1].f, x[0].f, x[1].f);
+    z[1].f = FixNan2f(x[2].f - x[3].f, x[2].f, x[3].f);
+    z[2].f = FixNan2f(y[0].f - y[1].f, y[0].f, y[1].f);
+    z[3].f = FixNan2f(y[2].f - y[3].f, y[2].f, y[3].f);
     Write32(p + 0 * 4, z[0].i);
     Write32(p + 1 * 4, z[1].i);
     Write32(p + 2 * 4, z[2].i);
@@ -799,8 +799,8 @@ void OpHsubpsd(P) {
     p = XmmRexrReg(m, rde);
     x[0].i = Read64(p + 0 * 8);
     x[1].i = Read64(p + 1 * 8);
-    z[0].f = x[0].f - x[1].f;
-    z[1].f = y[0].f - y[1].f;
+    z[0].f = FixNan2d(x[0].f - x[1].f, x[0].f, x[1].f);
+    z[1].f = FixNan2d(y[0].f - y[1].f, y[0].f, y[1].f);
     Write64(p + 0 * 8, z[0].i);
     Write64(p + 1 * 8, z[1].i);
   } else {
@@ -824,10 +824,10 @@ void OpAddsubpsd(P) {
     x[1].i = Read32(p + 1 * 4);
     x[2].i = Read32(p + 2 * 4);
     x[3].i = Read32(p + 3 * 4);
-    z[0].f = x[0].f - y[0].f;
-    z[1].f = x[1].f + y[1].f;
-    z[2].f = x[2].f - y[2].f;
-    z[3].f = x[3].f + y[3].f;
+    z[0].f = FixNan2f(x[0].f - y[0].f, x[0].f, y[0].f);
+    z[1].f = FixNan2f(x[1].f + y[1].f, x[1].f, y[1].f);
+    z[2].f = FixNan2f(x[2].f - y[2].f, x[2].f, y[2].f);
+    z[3].f = FixNan2f(x[3].f + y[3].f, x[3].f, y[3].f);
     Write32(p + 0 * 4, z[0].i);
     Write32(p + 1 * 4, z[1].i);
     Write32(p + 2 * 4, z[2].i);
@@ -840,8 +840,8 @@ void OpAddsubpsd(P) {
     p = XmmRexrReg(m, rde);
     x[0].i = Read64(p + 0 * 8);
     x[1].i = Read64(p + 1 * 8);
-    z[0].f = x[0].f - y[0].f;
-    z[1].f = x[1].f + y[1].f;
+    z[0].f = FixNan2d(x[0].f - y[0].f, x[0].f, y[0].f);
+    z[1].f = FixNan2d(x[1].f + y[1].f, x[1].f, y[1].f);
     Write64(p + 0 * 8, z[0].i);
     Write64(p + 1 * 8, z[1].i);
   } else {

@@ -304,7 +304,7 @@ MICRO_OP void OpPsdMuls1(u8 *p, struct Machine *m, long reg) {
   union FloatPun x, y;
   y.i = Read32(p);
   x.i = Read32(m->xmm[reg]);
-  x.f = x.f * y.f;
+  x.f = FixNan2f(x.f * y.f, x.f, y.f);
   Write32(m->xmm[reg], x.i);
 }
 
@@ -312,7 +312,7 @@ MICRO_OP void OpPsdMuld1(u8 *p, struct Machine *m, long reg) {
   union DoublePun x, y;
   y.i = Read64(p);
   x.i = Read64(m->xmm[reg]);
-  x.f = x.f * y.f;
+  x.f = FixNan2d(x.f * y.f, x.f, y.f);
   Write64(m->xmm[reg], x.i);
 }
 
@@ -320,7 +320,7 @@ MICRO_OP void OpPsdAdds1(u8 *p, struct Machine *m, long reg) {
   union FloatPun x, y;
   y.i = Read32(p);
   x.i = Read32(m->xmm[reg]);
-  x.f = x.f + y.f;
+  x.f = FixNan2f(x.f + y.f, x.f, y.f);
   Write32(m->xmm[reg], x.i);
 }
 
@@ -328,7 +328,7 @@ MICRO_OP void OpPsdAddd1(u8 *p, struct Machine *m, long reg) {
   union DoublePun x, y;
   y.i = Read64(p);
   x.i = Read64(m->xmm[reg]);
-  x.f = x.f + y.f;
+  x.f = FixNan2d(x.f + y.f, x.f, y.f);
   Write64(m->xmm[reg], x.i);
 }
 
@@ -336,7 +336,7 @@ MICRO_OP void OpPsdSubs1(u8 *p, struct Machine *m, long reg) {
   union FloatPun x, y;
   y.i = Read32(p);
   x.i = Read32(m->xmm[reg]);
-  x.f = x.f - y.f;
+  x.f = FixNan2f(x.f - y.f, x.f, y.f);
   Write32(m->xmm[reg], x.i);
 }
 
@@ -344,7 +344,7 @@ MICRO_OP void OpPsdSubd1(u8 *p, struct Machine *m, long reg) {
   union DoublePun x, y;
   y.i = Read64(p);
   x.i = Read64(m->xmm[reg]);
-  x.f = x.f - y.f;
+  x.f = FixNan2d(x.f - y.f, x.f, y.f);
   Write64(m->xmm[reg], x.i);
 }
 
@@ -352,7 +352,7 @@ MICRO_OP void OpPsdDivs1(u8 *p, struct Machine *m, long reg) {
   union FloatPun x, y;
   y.i = Read32(p);
   x.i = Read32(m->xmm[reg]);
-  x.f = x.f / y.f;
+  x.f = FixNan2f(x.f / y.f, x.f, y.f);
   Write32(m->xmm[reg], x.i);
 }
 
@@ -360,7 +360,7 @@ MICRO_OP void OpPsdDivd1(u8 *p, struct Machine *m, long reg) {
   union DoublePun x, y;
   y.i = Read64(p);
   x.i = Read64(m->xmm[reg]);
-  x.f = x.f / y.f;
+  x.f = FixNan2d(x.f / y.f, x.f, y.f);
   Write64(m->xmm[reg], x.i);
 }
 
@@ -790,10 +790,6 @@ MICRO_OP static u8 *GetBegPtr(struct Machine *m, long i) {
 
 MICRO_OP static u8 *GetWegPtr(struct Machine *m, long i) {
   return m->weg[i];
-}
-
-MICRO_OP static u8 *GetXmmPtr(struct Machine *m, long i) {
-  return m->xmm[i];
 }
 
 MICRO_OP void MovsdWpsVpsOp(u8 *p, struct Machine *m, long reg) {
@@ -1746,6 +1742,12 @@ static void PutReg(P, unsigned log2sz, unsigned reg, unsigned breg) {
   }
 }
 
+// computes address of guest vector register using a single instruction
+static void GetXmmPtr(struct Machine *m, int dst, unsigned reg) {
+  AppendJitLea(m->path.jb, dst, kJitSav0,
+               offsetof(struct Machine, xmm) + reg * sizeof(m->xmm[0]));
+}
+
 static unsigned JitterImpl(P, const char *fmt, va_list va, unsigned k,
                            unsigned depth) {
   unsigned c, log2sz;
@@ -2030,26 +2032,50 @@ static unsigned JitterImpl(P, const char *fmt, va_list va, unsigned k,
         break;
 
       case 'Q':  // res0 = GetRegPointer(RexrReg)
-        Jitter(A,
-               "a1i"  // arg1 = register index
-               "q"    // arg0 = machine
-               "m",   // call micro-op
-               !log2sz ? (u64)kByteReg[RexrReg(rde)] : RexrReg(rde),
-               !log2sz      ? GetBegPtr
-               : log2sz < 4 ? GetWegPtr
-                            : GetXmmPtr);
+        if (log2sz == 4) {
+          GetXmmPtr(m, kJitRes0, RexrReg(rde));
+        } else {
+          Jitter(A,
+                 "a1i"  // arg1 = register index
+                 "q"    // arg0 = machine
+                 "m",   // call micro-op
+                 !log2sz ? (u64)kByteReg[RexrReg(rde)] : RexrReg(rde),
+                 !log2sz ? GetBegPtr : GetWegPtr);
+        }
+        break;
+
+      case 'V':  // res0 = GetXmmPointer(Vreg)
+        GetXmmPtr(m, kJitRes0, Vreg(rde));
+        break;
+
+      case 'X':  // argN = GetXmmPointer(Q/V/P), e.g. X2Q, X1V, X0P
+        c = CheckBelow(fmt[k++] - '0', ARRAYLEN(kJitArg));
+        switch (fmt[k++]) {
+          case 'Q':
+            GetXmmPtr(m, kJitArg[c], RexrReg(rde));
+            break;
+          case 'V':
+            GetXmmPtr(m, kJitArg[c], Vreg(rde));
+            break;
+          case 'P':
+            unassert(IsModrmRegister(rde));
+            GetXmmPtr(m, kJitArg[c], RexbRm(rde));
+            break;
+          default:
+            unassert(!"bad xmm operand");
+        }
         break;
 
       case 'P':  // res0 = GetRegOrMemPointer(RexbRm)
-        if (IsModrmRegister(rde)) {
+        if (IsModrmRegister(rde) && log2sz == 4) {
+          GetXmmPtr(m, kJitRes0, RexbRm(rde));
+        } else if (IsModrmRegister(rde)) {
           Jitter(A,
                  "a1i"  // arg1 = register index
                  "q"    // arg0 = machine
                  "m",   // call micro-op
                  !log2sz ? (u64)kByteReg[RexbRm(rde)] : RexbRm(rde),
-                 !log2sz      ? GetBegPtr
-                 : log2sz < 4 ? GetWegPtr
-                              : GetXmmPtr);
+                 !log2sz ? GetBegPtr : GetWegPtr);
         } else if (HasLinearMapping()) {
           if (!kSkew) {
             Jitter(A, "L");  // load effective address

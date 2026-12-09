@@ -3474,6 +3474,7 @@ static void Exec(void) {
       }
     }
   } else {
+    UnmuteJit(m);
     if (IsMakingPath(m)) {
       AbandonPath(m);
     }
@@ -3651,6 +3652,7 @@ static void Tui(void) {
       }
     } while (tuimode);
   } else {
+    UnmuteJit(m);
     if (IsMakingPath(m)) {
       AbandonPath(m);
     }

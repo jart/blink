@@ -510,6 +510,7 @@ static void *OnSpawn(void *arg) {
   int rc;
   struct Machine *m = (struct Machine *)arg;
   THR_LOGF("pid=%d tid=%d OnSpawn", m->system->pid, m->tid);
+  SetMxcsr(m, m->mxcsr);  // host rounding mode is per-thread
 #ifdef HAVE_JIT
   FixJitWriteProtection();
 #endif

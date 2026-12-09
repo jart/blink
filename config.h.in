@@ -17,6 +17,7 @@
 // #define DISABLE_BCD
 // #define DISABLE_ROM
 // #define DISABLE_BMI2
+#define DISABLE_NANFIX  // use --enable-nanfix for x86 nan semantics
 
 // #define HAVE_FORK
 // #define HAVE_SYNC

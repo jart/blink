@@ -475,7 +475,7 @@ static int xed_vex_c5_scanner(struct XedDecodedInst *x, int *vexvalid) {
     // rex.r:         1-bit
     b = x->bytes[length];
     rexr = !(b & 128);
-    vrex = !!(b & 64);
+    vrex = !(b & 64);
     vexdest210 = (~b >> 3) & 7;
     ymm = (b >> 2) & 1;
     xed_set_vex_prefix(x, b & 3);
@@ -736,8 +736,11 @@ static int xed_decode_instruction_length(struct XedDecodedInst *x) {
   if ((e = xed_vex_scanner(x, &imm_width, &vexvalid)))
     return e;
 #endif
-  if (!vexvalid && (e = xed_opcode_scanner(x, &imm_width)))
+  if (vexvalid) {
+    x->op.rde |= (u64)1 << 59;  // IsVex()
+  } else if ((e = xed_opcode_scanner(x, &imm_width))) {
     return e;
+  }
   if ((e = xed_modrm_scanner(x, &disp_width, &has_sib)))
     return e;
   if (has_sib && (e = xed_sib_scanner(x, &disp_width)))

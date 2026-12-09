@@ -2122,6 +2122,44 @@ bool AppendJitSetReg(struct JitBlock *jb, int reg, u64 value) {
 }
 
 /**
+ * Appends instruction that adds constant to register, e.g.
+ *
+ *     lea disp(%src),%dst    # x86-64
+ *     add dst, src, #disp    # aarch64
+ *
+ * This is useful for computing a pointer into `struct Machine` using a
+ * single instruction, e.g. the address of a guest vector register.
+ *
+ * @param dst is the index of the destination register
+ * @param src is the index of the source register
+ * @param disp must be less than 4096
+ */
+bool AppendJitLea(struct JitBlock *jb, int dst, int src, u32 disp) {
+  unassert(disp < 4096);
+  if (GetJitRemaining(jb) < 8)
+    return OomJit(jb);
+#if defined(__x86_64__)
+  unassert(!(dst & ~15));
+  unassert(!(src & ~15));
+  jb->addr[jb->index++] =
+      kAmdRexw | (dst & 8 ? kAmdRexr : 0) | (src & 8 ? kAmdRexb : 0);
+  jb->addr[jb->index++] = 0x8D;
+  jb->addr[jb->index++] = 0200 | (dst & 7) << 3 | (src & 7);  // disp32
+  if ((src & 7) == 4)
+    jb->addr[jb->index++] = 0x24;  // sib for rsp and r12
+  Write32(jb->addr + jb->index, disp);
+  jb->index += 4;
+#elif defined(__aarch64__)
+  unassert(!(dst & ~31));
+  unassert(!(src & ~31));
+  Put32(jb->addr + jb->index, 0x91000000 | disp << 10 | src << 5 | dst);
+  jb->index += 4;
+#endif
+  jb->lastaction = 0;
+  return true;
+}
+
+/**
  * Appends return instruction.
  */
 bool AppendJitRet(struct JitBlock *jb) {

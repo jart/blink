@@ -56,6 +56,7 @@ bool IsSignalSerious(int sig) {
 void DeliverSignal(struct Machine *m, int sig, int code) {
   u64 sp;
   struct SignalFrame sf;
+  UnmuteJit(g_machine);
   if (IsMakingPath(g_machine))
     AbandonPath(g_machine);
   memset(&sf, 0, sizeof(sf));
@@ -119,6 +120,18 @@ void DeliverSignal(struct Machine *m, int sig, int code) {
   }
 #endif
   memcpy(sf.fp.xmm, m->xmm, sizeof(sf.fp.xmm));
+  Write32(sf.fp.mxcsr, m->mxcsr);
+  // save avx state the same way linux does
+  Write64(sf.uc.uc__flags, UC_FP_XSTATE_LINUX);
+  Write32(sf.fp.sw_magic1, FP_XSTATE_MAGIC1_LINUX);
+  Write32(sf.fp.sw_extended_size, offsetof(struct SignalFrame, magic2) + 4 -
+                                      offsetof(struct SignalFrame, fp));
+  Write64(sf.fp.sw_xfeatures, 7);
+  Write32(sf.fp.sw_xstate_size, offsetof(struct SignalFrame, magic2) -
+                                    offsetof(struct SignalFrame, fp));
+  Write64(sf.xsave_header, 7);  // xstate_bv
+  memcpy(sf.ymmh, m->ymmh, sizeof(sf.ymmh));
+  Write32(sf.magic2, FP_XSTATE_MAGIC2_LINUX);
   // set the thread signal mask to the one specified by the signal
   // handler. by default, the signal being delivered will be added
   // within the mask unless the guest program specifies SA_NODEFER
@@ -159,6 +172,8 @@ void DeliverSignal(struct Machine *m, int sig, int code) {
     LOGF("stack overflow delivering signal");
     TerminateSignal(m, SIGSEGV_LINUX, m->segvcode);
   }
+  // linux gives signal handlers the default sse control and status
+  SetMxcsr(m, 0x1f80);
   // finally, call the signal handler using the sigaction arguments
   Put64(m->sp, sp);
   Put64(m->di, sig);
@@ -216,6 +231,13 @@ void SigRestore(struct Machine *m) {
   }
 #endif
   memcpy(m->xmm, sf.fp.xmm, sizeof(sf.fp.xmm));
+  SetMxcsr(m, Read32(sf.fp.mxcsr));
+  if (Read32(sf.fp.sw_magic1) == FP_XSTATE_MAGIC1_LINUX &&
+      (Read64(sf.fp.sw_xfeatures) & 4) && (Read64(sf.xsave_header) & 4)) {
+    memcpy(m->ymmh, sf.ymmh, sizeof(sf.ymmh));
+  } else {
+    memset(m->ymmh, 0, sizeof(m->ymmh));
+  }
   m->restored = true;
   atomic_store_explicit(&m->attention, true, memory_order_release);
 }

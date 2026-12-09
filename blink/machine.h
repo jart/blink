@@ -271,7 +271,7 @@ struct Elf {
 };
 
 struct OpCache {
-  u8 stash[16];   // for memory ops that overlap page
+  u8 stash[32];   // for memory ops that overlap page (up to ymm size)
   u64 codevirt;   // current rip page in guest memory
   u8 *codehost;   // current rip page in host memory
   u32 stashsize;  // for writes that overlap page
@@ -352,6 +352,7 @@ struct JitPath {
   i64 start;
   i64 page2;  // next page, if last op of path straddles page boundary
   struct JitBlock *jb;
+  struct JitBlock *muted;  // jb is hidden while OpVex() runs sse code
 };
 
 struct MachineTlb {
@@ -415,6 +416,7 @@ struct Machine {               //
     };  //
   };  //
   _Alignas(16) u8 xmm[16][16];      // 128-BIT VECTOR REGISTER FILE
+  _Alignas(16) u8 ymmh[16][16];     // upper halves of 256-bit ymm regs
   struct XedDecodedInst *xedd;      // ->opcache->icache if non-jit
   i64 readaddr;                     // so tui can show memory reads
   i64 writeaddr;                    // so tui can show memory write
@@ -688,6 +690,11 @@ void Op2f5(P);
 void Op2f6(P);
 void OpShx(P);
 void OpRorx(P);
+void OpVex(P);
+bool IsVexNonVector(u64);
+nexgen32e_f GetOpForRde(u64);
+void UnmuteJit(struct Machine *);
+void SetMxcsr(struct Machine *, u32);
 
 void FreeBig(void *, size_t);
 void *AllocateBig(size_t, int, int, int, off_t);

@@ -116,7 +116,10 @@ void LoadArgv(struct Machine *m, char *execfn, char *prog, char **args,
     --sp;
   sp -= nall * sizeof(i64);
   Write64(m->sp, sp);
-  Write64(m->dx, dx);
+  // cosmo's _start() accepts the program path in %rdx, but every other
+  // libc expects what the linux kernel passes, which is zero. glibc for
+  // example treats %rdx as an rtld_fini() function to call at exit.
+  Write64(m->dx, m->system->iscosmo ? dx : 0);
   Write64(m->di, 0); /* or ape detects freebsd */
   bytes = (u8 *)malloc(nall * 8);
   for (i = 0; i < nall; ++i) {

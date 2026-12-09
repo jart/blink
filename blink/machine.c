@@ -1298,14 +1298,92 @@ static void OpFxrstor(P) {
     }
   }
 #endif
-  m->mxcsr = Load32(buf + 24);
+  SetMxcsr(m, Load32(buf + 24));
+}
+
+// Implements standard form of xsave, for x87, sse, and avx state.
+//
+//   - [0,512) is the legacy fxsave area
+//   - [512,576) is the xsave header, starting with xstate_bv
+//   - [576,832) holds the upper halves of the ymm registers
+//
+static u64 GetXsaveMask(struct Machine *m) {
+  return ((u64)Get32(m->dx) << 32 | Get32(m->ax)) & 7;
 }
 
 static void OpXsave(P) {
+  i64 v;
+  u8 hdr[8];
+  u64 rfbm, bv;
+  v = ComputeAddress(A);
+  if (v & 63)
+    ThrowProtectionFault(m);
+  rfbm = GetXsaveMask(m);
+  if (rfbm & 3) {
+    OpFxsave(A);
+  }
+  if (rfbm & 4) {
+    CopyToUser(m, v + 576, m->ymmh, 256);
+  }
+  if (CopyFromUserRead(m, hdr, v + 512, 8) == -1) {
+    ThrowSegmentationFault(m, v + 512);
+  }
+  bv = (Load64(hdr) & ~rfbm) | rfbm;
+  Write64(hdr, bv);
+  CopyToUser(m, v + 512, hdr, 8);
+  SetWriteAddr(m, v, 832);
+}
+
+static void OpXrstor(P) {
+  i64 v;
+  u8 hdr[16];
+  u64 rfbm, bv;
+  u8 xmm[16][16];
+  struct MachineFpu fpu;
+  v = ComputeAddress(A);
+  if (v & 63)
+    ThrowProtectionFault(m);
+  if (CopyFromUserRead(m, hdr, v + 512, 16) == -1) {
+    ThrowSegmentationFault(m, v + 512);
+  }
+  bv = Load64(hdr);
+  if (Load64(hdr + 8) || (bv & ~7)) {
+    ThrowProtectionFault(m);  // compacted form isn't supported
+  }
+  rfbm = GetXsaveMask(m);
+  if (rfbm & 3) {
+    memcpy(xmm, m->xmm, sizeof(xmm));
+    memcpy(&fpu, &m->fpu, sizeof(fpu));
+    OpFxrstor(A);
+    if (!(rfbm & 1)) {
+      memcpy(&m->fpu, &fpu, sizeof(fpu));
+    } else if (!(bv & 1)) {
+      memset(&m->fpu, 0, sizeof(m->fpu));
+      m->fpu.cw = 0x037f;
+#ifndef DISABLE_X87
+      FpuSetAbridgedTagWord(m, 0);
+#endif
+    }
+    if (!(rfbm & 2)) {
+      memcpy(m->xmm, xmm, sizeof(xmm));
+    } else if (!(bv & 2)) {
+      memset(m->xmm, 0, sizeof(m->xmm));
+    }
+  }
+  if (rfbm & 4) {
+    if (bv & 4) {
+      if (CopyFromUserRead(m, m->ymmh, v + 576, 256) == -1) {
+        ThrowSegmentationFault(m, v + 576);
+      }
+    } else {
+      memset(m->ymmh, 0, sizeof(m->ymmh));
+    }
+  }
+  SetReadAddr(m, v, 832);
 }
 
 static void OpLdmxcsr(P) {
-  m->mxcsr = Load32(ComputeReserveAddressRead4(A));
+  SetMxcsr(m, Load32(ComputeReserveAddressRead4(A)));
 }
 
 static void OpStmxcsr(P) {
@@ -1388,7 +1466,11 @@ static void Op1ae(P) {
       }
       break;
     case 5:
-      OpLfence(A);
+      if (ismem) {
+        OpXrstor(A);
+      } else {
+        OpLfence(A);
+      }
       break;
     case 6:
       OpMfence(A);
@@ -2113,9 +2195,71 @@ nexgen32e_f GetOp(long op) {
       XLAT(0x30f, OpSsePalignr);
       XLAT(0x344, OpSsePclmulqdq);
       XLAT(0x3f0, OpRorx);
+      XLAT(0x210, OpSsePblendvb);
+      XLAT(0x214, OpSseBlendvps);
+      XLAT(0x215, OpSseBlendvpd);
+      XLAT(0x217, OpSsePtest);
+      XLAT(0x220, OpSsePmovsxbw);
+      XLAT(0x221, OpSsePmovsxbd);
+      XLAT(0x222, OpSsePmovsxbq);
+      XLAT(0x223, OpSsePmovsxwd);
+      XLAT(0x224, OpSsePmovsxwq);
+      XLAT(0x225, OpSsePmovsxdq);
+      XLAT(0x228, OpSsePmuldq);
+      XLAT(0x229, OpSsePcmpeqq);
+      XLAT(0x22b, OpSsePackusdw);
+      XLAT(0x230, OpSsePmovzxbw);
+      XLAT(0x231, OpSsePmovzxbd);
+      XLAT(0x232, OpSsePmovzxbq);
+      XLAT(0x233, OpSsePmovzxwd);
+      XLAT(0x234, OpSsePmovzxwq);
+      XLAT(0x235, OpSsePmovzxdq);
+      XLAT(0x237, OpSsePcmpgtq);
+      XLAT(0x238, OpSsePminsb);
+      XLAT(0x239, OpSsePminsd);
+      XLAT(0x23a, OpSsePminuw);
+      XLAT(0x23b, OpSsePminud);
+      XLAT(0x23c, OpSsePmaxsb);
+      XLAT(0x23d, OpSsePmaxsd);
+      XLAT(0x23e, OpSsePmaxuw);
+      XLAT(0x23f, OpSsePmaxud);
+      XLAT(0x241, OpSsePhminposuw);
+      XLAT(0x308, OpSseRoundps);
+      XLAT(0x309, OpSseRoundpd);
+      XLAT(0x30a, OpSseRoundss);
+      XLAT(0x30b, OpSseRoundsd);
+      XLAT(0x30c, OpSseBlendps);
+      XLAT(0x30d, OpSseBlendpd);
+      XLAT(0x30e, OpSsePblendw);
+      XLAT(0x314, OpSsePextrb);
+      XLAT(0x315, OpSsePextrw3a);
+      XLAT(0x316, OpSsePextrdq);
+      XLAT(0x317, OpSseExtractps);
+      XLAT(0x320, OpSsePinsrb);
+      XLAT(0x321, OpSseInsertps);
+      XLAT(0x322, OpSsePinsrdq);
+      XLAT(0x340, OpSseDpps);
+      XLAT(0x341, OpSseDppd);
+      XLAT(0x342, OpSseMpsadbw);
       default:
         return OpUd;
     }
+  }
+}
+
+nexgen32e_f GetOpForRde(u64 rde) {
+  if (IsVex(rde) && !IsVexNonVector(rde)) {
+    return OpVex;
+  }
+  return GetOp(Mopcode(rde));
+}
+
+// if a fault happened while OpVex() was running, then restore the jit
+// path being built so that the caller is able to abandon it properly
+void UnmuteJit(struct Machine *m) {
+  if (m->path.muted) {
+    m->path.jb = m->path.muted;
+    m->path.muted = 0;
   }
 }
 
@@ -2140,7 +2284,7 @@ void JitlessDispatch(P) {
   uimm0 = m->xedd->op.uimm0;
   m->oplen = Oplength(rde);
   m->ip += Oplength(rde);
-  GetOp(Mopcode(rde))(A);
+  GetOpForRde(rde)(A);
   if (m->stashaddr)
     CommitStash(m);
   m->oplen = 0;
@@ -2193,7 +2337,7 @@ static void GeneralDispatch(P) {
   m->oplen = Oplength(rde);
   m->ip += Oplength(rde);
   // call the c implementation of the opcode
-  GetOp(Mopcode(rde))(A);
+  GetOpForRde(rde)(A);
   // cleanup after ReserveAddress() if a memory access overlapped a page
   if (m->stashaddr) {
     CommitStash(m);
@@ -2307,6 +2451,7 @@ void Blink(struct Machine *m) {
     m->insyscall = false;
     CollectPageLocks(m);
     CollectGarbage(m, 0);
+    UnmuteJit(m);
     if (IsMakingPath(m)) {
       AbandonPath(m);
     }

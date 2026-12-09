@@ -102,7 +102,7 @@ void OpCpuid(P) {
   ax = bx = cx = dx = 0;
   switch (Get32(m->ax)) {
     case 0:
-      ax = 7;
+      ax = 0xd;
       goto vendor;
     case 0x80000000:
       ax = 0x80000001;
@@ -132,6 +132,10 @@ void OpCpuid(P) {
       cx |= 1 << 0;    // sse3
       cx |= 1 << 1;    // pclmulqdq
       cx |= 1 << 9;    // ssse3
+      cx |= 1 << 12;   // fma
+      cx |= 1 << 26;   // xsave
+      cx |= 1 << 27;   // osxsave
+      cx |= 1 << 28;   // avx
       cx |= 1 << 23;   // popcnt
       cx |= 1 << 30;   // rdrnd
       cx |= 0 << 25;   // aes
@@ -146,7 +150,7 @@ void OpCpuid(P) {
       dx |= 1 << 24;   // fxsave
       dx |= 1 << 25;   // sse
       dx |= 1 << 26;   // sse2
-      cx |= 0 << 19;   // sse4.1
+      cx |= 1 << 19;   // sse4.1
       cx |= 0 << 20;   // sse4.2
 #ifndef DISABLE_X87
       dx |= 1 << 0;  // fpu
@@ -187,6 +191,21 @@ void OpCpuid(P) {
       dx |= 1 << 24;    // fxsave
       dx |= 1 << 27;    // rdtscp
       dx |= 1 << 29;    // long
+      break;
+    case 0xd:  // xsave state components
+      switch (Get32(m->cx)) {
+        case 0:
+          ax = 7;    // x87, sse, and avx state are supported
+          bx = 832;  // size of xsave area for enabled components
+          cx = 832;  // size of xsave area for all components
+          break;
+        case 2:      // avx state component
+          ax = 256;  // size
+          bx = 576;  // offset
+          break;
+        default:
+          break;
+      }
       break;
     case 0x80000007:
       dx |= 1 << 8;  // invtsc

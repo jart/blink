@@ -14,9 +14,9 @@ do the same thing as the `qemu-x86_64` command, except that
 2. Blink will run your Linux binaries on any POSIX system, whereas
    qemu-x86_64 only supports Linux.
 
-3. Blink goes 2x faster than qemu-x86_64 on some benchmarks, such as SSE
-   integer / floating point math. Blink is also much faster at running
-   ephemeral programs such as compilers.
+3. Blink smokes qemu-x86_64 on some benchmarks, such as matrix
+   multiplication. Blink is also much faster at running ephemeral
+   programs such as compilers.
 
 [`blinkenlights`](https://jart.dev/blinkenlights) is  a terminal user
 interface that may be used for debugging x86_64-linux or i8086 programs
@@ -642,6 +642,10 @@ The following hardware ISAs are supported by Blink.
 - x86_64
 - SSE3
 - SSSE3
+- SSE4.1
+- AVX
+- FMA
+- XSAVE
 - CLMUL
 - POPCNT
 - ADX
@@ -652,28 +656,28 @@ The following hardware ISAs are supported by Blink.
 
 Programs may use `CPUID` to confirm the presence or absence of optional
 instruction sets. Please note that Blink does not follow the same
-monotonic progress as Intel's hardware. For example, BMI2 is supported;
-this is an AVX2-encoded (VEX) instruction set, which Blink is able to
-decode, even though the AVX2 ISA isn't supported. Therefore it's
-important to not glob ISAs into "levels" (as Windows software tends to
-do) where it's assumed that BMI2 support implies AVX2 support; because
-with Blink that currently isn't the case.
+monotonic progress as Intel's hardware. For example, AVX, FMA, and BMI2
+are supported, but AVX2 and SSE4.2 aren't. Therefore it's important to
+not glob ISAs into "levels" (as Windows software tends to do) where it's
+assumed that BMI2 support implies AVX2 support; because with Blink that
+currently isn't the case.
 
-On the other hand, Blink does share Windows' x87 behavior w.r.t. double
-(rather than long double) precision. It's not possible to use 80-bit
-floating point precision with Blink, because Blink simply passes along
-floating point operations to the host architecture, and very few
-architectures support `long double` precision. You can still use x87
-with 80-bit words. Blink will just store 64-bit floating point values
-inside them, and that's a legal configuration according to the x87 FPU
-control word. If possible, it's recommended that `long double` simply be
-avoided. If 64-bit floating point [is good enough for the rocket
-scientists at
-NASA](https://www.jpl.nasa.gov/edu/news/2016/3/16/how-many-decimals-of-pi-do-we-really-need/)
-then it should be good enough for everybody. There are some peculiar
-differences in behavior with `double` across architectures (which Blink
-currently does nothing to address) but they tend to be comparatively
-minor, e.g. an op returning `NAN` instead of `-NAN`.
+Blink passes floating point operations along to the host architecture,
+so there are some peculiar differences in NaN behavior, e.g. an op
+returning `NAN` instead of `-NAN` on non-x86 hosts, or a different NaN
+operand being propagated (even on x86 hosts, since the C compiler that
+built Blink is free to turn `x*y` into `y*x`). This is intentional,
+because fixing it makes floating point math ~30% slower. If you need SSE and AVX to produce the exact
+same NaN bits as x86 hardware, then use `./configure --enable-nanfix`.
+
+The rounding control bits of the `MXCSR` register are supported, and
+Blink implements them by changing the rounding mode of the host. Since
+the host has only one rounding mode, x87 arithmetic will round the same
+way as SSE, rather than consulting its own control word. Trapping math
+currently isn't supported. Blink doesn't update the exception status
+flags of `MXCSR` (except for `COMISS` / `UCOMISS`), unmasking those
+exceptions won't cause `SIGFPE` to be raised, and the `DAZ` and `FTZ`
+bits are ignored.
 
 Blink has reasonably comprehensive coverage of the baseline ISAs,
 including even support for BCD operations (even in long mode!). But there
@@ -733,24 +737,40 @@ aarch64. Blink takes the appropriate steps to work around restrictions
 relating to JIT, on platforms like Apple and OpenBSD. We generate JIT
 code using a printf-style domain-specific language. The JIT works by
 generating functions at runtime which call the micro-op functions the
-compiler created. To make micro-operations go faster, Blink determines
-the byte length of the compiled function at runtime by scanning for a
-RET instruction. Blink will then copy the compiled function into the
-function that the JIT is generating. This works in most cases, however
-some tools can cause problems. For example, OpenBSD RetGuard inserts
-static memory relocations into every compiled function, which Blink's
-JIT currently doesn't understand; so we need to use compiler flags to
-disable that type of magic. In the event other such magic slips through,
-Blink has a runtime check which will catch obvious problems, and then
-gracefully fall back to using a CALL instruction. Since no JIT can be
-fully perfect on all platforms, the `blink -j` flag may be passed to
-disable Blink's JIT. Please note that disabling JIT makes Blink go 10x
-slower. With the `blinkenlights` command, the `-j` flag takes on the
-opposite meaning, where it instead *enables* JIT. This can be useful for
-troubleshooting the JIT, because the TUI display has a feature that lets
-JIT path formation be visualized. Blink currently only enables the JIT
-for programs running in long mode (64-bit) but we may support JITing
-16-bit programs in the future.
+compiler created. For example:
+
+```
+0000000000000b64 <_VexFmaddsub132pd128>:
+     b64: fd400020     	ldr	    d0, [x1]
+     b68: 91002028     	add	    x8, x1, #0x8
+     b6c: 1e614000     	fneg	d0, d0
+     b70: 3dc00041     	ldr	    q1, [x2]
+     b74: 3dc00002     	ldr	    q2, [x0]
+     b78: 4d408500     	ld1.d	{ v0 }[1], [x8]
+     b7c: 4e61cc40     	fmla.2d	v0, v2, v1
+     b80: 3d800040     	str	    q0, [x2]
+     b84: a9107c5f     	stp	    xzr, xzr, [x2, #0x100]
+     b88: d65f03c0     	ret
+```
+
+To make micro-operations go faster, Blink determines the byte length of
+the compiled function at runtime by scanning for a RET instruction.
+Blink will then copy the compiled function into the function that the
+JIT is generating. This works in most cases, however some tools can
+cause problems. For example, OpenBSD RetGuard inserts static memory
+relocations into every compiled function, which Blink's JIT currently
+doesn't understand; so we need to use compiler flags to disable that
+type of magic. In the event other such magic slips through, Blink has a
+runtime check which will catch obvious problems, and then gracefully
+fall back to using a CALL instruction. Since no JIT can be fully perfect
+on all platforms, the `blink -j` flag may be passed to disable Blink's
+JIT. Please note that disabling JIT makes Blink go 10x slower. With the
+`blinkenlights` command, the `-j` flag takes on the opposite meaning,
+where it instead *enables* JIT. This can be useful for troubleshooting
+the JIT, because the TUI display has a feature that lets JIT path
+formation be visualized. Blink currently only enables the JIT for
+programs running in long mode (64-bit) but we may support JITing 16-bit
+programs in the future.
 
 ### Virtualization
 

@@ -10,6 +10,10 @@ struct SignalFrame {
   struct siginfo_linux si;
   struct ucontext_linux uc;
   struct fpstate_linux fp;
+  // linux xsave extended state, which follows the legacy fxsave area
+  u8 xsave_header[64];
+  u8 ymmh[16][16];
+  u8 magic2[16];
 };
 
 bool IsSignalSerious(int);

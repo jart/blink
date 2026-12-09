@@ -17,7 +17,9 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
+#include "blink/avx.h"
 #include "blink/builtin.h"
 #include "blink/case.h"
 #include "blink/rde.h"
@@ -49,7 +51,8 @@ char *DisOp66(struct XedDecodedInst *x, char *p, const char *s, const char *a,
 }
 
 char *DisOpVpsWpsVssWss(struct XedDecodedInst *x, char *p, const char *s) {
-  return DisOp66(x, p, s, "ps %Vps Wps", "ss %Vss Wss");
+  stpcpy(stpcpy(p, s), Rep(x->op.rde) == 3 ? "ss %Vss Wss" : "ps %Vps Wps");
+  return p;
 }
 
 char *DisOpVpdWpdVpsWps(struct XedDecodedInst *x, char *p, const char *s) {
@@ -79,6 +82,37 @@ char *DisOpVpsWpsVssWssVpdWpdVsdWsd(struct XedDecodedInst *x, char *p,
     stpcpy(q, "pd %Vpd Wpd");
   } else {
     stpcpy(q, "ps %Vps Wps");
+  }
+  return p;
+}
+
+static const char kCmpPred[32][9] = {
+    "eq",     "lt",     "le",    "unord",   "neq",    "nlt",     "nle",
+    "ord",    "eq_uq",  "nge",   "ngt",     "false",  "neq_oq",  "ge",
+    "gt",     "true",   "eq_os", "lt_oq",   "le_oq",  "unord_s", "neq_us",
+    "nlt_uq", "nle_uq", "ord_s", "eq_us",   "nge_uq", "ngt_uq",  "false_os",
+    "neq_os", "ge_oq",  "gt_oq", "true_us",
+};
+
+// cmpps, cmppd, cmpss, cmpsd, vcmpps, etc.
+static const char *DisCmp(struct XedDecodedInst *x, char *p, const char *v) {
+  int pred;
+  const char *t, *a;
+  pred = x->op.uimm0 & (*v ? 31 : 7);
+  if (Rep(x->op.rde) == 3) {
+    t = "ss";
+  } else if (Rep(x->op.rde) == 2) {
+    t = "sd";
+  } else if (Osz(x->op.rde)) {
+    t = "pd";
+  } else {
+    t = "ps";
+  }
+  a = *v ? " %Vdq %Hx Wdq" : " %Vdq Wdq";
+  if (x->op.uimm0 & ~(*v ? 31 : 7)) {
+    snprintf(p, 64, "%scmp%s%s Ib", v, t, a);
+  } else {
+    snprintf(p, 64, "%scmp%s%s%s", v, kCmpPred[pred], t, a);
   }
   return p;
 }
@@ -544,13 +578,24 @@ const char *DisSpecMap1(struct XedDecodedInst *x, char *p) {
     RCASE(0x2B, "movntpSD Mps %Vps");
     RCASE(0x2E, Osz(x->op.rde) ? "ucomisd %Vsd Wsd" : "ucomiss %Vss Wss");
     RCASE(0x2F, Osz(x->op.rde) ? "comisd %Vsd Wsd" : "comiss %Vss Wss");
+    RCASE(0x14, Osz(x->op.rde) ? "unpcklpd %Vpd Wpd" : "unpcklps %Vps Wps");
+    RCASE(0x15, Osz(x->op.rde) ? "unpckhpd %Vpd Wpd" : "unpckhps %Vps Wps");
+    RCASE(0x7C, Osz(x->op.rde)        ? "haddpd %Vpd Wpd"
+                : Rep(x->op.rde) == 2 ? "haddps %Vps Wps"
+                                      : UNKNOWN);
+    RCASE(0x7D, Osz(x->op.rde)        ? "hsubpd %Vpd Wpd"
+                : Rep(x->op.rde) == 2 ? "hsubps %Vps Wps"
+                                      : UNKNOWN);
+    RCASE(0xD0, Osz(x->op.rde)        ? "addsubpd %Vpd Wpd"
+                : Rep(x->op.rde) == 2 ? "addsubps %Vps Wps"
+                                      : UNKNOWN);
     RCASE(0x30, "wrmsr");
     RCASE(0x31, "rdtsc");
     RCASE(0x32, "rdmsr");
     RCASE(0x33, "rdpmc");
     RCASE(0x34, "sysenter");
     RCASE(0x35, "sysexit");
-    RCASE(0x50, Osz(x->op.rde) ? "movmskpd %Gdqp %Udq" : "movmskps %Gdqp %Nq");
+    RCASE(0x50, Osz(x->op.rde) ? "movmskpd %Gdqp %Udq" : "movmskps %Gdqp %Udq");
     RCASE(0x52, DisOpVpsWpsVssWss(x, p, "rsqrt"));
     RCASE(0x53, DisOpVpsWpsVssWss(x, p, "rcp"));
     RCASE(0x54, DisOpVpdWpdVpsWps(x, p, "and"));
@@ -607,7 +652,7 @@ const char *DisSpecMap1(struct XedDecodedInst *x, char *p) {
     RCASE(0xBF, "movswWLQ %Gvqp Ew");
     RCASE(0xC0, "xadd Eb %Gb");
     RCASE(0xC1, "xadd Evqp %Gvqp");
-    RCASE(0xC2, DisOpVpsWpsVssWssVpdWpdVsdWsd(x, p, "cmp"));
+    RCASE(0xC2, DisCmp(x, p, ""));
     RCASE(0xC3, "movnti Mdqp %Gdqp");
     RCASE(0xD1, DisOpPqQqVdqWdq(x, p, "psrlw"));
     RCASE(0xD2, DisOpPqQqVdqWdq(x, p, "psrld"));
@@ -624,8 +669,8 @@ const char *DisSpecMap1(struct XedDecodedInst *x, char *p) {
     RCASE(0xDE, DisOpPqQqVdqWdq(x, p, "pmaxub"));
     RCASE(0xDF, DisOpPqQqVdqWdq(x, p, "pandn"));
     RCASE(0xE0, DisOpPqQqVdqWdq(x, p, "pavgb"));
-    RCASE(0xE1, DisOpPqQqVdqWdq(x, p, "psrawv"));
-    RCASE(0xE2, DisOpPqQqVdqWdq(x, p, "psradv"));
+    RCASE(0xE1, DisOpPqQqVdqWdq(x, p, "psraw"));
+    RCASE(0xE2, DisOpPqQqVdqWdq(x, p, "psrad"));
     RCASE(0xE3, DisOpPqQqVdqWdq(x, p, "pavgw"));
     RCASE(0xE4, DisOpPqQqVdqWdq(x, p, "pmulhuw"));
     RCASE(0xE5, DisOpPqQqVdqWdq(x, p, "pmulhw"));
@@ -639,12 +684,13 @@ const char *DisSpecMap1(struct XedDecodedInst *x, char *p) {
     RCASE(0xEE, DisOpPqQqVdqWdq(x, p, "pmaxsw"));
     RCASE(0xEF, DisOpPqQqVdqWdq(x, p, "pxor"));
     RCASE(0xF0, "lddqu %Vdq Mdq");
-    RCASE(0xF1, DisOpPqQqVdqWdq(x, p, "psllwv"));
-    RCASE(0xF2, DisOpPqQqVdqWdq(x, p, "pslldv"));
-    RCASE(0xF3, DisOpPqQqVdqWdq(x, p, "psllqv"));
+    RCASE(0xF1, DisOpPqQqVdqWdq(x, p, "psllw"));
+    RCASE(0xF2, DisOpPqQqVdqWdq(x, p, "pslld"));
+    RCASE(0xF3, DisOpPqQqVdqWdq(x, p, "psllq"));
     RCASE(0xF4, DisOpPqQqVdqWdq(x, p, "pmuludq"));
     RCASE(0xF5, DisOpPqQqVdqWdq(x, p, "pmaddwd"));
     RCASE(0xF6, DisOpPqQqVdqWdq(x, p, "psadbw"));
+    RCASE(0xF7, Osz(x->op.rde) ? "maskmovdqu %Vdq %Udq" : "maskmovq %Pq %Nq");
     RCASE(0xF8, DisOpPqQqVdqWdq(x, p, "psubb"));
     RCASE(0xF9, DisOpPqQqVdqWdq(x, p, "psubw"));
     RCASE(0xFA, DisOpPqQqVdqWdq(x, p, "psubd"));
@@ -889,10 +935,14 @@ const char *DisSpecMap1(struct XedDecodedInst *x, char *p) {
           if (isreg) {
             return UNKNOWN;
           } else {
-            return "xsave M %edx %eax";
+            return Rexw(x->op.rde) ? "xsave64 M" : "xsave M";
           }
         case 5:
-          return "lfence";
+          if (isreg) {
+            return "lfence";
+          } else {
+            return Rexw(x->op.rde) ? "xrstor64 M" : "xrstor M";
+          }
         case 6:
           return "mfence";
         case 7:
@@ -1218,22 +1268,22 @@ const char *DisSpecMap2(struct XedDecodedInst *x, char *p) {
     RCASE(0x1C, DisOpPqQqVdqWdq(x, p, "pabsb"));
     RCASE(0x1D, DisOpPqQqVdqWdq(x, p, "pabsw"));
     RCASE(0x1E, DisOpPqQqVdqWdq(x, p, "pabsd"));
-    RCASE(0x20, "pmovsxbw %Vdq Mq");
-    RCASE(0x21, "pmovsxbd %Vdq Md");
-    RCASE(0x22, "pmovsxbq %Vdq Mw");
-    RCASE(0x23, "pmovsxwd %Vdq Mq");
-    RCASE(0x24, "pmovsxwq %Vdq Md");
-    RCASE(0x25, "pmovsxdq %Vdq Mq");
+    RCASE(0x20, "pmovsxbw %Vdq Wdq");
+    RCASE(0x21, "pmovsxbd %Vdq Wdq");
+    RCASE(0x22, "pmovsxbq %Vdq Wdq");
+    RCASE(0x23, "pmovsxwd %Vdq Wdq");
+    RCASE(0x24, "pmovsxwq %Vdq Wdq");
+    RCASE(0x25, "pmovsxdq %Vdq Wdq");
     RCASE(0x28, "pmuldq %Vdq Wdq");
     RCASE(0x29, "pcmpeqq %Vdq Wdq");
     RCASE(0x2A, "movntdqa %Vdq Mdq");
     RCASE(0x2B, "packusdw %Vdq Wdq");
-    RCASE(0x30, "pmovzxbw %Vdq Mq");
-    RCASE(0x31, "pmovzxbd %Vdq Md");
-    RCASE(0x32, "pmovzxbq %Vdq Mw");
-    RCASE(0x33, "pmovzxwd %Vdq Mq");
-    RCASE(0x34, "pmovzxwq %Vdq Md");
-    RCASE(0x35, "pmovzxdq %Vdq Mq");
+    RCASE(0x30, "pmovzxbw %Vdq Wdq");
+    RCASE(0x31, "pmovzxbd %Vdq Wdq");
+    RCASE(0x32, "pmovzxbq %Vdq Wdq");
+    RCASE(0x33, "pmovzxwd %Vdq Wdq");
+    RCASE(0x34, "pmovzxwq %Vdq Wdq");
+    RCASE(0x35, "pmovzxdq %Vdq Wdq");
     RCASE(0x37, "pcmpgtq %Vdq Wdq");
     RCASE(0x38, "pminsb %Vdq Wdq");
     RCASE(0x39, "pminsd %Vdq Wdq");
@@ -1261,13 +1311,15 @@ const char *DisSpecMap2(struct XedDecodedInst *x, char *p) {
         return "movbe M %Gvqp";
       }
       break;
+    case 0xF2:
+      return "andn %Gdqp %Bdqp Edqp";
     case 0xF5:
       if (Rep(x->op.rde) == 2) {
         return "pdep %Gdqp %Bdqp Edqp";
       } else if (Rep(x->op.rde) == 3) {
         return "pext %Gdqp %Bdqp Edqp";
       } else if (!Osz(x->op.rde)) {
-        return "bzhi %Gdqp %Bdqp Edqp";
+        return "bzhi %Gdqp Edqp %Bdqp";
       } else {
         return "wut";
       }
@@ -1283,11 +1335,11 @@ const char *DisSpecMap2(struct XedDecodedInst *x, char *p) {
       }
     case 0xF7:
       if (Osz(x->op.rde)) {
-        return "shlx %Gdqp %Bdqp Edqp";
+        return "shlx %Gdqp Edqp %Bdqp";
       } else if (Rep(x->op.rde) == 2) {
-        return "shrx %Gdqp %Bdqp Edqp";
+        return "shrx %Gdqp Edqp %Bdqp";
       } else if (Rep(x->op.rde) == 3) {
-        return "sarx %Gdqp %Bdqp Edqp";
+        return "sarx %Gdqp Edqp %Bdqp";
       } else {
         return "wut";
       }
@@ -1298,19 +1350,36 @@ const char *DisSpecMap2(struct XedDecodedInst *x, char *p) {
 
 const char *DisSpecMap3(struct XedDecodedInst *x, char *p) {
   switch (Opcode(x->op.rde)) {
+    RCASE(0x08, "roundps %Vdq Wdq Ib");
+    RCASE(0x09, "roundpd %Vdq Wdq Ib");
+    RCASE(0x0A, "roundss %Vdq Wdq Ib");
+    RCASE(0x0B, "roundsd %Vdq Wdq Ib");
+    RCASE(0x0C, "blendps %Vdq Wdq Ib");
+    RCASE(0x0D, "blendpd %Vdq Wdq Ib");
+    RCASE(0x0E, "pblendw %Vdq Wdq Ib");
     RCASE(0x0F, DisOpPqQqIbVdqWdqIb(x, p, "palignr"));
+    RCASE(0x14, "pextrb Ed %Vdq Ib");
+    RCASE(0x15, "pextrw Ed %Vdq Ib");
+    RCASE(0x16, Rexw(x->op.rde) ? "pextrq Eq %Vdq Ib" : "pextrd Ed %Vdq Ib");
+    RCASE(0x17, "extractps Ed %Vdq Ib");
+    RCASE(0x20, "pinsrb %Vdq Ed Ib");
+    RCASE(0x21, "insertps %Vdq Wdq Ib");
+    RCASE(0x22, Rexw(x->op.rde) ? "pinsrq %Vdq Eq Ib" : "pinsrd %Vdq Ed Ib");
+    RCASE(0x40, "dpps %Vdq Wdq Ib");
+    RCASE(0x41, "dppd %Vdq Wdq Ib");
+    RCASE(0x42, "mpsadbw %Vdq Wdq Ib");
     RCASE(0xF0, "rorx %Gdqp Edqp Ib");
     case 0x44:  // pclmulqdq
       if (Osz(x->op.rde)) {
         switch (x->op.uimm0) {
           case 0x00:
-            return "pclmullqlqdq Wdq %Vdq";
+            return "pclmullqlqdq %Vdq Wdq";
           case 0x01:
-            return "pclmulhqlqdq Wdq %Vdq";
+            return "pclmulhqlqdq %Vdq Wdq";
           case 0x10:
-            return "pclmullqhqdq Wdq %Vdq";
+            return "pclmullqhqdq %Vdq Wdq";
           case 0x11:
-            return "pclmulhqhqdq Wdq %Vdq";
+            return "pclmulhqhqdq %Vdq Wdq";
           default:
             return "wut";
         }
@@ -1322,7 +1391,7 @@ const char *DisSpecMap3(struct XedDecodedInst *x, char *p) {
   }
 }
 
-const char *DisSpec(struct XedDecodedInst *x, char *p) {
+static const char *DisSpecLegacy(struct XedDecodedInst *x, char *p) {
   switch (Opmap(x->op.rde)) {
     case XED_ILD_MAP0:
       return DisSpecMap0(x, p);
@@ -1334,5 +1403,165 @@ const char *DisSpec(struct XedDecodedInst *x, char *p) {
       return DisSpecMap3(x, p);
     default:
       return UNKNOWN;
+  }
+}
+
+// fused multiply add, e.g. vfnmadd231ps
+static const char *DisFma(struct XedDecodedInst *x, char *p) {
+  int kind;
+  bool scalar;
+  const char *op;
+  static const char kOrder[3][4] = {"132", "213", "231"};
+  static const char kOp[5][7] = {"addsub", "subadd", "add", "sub", ""};
+  kind = Opcode(x->op.rde) & 15;
+  if (kind < 6 || !Osz(x->op.rde))
+    return UNKNOWN;
+  scalar = kind >= 8 && (kind & 1);
+  op = kind < 8 ? kOp[kind - 6] : kOp[2 + ((kind >> 1) & 1)];
+  snprintf(p, 64, "vf%sm%s%s%s %%Vdq %%Hx Wdq", kind >= 12 ? "n" : "", op,
+           kOrder[((Opcode(x->op.rde) >> 4) & 15) - 9],
+           scalar ? (Rexw(x->op.rde) ? "sd" : "ss")
+                  : (Rexw(x->op.rde) ? "pd" : "ps"));
+  return p;
+}
+
+// returns spec for avx instructions that aren't based on sse ones
+static const char *DisSpecVexSpecial(struct XedDecodedInst *x, char *p) {
+  u64 rde = x->op.rde;
+  bool mem = !IsModrmRegister(rde);
+  switch (Mopcode(rde)) {
+    case 0x111:
+      if (Rep(rde) >= 2 && !mem) {
+        return Rep(rde) == 3 ? "vmovss %Udq %Hx %Vdq" : "vmovsd %Udq %Hx %Vdq";
+      }
+      return 0;
+    case 0x15A:
+      if (Rep(rde) >= 2)
+        return 0;
+      if (Osz(rde)) {
+        return Ymm(rde) ? (mem ? "vcvtpd2psy %Vo Wdq" : "vcvtpd2ps %Vo Wdq")
+                        : (mem ? "vcvtpd2psx %Vdq Wdq" : 0);
+      } else {
+        return Ymm(rde) ? "vcvtps2pd %Vdq Wo" : 0;
+      }
+    case 0x1E6:
+      if (Rep(rde) == 3) {
+        return Ymm(rde) ? "vcvtdq2pd %Vdq Wo" : 0;
+      } else if (Osz(rde)) {
+        return Ymm(rde) ? (mem ? "vcvttpd2dqy %Vo Wdq" : "vcvttpd2dq %Vo Wdq")
+                        : (mem ? "vcvttpd2dqx %Vdq Wdq" : 0);
+      } else if (Rep(rde) == 2) {
+        return Ymm(rde) ? (mem ? "vcvtpd2dqy %Vo Wdq" : "vcvtpd2dq %Vo Wdq")
+                        : (mem ? "vcvtpd2dqx %Vdq Wdq" : 0);
+      }
+      return 0;
+    case 0x150:
+      return Osz(rde) ? "vmovmskpd %Gdqp %Udq" : "vmovmskps %Gdqp %Udq";
+    case 0x177:
+      return Ymm(rde) ? "vzeroall" : "vzeroupper";
+    case 0x1C2:
+      return DisCmp(x, p, "v");
+    case 0x20C:
+      return "vpermilps %Vdq %Hx Wdq";
+    case 0x20D:
+      return "vpermilpd %Vdq %Hx Wdq";
+    case 0x20E:
+      return "vtestps %Vdq Wdq";
+    case 0x20F:
+      return "vtestpd %Vdq Wdq";
+    case 0x217:
+      return "vptest %Vdq Wdq";
+    case 0x218:
+      return "vbroadcastss %Vdq Wo";
+    case 0x219:
+      return "vbroadcastsd %Vdq Wo";
+    case 0x21A:
+      return "vbroadcastf128 %Vdq Mdq";
+    case 0x22C:
+      return "vmaskmovps %Vdq %Hx Mdq";
+    case 0x22D:
+      return "vmaskmovpd %Vdq %Hx Mdq";
+    case 0x22E:
+      return "vmaskmovps Mdq %Hx %Vdq";
+    case 0x22F:
+      return "vmaskmovpd Mdq %Hx %Vdq";
+    case 0x296 ... 0x29F:
+    case 0x2A6 ... 0x2AF:
+    case 0x2B6 ... 0x2BF:
+      return DisFma(x, p);
+    case 0x304:
+      return "vpermilps %Vdq Wdq Ib";
+    case 0x305:
+      return "vpermilpd %Vdq Wdq Ib";
+    case 0x306:
+      return "vperm2f128 %Vdq %Hx Wdq Ib";
+    case 0x318:
+      return "vinsertf128 %Vdq %Hx Wo Ib";
+    case 0x319:
+      return "vextractf128 Wo %Vdq Ib";
+    case 0x34A:
+      return "vblendvps %Vdq %Hx Wdq %Lx";
+    case 0x34B:
+      return "vblendvpd %Vdq %Hx Wdq %Lx";
+    case 0x34C:
+      return "vpblendvb %Vdq %Hx Wdq %Lx";
+    default:
+      return 0;
+  }
+}
+
+// turns sse spec into avx spec, e.g. "addps %Vps Wps" into
+// "vaddps %Vps %Hx Wps" where %Hx is the vex.vvvv register
+static const char *DisVexify(struct XedDecodedInst *x, char *p,
+                             const char *spec, int kind) {
+  int i, n;
+  char *q, *e, *state;
+  char buf[128], *tok[8];
+  if (strlen(spec) >= sizeof(buf))
+    return UNKNOWN;
+  n = 0;
+  tok[n++] = strtok_r(strcpy(buf, spec), " ", &state);
+  while (n < 8 && (tok[n] = strtok_r(0, " ", &state)))
+    ++n;
+  // scalar moves only have a vvvv operand in their register form
+  if (kind == kVexNds && (Mopcode(x->op.rde) & ~1) == 0x110 &&
+      !IsModrmRegister(x->op.rde)) {
+    kind = kVexUnary;
+  }
+  q = p;
+  e = p + 64;
+  q += snprintf(q, e - q, "v%s", tok[0]);
+  for (i = 1; i < n && q < e; ++i) {
+    if (i == 1 && kind == kVexNdd) {
+      q += snprintf(q, e - q, " %%Hx");
+    }
+    q += snprintf(q, e - q, " %s", tok[i]);
+    if (i == 1 && (kind == kVexNds || kind == kVexNdsGpr)) {
+      q += snprintf(q, e - q, " %%Hx");
+    }
+  }
+  if (q >= e)
+    return UNKNOWN;
+  return p;
+}
+
+static const char *DisSpecVex(struct XedDecodedInst *x, char *p) {
+  int cls;
+  const char *s;
+  if ((s = DisSpecVexSpecial(x, p)))
+    return s;
+  if (!(cls = ClassifyVex(x->op.rde)))
+    return UNKNOWN;
+  s = DisSpecLegacy(x, p);
+  if (!strcmp(s, UNKNOWN))
+    return s;
+  return DisVexify(x, p, s, cls & kVexKind);
+}
+
+const char *DisSpec(struct XedDecodedInst *x, char *p) {
+  if (IsVex(x->op.rde) && !IsVexNonVector(x->op.rde)) {
+    return DisSpecVex(x, p);
+  } else {
+    return DisSpecLegacy(x, p);
   }
 }

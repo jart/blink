@@ -122,7 +122,7 @@ static char *DisName(struct Dis *d, char *bp, const char *name,
     notlong = false;
     wantsuffix = false;
     wantsuffixsd = false;
-    for (np = name; *np && (islower(*np) || isdigit(*np)); ++np) {
+    for (np = name; *np && (islower(*np) || isdigit(*np) || *np == '_'); ++np) {
       *p++ = *np;
     }
     if (strcmp(name, "ALU") == 0) {
@@ -189,9 +189,10 @@ char *DisInst(struct Dis *d, char *p, const char *spec) {
   char sbuf[64];
   char args[4][256];
   char *s, *name, *state;
-  bool hasarg, hasmodrm, hasregister, hasmemory;
+  bool hasarg, hasmodrm, hasregister, hasmemory, hassized;
   unassert(strlen(spec) < 128);
   hasarg = false;
+  hassized = false;
   hasmodrm = d->xedd->op.has_modrm;
   hasmemory = hasmodrm && !IsModrmRegister(d->xedd->op.rde);
   hasregister = hasmodrm && IsModrmRegister(d->xedd->op.rde);
@@ -200,12 +201,13 @@ char *DisInst(struct Dis *d, char *p, const char *spec) {
     hasarg = true;
     hasregister |= *s == '%';
     hasmemory |= *s == 'O';
+    hassized |= *s == 'M';  // e.g. "stmxcsr Md" doesn't need a suffix
     m = DisArg(d, args[n], s) - args[n];
     if (m >= sizeof(args[n]))
       Abort();
   }
   p = HighStart(p, g_high.keyword);
-  p = DisName(d, p, name, hasarg && !hasregister && hasmemory);
+  p = DisName(d, p, name, hasarg && !hasregister && !hassized && hasmemory);
   p = HighEnd(p);
   for (i = 0; i < n; ++i) {
     if (i && args[n - i][0]) {

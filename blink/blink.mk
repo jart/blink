@@ -21,6 +21,13 @@ $(BLINK_NEED_BUILDINFO_OBJS): private CPPFLAGS += $(CONFIG_CPPFLAGS)
 
 # micro-ops need to be compiled with the greatest of care
 o/$(MODE)/blink/uop.o: private CFLAGS += $(UOPFLAGS)
+o/$(MODE)/blink/avxjit.o: private CFLAGS += $(UOPFLAGS)
+o/$(MODE)/x86_64/blink/uop.o: private CFLAGS += $(UOPFLAGS)
+o/$(MODE)/aarch64/blink/uop.o: private CFLAGS += $(UOPFLAGS)
+o/$(MODE)/blink/avxjit.o: private CFLAGS += $(UOPFLAGS)
+o/$(MODE)/blink/avxjit.o: private CFLAGS += $(AVXJITFLAGS)
+o/$(MODE)/x86_64/blink/avxjit.o: private CFLAGS += $(UOPFLAGS)
+o/$(MODE)/aarch64/blink/avxjit.o: private CFLAGS += $(UOPFLAGS)
 
 # avoid impossible to address errors in ./configure --posix mode
 ifeq ($(HOST_SYSTEM), Darwin)
@@ -62,6 +69,9 @@ o/tiny/aarch64/blink/x86.o: private CFLAGS += -fno-jump-tables
 o/tiny/x86_64/blink/uop.o: private CFLAGS += -fno-jump-tables
 o/tiny/x86_64-gcc49/blink/uop.o: private CFLAGS += -fno-jump-tables
 o/tiny/aarch64/blink/uop.o: private CFLAGS += -fno-jump-tables
+o/tiny/x86_64/blink/avxjit.o: private CFLAGS += -fno-jump-tables
+o/tiny/x86_64-gcc49/blink/avxjit.o: private CFLAGS += -fno-jump-tables
+o/tiny/aarch64/blink/avxjit.o: private CFLAGS += -fno-jump-tables
 o/tiny/x86_64/blink/syscall.o: private CFLAGS += -fpie
 o/tiny/x86_64-gcc49/blink/syscall.o: private CFLAGS += -fpie
 o/tiny/aarch64/blink/syscall.o: private CFLAGS += -fpie

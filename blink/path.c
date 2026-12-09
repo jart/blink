@@ -22,6 +22,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "blink/assert.h"
+#include "blink/avx.h"
 #include "blink/builtin.h"
 #include "blink/debug.h"
 #include "blink/dis.h"
@@ -227,6 +228,9 @@ void FlushCod(struct JitBlock *jb) {
 }
 
 static bool IsPure(u64 rde) {
+  if (IsVex(rde)) {
+    return IsVexPure(rde);
+  }
   switch (Mopcode(rde)) {
     case 0x004:  // OpAluAlIbAdd
     case 0x005:  // OpAluRaxIvds
@@ -821,7 +825,7 @@ bool AddPath(P) {
          "a2i"  // arg2 = disp
          "a1i"  // arg1 = rde
          "c",   // call function
-         uimm0, disp, rde, GetOp(Mopcode(rde)));
+         uimm0, disp, rde, GetOpForRde(rde));
   return true;
 }
 
