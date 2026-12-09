@@ -104,6 +104,29 @@ static int SysTmpfile(struct Machine *m, i32 dirfildes, i64 pathaddr,
   return fildes;
 }
 
+#if !defined(O_PATH) && defined(O_SEARCH) && defined(O_EXEC)
+// Polyfills O_PATH on hosts like macOS which have O_SEARCH and O_EXEC.
+//
+// Linux's O_PATH opens any file without needing read permission, which
+// is used to get file descriptors for things like fstat(), fchdir(), or
+// as the dirfd argument of *at() functions. The closest thing XNU has is
+// O_SEARCH which only works on directories, and O_EXEC which only works
+// on executable files. Otherwise we fall back to O_RDONLY, in which case
+// O_NONBLOCK is used so that opening a fifo won't hang.
+static int OpenPath(struct Machine *m, int dirfd, const char *path,
+                    int sysflags) {
+  int fd;
+  RESTARTABLE(fd = VfsOpen(dirfd, path, sysflags | O_SEARCH, 0));
+  if (fd != -1 || errno != ENOTDIR || (sysflags & O_DIRECTORY))
+    return fd;
+  RESTARTABLE(fd = VfsOpen(dirfd, path, sysflags | O_EXEC, 0));
+  if (fd != -1 || errno != EACCES)
+    return fd;
+  RESTARTABLE(fd = VfsOpen(dirfd, path, sysflags | O_RDONLY | O_NONBLOCK, 0));
+  return fd;
+}
+#endif
+
 int SysOpenat(struct Machine *m, i32 dirfildes, i64 pathaddr, i32 oflags,
               i32 mode) {
   int lim;
@@ -118,13 +141,34 @@ int SysOpenat(struct Machine *m, i32 dirfildes, i64 pathaddr, i32 oflags,
   }
 #endif
 #endif
-  if ((sysflags = XlatOpenFlags(oflags)) == -1)
-    return -1;
-  if (!(lim = GetFileDescriptorLimit(m->system)))
-    return emfile();
-  if (!(path = LoadStr(m, pathaddr)))
-    return -1;
-  RESTARTABLE(fildes = VfsOpen(GetDirFildes(dirfildes), path, sysflags, mode));
+#if !defined(O_PATH) && defined(O_SEARCH) && defined(O_EXEC)
+  if (oflags & O_PATH_LINUX) {
+    // linux ignores most flags when O_PATH is used, e.g. O_CREAT
+    oflags &= O_CLOEXEC_LINUX | O_DIRECTORY_LINUX | O_NOFOLLOW_LINUX;
+    if ((sysflags = XlatOpenFlags(oflags)) == -1)
+      return -1;
+    if (!(lim = GetFileDescriptorLimit(m->system)))
+      return emfile();
+    if (!(path = LoadStr(m, pathaddr)))
+      return -1;
+    fildes = OpenPath(m, GetDirFildes(dirfildes), path, sysflags);
+  } else
+#endif
+  {
+    if ((sysflags = XlatOpenFlags(oflags)) == -1)
+      return -1;
+    if (!(lim = GetFileDescriptorLimit(m->system)))
+      return emfile();
+    if (!(path = LoadStr(m, pathaddr)))
+      return -1;
+    RESTARTABLE(fildes =
+                    VfsOpen(GetDirFildes(dirfildes), path, sysflags, mode));
+  }
+#if !defined(O_DIRECT) && defined(F_NOCACHE)
+  if (fildes != -1 && (oflags & O_DIRECT_LINUX)) {
+    unassert(!fcntl(fildes, F_NOCACHE, 1));
+  }
+#endif
   if (fildes != -1) {
     if (fildes >= lim) {
       close(fildes);

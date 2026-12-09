@@ -16,8 +16,8 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include <fenv.h>
 #include "blink/stats.h"
+#include <fenv.h>
 #include "blink/log.h"
 
 #define DEFINE_AVERAGE(S) struct Average S;

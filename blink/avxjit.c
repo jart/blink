@@ -1623,17 +1623,15 @@ enum {
 };
 
 // picks between the vex.128 and vex.256 kernel
-static void *PickWidth(bool y, void *k128, void *k256) {
-  return y ? k256 : k128;
-}
+#define PickWidth(y, k128, k256) ((y) ? (void *)(k256) : (void *)(k128))
 
 // picks the arithmetic kernel for the ss, sd, ps, or pd form
 static void *PickArith(u64 rde, enum VexArith op) {
   if (Rep(rde) == 3)
-    return kArith[op][0];
+    return (void *)kArith[op][0];
   if (Rep(rde) == 2)
-    return kArith[op][1];
-  return kArith[op][2 + Osz(rde) * 2 + Ymm(rde)];
+    return (void *)kArith[op][1];
+  return (void *)kArith[op][2 + Osz(rde) * 2 + Ymm(rde)];
 }
 
 // returns kernel which implements vex instruction, or null if none
@@ -1669,9 +1667,9 @@ static void *GetVexKernel(u64 rde, u64 uimm0, int *flags) {
       if (!mem)
         break;
       if (Rep(rde) == 3) {
-        k = VexMovssStore;
+        k = (void *)VexMovssStore;
       } else if (Rep(rde) == 2) {
-        k = VexMovsdStore;
+        k = (void *)VexMovsdStore;
       } else {
         k = PickWidth(y, VexStore128, VexStore256);
       }
@@ -1714,22 +1712,22 @@ static void *GetVexKernel(u64 rde, u64 uimm0, int *flags) {
       break;
     case 0x1DB:  // vpand
       if (Osz(rde) && !y)
-        k = VexAnd128;
+        k = (void *)VexAnd128;
       *flags = kVexVvvv;
       break;
     case 0x1DF:  // vpandn
       if (Osz(rde) && !y)
-        k = VexAndn128;
+        k = (void *)VexAndn128;
       *flags = kVexVvvv;
       break;
     case 0x1EB:  // vpor
       if (Osz(rde) && !y)
-        k = VexOr128;
+        k = (void *)VexOr128;
       *flags = kVexVvvv;
       break;
     case 0x1EF:  // vpxor
       if (Osz(rde) && !y)
-        k = VexXor128;
+        k = (void *)VexXor128;
       *flags = kVexVvvv;
       break;
     case 0x158:
@@ -1758,10 +1756,10 @@ static void *GetVexKernel(u64 rde, u64 uimm0, int *flags) {
       break;
     case 0x15A:
       if (Rep(rde) == 3) {
-        k = VexCvtss2sd;
+        k = (void *)VexCvtss2sd;
         *flags = kVexVvvv;
       } else if (Rep(rde) == 2) {
-        k = VexCvtsd2ss;
+        k = (void *)VexCvtsd2ss;
         *flags = kVexVvvv;
       } else if (Osz(rde)) {
         k = PickWidth(y, VexCvtpd2ps128, VexCvtpd2ps256);
@@ -1778,11 +1776,11 @@ static void *GetVexKernel(u64 rde, u64 uimm0, int *flags) {
       break;
     case 0x219:  // vbroadcastsd
       if (y)
-        k = VexBroadcastsd;
+        k = (void *)VexBroadcastsd;
       break;
     case 0x21A:  // vbroadcastf128
       if (y && mem)
-        k = VexBroadcastf128;
+        k = (void *)VexBroadcastf128;
       break;
     case 0x318:  // vinsertf128
       if (y)

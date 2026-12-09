@@ -323,6 +323,8 @@ struct System {
   struct sigaction_linux hands[64];
   u64 blinksigs;  // signals blink itself handles
   struct rlimit_linux rlim[RLIM_NLIMITS_LINUX];
+  bool alarm_clamped;              // host alarm() shorter than requested
+  struct timespec alarm_deadline;  // monotonic time of requested alarm
 #ifdef HAVE_THREADS
   pthread_cond_t_ machines_cond;
   pthread_mutex_t_ machines_lock;

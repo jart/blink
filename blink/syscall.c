@@ -1565,6 +1565,30 @@ static int SysUname(struct Machine *m, i64 utsaddr) {
   return CopyToUser(m, utsaddr, &uts, sizeof(uts));
 }
 
+// linux won't create raw ip sockets without a protocol, and checks that
+// before checking permission, whereas xnu would report eperm for users
+static int CheckSocketProtocol(int family, int type, int protocol) {
+  if (type == SOCK_RAW && !protocol &&
+      (family == AF_INET
+#ifdef AF_INET6
+       || family == AF_INET6
+#endif
+       )) {
+    errno = EPROTONOSUPPORT;
+    return -1;
+  }
+  return 0;
+}
+
+// linux says EPROTONOSUPPORT when the protocol doesn't match the socket
+// type, e.g. SOCK_STREAM w/ IPPROTO_UDP, whereas the bsds say EPROTOTYPE
+static void FixSocketErrno(void) {
+#ifndef __linux
+  if (errno == EPROTOTYPE)
+    errno = EPROTONOSUPPORT;
+#endif
+}
+
 static int SysSocket(struct Machine *m, i32 family, i32 type, i32 protocol) {
   struct Fd *fd;
   int lim, flags, fildes;
@@ -1576,11 +1600,15 @@ static int SysSocket(struct Machine *m, i32 family, i32 type, i32 protocol) {
     return -1;
   if ((protocol = XlatSocketProtocol(protocol)) == -1)
     return -1;
+  if (CheckSocketProtocol(family, type, protocol) == -1)
+    return -1;
   if (!(lim = GetFileDescriptorLimit(m->system)))
     return emfile();
   if (flags)
     LOCK(&m->system->exec_lock);
-  if ((fildes = VfsSocket(family, type, protocol)) != -1) {
+  if ((fildes = VfsSocket(family, type, protocol)) == -1)
+    FixSocketErrno();
+  if (fildes != -1) {
     if (fildes >= lim) {
       VfsClose(fildes);
       fildes = emfile();
@@ -1612,13 +1640,17 @@ static int SysSocketpair(struct Machine *m, i32 family, i32 type, i32 protocol,
     return -1;
   if ((protocol = XlatSocketProtocol(protocol)) == -1)
     return -1;
+  if (CheckSocketProtocol(family, type, protocol) == -1)
+    return -1;
   if (!IsValidMemory(m, pipefds_addr, sizeof(fds_linux), PROT_WRITE))
     return -1;
   if (!(lim = GetFileDescriptorLimit(m->system)))
     return emfile();
   if (flags)
     LOCK(&m->system->exec_lock);
-  if ((rc = VfsSocketpair(family, type, protocol, fds)) != -1) {
+  if ((rc = VfsSocketpair(family, type, protocol, fds)) == -1)
+    FixSocketErrno();
+  if (rc != -1) {
     if (fds[0] >= lim || fds[1] >= lim) {
       VfsClose(fds[0]);
       VfsClose(fds[1]);
@@ -2621,6 +2653,12 @@ static i64 SysWrite(struct Machine *m, i32 fildes, i64 addr, u64 size) {
       RESTARTABLE(rc = writev_impl(fildes, iv.p, iv.i));
       if (rc != -1)
         SetReadAddr(m, addr, rc);
+#ifdef __APPLE__
+      // xnu says ENOBUFS when a unix socket fills up with tiny writes,
+      // whereas linux would say EAGAIN if the socket is non-blocking
+      if (rc == -1 && errno == ENOBUFS && (oflags & O_NONBLOCK))
+        errno = EAGAIN;
+#endif
     }
     FreeIovs(&iv);
   } else {
@@ -2631,6 +2669,7 @@ static i64 SysWrite(struct Machine *m, i32 fildes, i64 addr, u64 size) {
 
 // FreeBSD doesn't do access mode check on read/write to pipes.
 // Cygwin generally doesn't do access checks or is inconsistent.
+// returns host open flags of fd, or -1 w/ errno if access isn't allowed
 static long CheckFdAccess(struct Machine *m, i32 fildes, bool writable,
                           int errno_if_check_fails) {
   int oflags;
@@ -2649,7 +2688,7 @@ static long CheckFdAccess(struct Machine *m, i32 fildes, bool writable,
     errno = errno_if_check_fails;
     return -1;
   }
-  return 0;
+  return oflags;
 }
 
 static i64 SysPread(struct Machine *m, i32 fildes, i64 addr, u64 size,
@@ -2676,16 +2715,34 @@ static i64 SysPread(struct Machine *m, i32 fildes, i64 addr, u64 size,
 
 static i64 SysPwrite(struct Machine *m, i32 fildes, i64 addr, u64 size,
                      u64 offset) {
+  long oflags;
   ssize_t rc;
   struct Iovs iv;
   if (size > NUMERIC_MAX(size_t))
     return eoverflow();
-  if (CheckFdAccess(m, fildes, true, EBADF) == -1)
+  if ((oflags = CheckFdAccess(m, fildes, true, EBADF)) == -1)
     return -1;
   if (size) {
     InitIovs(&iv);
     if ((rc = AppendIovsReal(m, &iv, addr, size, PROT_READ)) != -1) {
-      RESTARTABLE(rc = VfsPwritev(fildes, iv.p, iv.i, offset));
+#ifndef __linux
+      // linux ignores the offset when the file was opened with O_APPEND
+      // and appends the data instead, whereas the bsds honor the offset.
+      // like pwrite(), this mustn't change the file position. note that
+      // another thread sharing this fd could briefly see it moved.
+      if (oflags & O_APPEND) {
+        off_t pos;
+        if ((pos = VfsSeek(fildes, 0, SEEK_CUR)) != -1) {
+          RESTARTABLE(rc = VfsWritev(fildes, iv.p, iv.i));
+          unassert(VfsSeek(fildes, pos, SEEK_SET) == pos);
+        } else {
+          rc = -1;
+        }
+      } else
+#endif
+      {
+        RESTARTABLE(rc = VfsPwritev(fildes, iv.p, iv.i, offset));
+      }
       if (rc != -1)
         SetReadAddr(m, addr, rc);
     }
@@ -2824,10 +2881,11 @@ static i64 SysPwritev(struct Machine *m, i32 fildes, i64 iovaddr, u32 iovlen,
 static i64 SysSendfile(struct Machine *m, i32 out_fd, i32 in_fd, i64 offsetaddr,
                        u64 count) {
   u64 toto, offset;
+  long out_oflags;
   ssize_t got, wrote;
   u8 *buf, *offsetp = 0;
   size_t chunk, maxchunk = 16384;
-  if (CheckFdAccess(m, out_fd, true, EBADF) == -1)
+  if ((out_oflags = CheckFdAccess(m, out_fd, true, EBADF)) == -1)
     return -1;
   if (CheckFdAccess(m, in_fd, false, EBADF) == -1)
     return -1;
@@ -2866,6 +2924,14 @@ static i64 SysSendfile(struct Machine *m, i32 out_fd, i32 in_fd, i64 offsetaddr,
   }
   return toto;
 OnFailure:
+#ifdef __APPLE__
+  // xnu says ENOBUFS when a unix socket fills up with tiny writes,
+  // whereas linux would say EAGAIN if the socket is non-blocking
+  if (errno == ENOBUFS && (out_oflags & O_NONBLOCK))
+    errno = EAGAIN;
+#else
+  (void)out_oflags;
+#endif
   if (toto) {
     LOGF("sendfile() partial failure: %s", DescribeHostErrno(errno));
     return toto;
@@ -2914,6 +2980,16 @@ static i64 Getdents(struct Machine *m, i32 fildes, i64 addr, i64 size,
   if (!fd->dirstream && !(fd->dirstream = VfsOpendir(fd->fildes))) {
     return -1;
   }
+#if defined(__APPLE__) && defined(HAVE_SEEKDIR)
+  // apfs reports st_nlink=2 for deleted directories, but they'll read
+  // as empty, without even the . and .. entries that real dirs have
+  if (!VfsTelldir(fd->dirstream)) {
+    ent = VfsReaddir(fd->dirstream);
+    VfsRewinddir(fd->dirstream);
+    if (!ent)
+      return enoent();
+  }
+#endif
   for (i = 0; i + sizeof(rec) <= size; i += reclen) {
     // telldir() can actually return negative on ARM/MIPS/i386
 #ifdef HAVE_SEEKDIR
@@ -3664,16 +3740,23 @@ static int XlatPrio(int x) {
     XLAT(1, PRIO_PGRP);
     XLAT(2, PRIO_USER);
     default:
-      return -1;
+      return einval();
   }
 }
 
 static int SysGetpriority(struct Machine *m, i32 which, u32 who) {
-  int rc;
-  errno = 0;
-  rc = getpriority(XlatPrio(which), who);
-  if (rc == -1 && errno)
+  int rc, syswhich;
+  if ((syswhich = XlatPrio(which)) == -1)
     return -1;
+  errno = 0;
+  rc = getpriority(syswhich, who);
+  if (rc == -1 && errno) {
+    // xnu says einval when no process matches, e.g. who=-1, but linux
+    // says esrch, and only uses einval for invalid `which` arguments
+    if (errno == EINVAL)
+      errno = ESRCH;
+    return -1;
+  }
   return MAX(-20, MIN(19, rc)) + 20;
 }
 
@@ -3934,10 +4017,17 @@ static int SysGetrusage(struct Machine *m, i32 resource, i64 rusageaddr) {
   return rc;
 }
 
+// returns true if blink keeps track of resource limit itself, which is
+// the case for the ones it enforces, as well as the ones the host lacks
+// (e.g. macOS doesn't have RLIMIT_NICE) since those are inconsequential
 static bool IsSupportedResourceLimit(int resource) {
-  return resource == RLIMIT_AS_LINUX ||    //
-         resource == RLIMIT_DATA_LINUX ||  //
-         resource == RLIMIT_NOFILE_LINUX;
+  if (resource == RLIMIT_AS_LINUX ||    //
+      resource == RLIMIT_DATA_LINUX ||  //
+      resource == RLIMIT_NOFILE_LINUX) {
+    return true;
+  }
+  return 0 <= resource && resource < RLIM_NLIMITS_LINUX &&
+         XlatResource(resource) == -1;
 }
 
 static void GetResourceLimit_(struct Machine *m, int resource,
@@ -4169,11 +4259,84 @@ static int SysSigaction(struct Machine *m, int sig, i64 act, i64 old,
   return 0;
 }
 
+#ifdef __APPLE__
+// XNU won't schedule ITIMER_REAL more than 100,000,000 seconds (~3 years)
+// in the future, so larger requests get clamped. We remember the deadline
+// that was actually requested, so that alarm(), getitimer() and setitimer()
+// report the remaining time which linux programs would expect.
+#define kMaxItimerSecs 100000000
+
+// clamps new timer value to what xnu supports, returning true if the
+// requested value was too large, in which case *deadline is computed
+static bool ClampItimerReal(struct itimerval *it, struct timespec *deadline) {
+  if (it->it_interval.tv_sec > kMaxItimerSecs)
+    it->it_interval.tv_sec = kMaxItimerSecs;
+  if (it->it_value.tv_sec <= kMaxItimerSecs)
+    return false;
+  *deadline = AddTime(GetMonotonic(), FromSeconds(it->it_value.tv_sec));
+  it->it_value.tv_sec = kMaxItimerSecs;
+  return true;
+}
+
+// fixes old timer value reported by xnu, if we had clamped it earlier
+static void UnclampItimerReal(struct System *s, struct itimerval *it) {
+  struct timespec now, left;
+  if (!s->alarm_clamped)
+    return;
+  if (!it->it_value.tv_sec && !it->it_value.tv_usec)
+    return;
+  now = GetMonotonic();
+  if (CompareTime(now, s->alarm_deadline) < 0) {
+    left = SubtractTime(s->alarm_deadline, now);
+    it->it_value.tv_sec = left.tv_sec;
+    it->it_value.tv_usec = left.tv_nsec / 1000;
+  }
+}
+#endif
+
+static int Getitimer(struct Machine *m, int which, struct itimerval *it) {
+  int rc;
+#ifdef __APPLE__
+  if (which == ITIMER_REAL_LINUX) {
+    LOCK(&m->system->sig_lock);
+    if ((rc = getitimer(ITIMER_REAL, it)) != -1)
+      UnclampItimerReal(m->system, it);
+    UNLOCK(&m->system->sig_lock);
+    return rc;
+  }
+#endif
+  return getitimer(UnXlatItimer(which), it);
+}
+
+static int Setitimer(struct Machine *m, int which, struct itimerval *neu,
+                     struct itimerval *old) {
+  int rc;
+#ifdef __APPLE__
+  if (which == ITIMER_REAL_LINUX) {
+    bool clamped = false;
+    struct timespec deadline = {0, 0};
+    if (neu)
+      clamped = ClampItimerReal(neu, &deadline);
+    LOCK(&m->system->sig_lock);
+    if ((rc = setitimer(ITIMER_REAL, neu, old)) != -1) {
+      UnclampItimerReal(m->system, old);
+      if (neu) {
+        m->system->alarm_clamped = clamped;
+        m->system->alarm_deadline = deadline;
+      }
+    }
+    UNLOCK(&m->system->sig_lock);
+    return rc;
+  }
+#endif
+  return setitimer(UnXlatItimer(which), neu, old);
+}
+
 static int SysGetitimer(struct Machine *m, int which, i64 curvaladdr) {
   int rc;
   struct itimerval it;
   struct itimerval_linux git;
-  if ((rc = getitimer(UnXlatItimer(which), &it)) != -1) {
+  if ((rc = Getitimer(m, which, &it)) != -1) {
     XlatItimervalToLinux(&git, &it);
     CopyToUserWrite(m, curvaladdr, &git, sizeof(git));
   }
@@ -4197,7 +4360,7 @@ static int SysSetitimer(struct Machine *m, int which, i64 neuaddr,
   } else {
     neup = 0;
   }
-  if ((rc = setitimer(UnXlatItimer(which), neup, &old)) != -1) {
+  if ((rc = Setitimer(m, which, neup, &old)) != -1) {
     if (oldaddr) {
       XlatItimervalToLinux(&gold, &old);
       CopyToUserWrite(m, oldaddr, &gold, sizeof(gold));
@@ -4215,8 +4378,12 @@ static int SysSetitimer(struct Machine *m, int which, i64 neuaddr,
 // extra wakeups, but it avoids overshooting by more than microseconds.
 static int HostNanosleep(const struct timespec *req, struct timespec *rem) {
 #ifdef __APPLE__
+  clockid_t clock;
   struct timespec now, deadline, ts;
-  now = GetMonotonic();
+  // use the same host clock as the guest's CLOCK_MONOTONIC, so that if
+  // the guest measures how long it slept, it'll never see an undershoot
+  unassert(!XlatClock(CLOCK_MONOTONIC_LINUX, &clock));
+  unassert(!clock_gettime(clock, &now));
   deadline = AddTime(now, *req);
   for (;;) {
     if (CompareTime(now, deadline) >= 0)
@@ -4230,7 +4397,7 @@ static int HostNanosleep(const struct timespec *req, struct timespec *rem) {
     }
     if (nanosleep(&ts, 0)) {
       if (errno == EINTR && rem) {
-        now = GetMonotonic();
+        unassert(!clock_gettime(clock, &now));
         if (CompareTime(now, deadline) < 0) {
           *rem = SubtractTime(deadline, now);
         } else {
@@ -4239,7 +4406,7 @@ static int HostNanosleep(const struct timespec *req, struct timespec *rem) {
       }
       return -1;
     }
-    now = GetMonotonic();
+    unassert(!clock_gettime(clock, &now));
   }
 #else
   return nanosleep(req, rem);
@@ -4316,7 +4483,10 @@ TryAgain:
   }
 #else
   if (!flags) {
-    if (sysclock == CLOCK_REALTIME || sysclock == CLOCK_MONOTONIC) {
+    // relative sleeps work the same for all clocks that track time
+    // passing, e.g. CLOCK_UPTIME_RAW which XNU uses for monotonic
+    if (sysclock != CLOCK_PROCESS_CPUTIME_ID &&
+        sysclock != CLOCK_THREAD_CPUTIME_ID) {
       rc = HostNanosleep(&req, &rem);
     } else {
       rc = einval();
@@ -5600,7 +5770,19 @@ static int SysGetpgrp(struct Machine *m) {
 }
 
 static int SysAlarm(struct Machine *m, unsigned seconds) {
+#ifdef __APPLE__
+  struct itimerval neu, old;
+  memset(&neu, 0, sizeof(neu));
+  neu.it_value.tv_sec = seconds;
+  if (Setitimer(m, ITIMER_REAL_LINUX, &neu, &old) == -1)
+    return -1;
+  // linux rounds to nearest second, but returns 1 if any time remains
+  if (!old.it_value.tv_sec && old.it_value.tv_usec)
+    return 1;
+  return MIN(old.it_value.tv_sec + (old.it_value.tv_usec >= 500000), INT_MAX);
+#else
   return alarm(seconds);
+#endif
 }
 
 static int SysSetpgid(struct Machine *m, int pid, int gid) {

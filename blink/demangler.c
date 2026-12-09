@@ -246,8 +246,8 @@ demangle_stpcpy(char *d, const char *s)
 ABI static void *
 demangle_mempcpy(void *a, const void *b, size_t n)
 {
-	char *d = a;
-	const char *s = b;
+	char *d = (char *)a;
+	const char *s = (const char *)b;
 	while (n--) {
 		COMPILER_FENCE;
 		*d++ = *s++;
@@ -278,7 +278,7 @@ demangle_memcmp(const void *a, const void *b, size_t n)
 {
 	int c;
 	const unsigned char *p, *q;
-	if ((p = a) == (q = b) || !n)
+	if ((p = (const unsigned char *)a) == (q = (const unsigned char *)b) || !n)
 		return 0;
 	if ((c = *p - *q))
 		return c;
@@ -322,7 +322,7 @@ demangle_strstr(const char *haystack, const char *needle)
 {
 	size_t i;
 	if (haystack == needle || !*needle)
-		return (void *)haystack;
+		return (char *)haystack;
 	for (;;) {
 		for (i = 0;; ++i) {
 			if (!needle[i])

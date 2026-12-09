@@ -1,6 +1,8 @@
 #-*-mode:makefile-gmake;indent-tabs-mode:t;tab-width:8;coding:utf-8-*-┐
 #── vi: set et ft=make ts=8 tw=8 fenc=utf-8 :vi ──────────────────────┘
 
+export LTP_TIMEOUT_MUL = 2
+
 .PRECIOUS: third_party/ltp/%.gz
 third_party/ltp/%.gz: third_party/ltp/%.gz.sha256 o/tool/sha256sum
 	curl -so $@ https://justine.storage.googleapis.com/ltp/$(subst third_party/ltp/,,$@)
@@ -18,8 +20,18 @@ o/$(MODE)/third_party/ltp/bin/%.elf.ok:					\
 		o/proc/cpuinfo						\
 		o/proc/meminfo
 	@mkdir -p $(@D)
-	o/$(MODE)/blink/blink $< $(LTP_ARGS)
+	$(LTP_ULIMIT) o/$(MODE)/blink/blink $< $(LTP_ARGS) </dev/null
 	@touch $@
+
+# some tests open files until they reach RLIMIT_NOFILE and then close
+# every fd below it. linux's soft limit is usually 1024, but on macOS it
+# might be configured as high as 1048576, which makes those tests very
+# slow, and running them in parallel can exhaust the system file table
+#
+# stdin is /dev/null since symlinkat01 expects that passing fd 0 as the
+# dirfd fails with ENOTDIR, but when make runs jobs in parallel, stdin
+# can be a pipe, and macOS says EOPNOTSUPP for pipes.
+LTP_ULIMIT = ulimit -Sn 1024 2>/dev/null;
 
 o/$(MODE)/third_party/ltp/bin/1/growfiles.elf.ok: private LTP_ARGS = -f "$(TMPDIR)/gf"
 
@@ -495,6 +507,71 @@ ifeq ($(shell id -u), 0)
 LTP_TESTS_MEDIUM +=							\
 	o/$(MODE)/third_party/ltp/bin/2/select02.elf.ok			\
 	o/$(MODE)/third_party/ltp/bin/1/pty06.elf.ok
+endif
+
+ifeq ($(HOST_SYSTEM), Darwin)
+# These tests can't pass on macOS, because:
+#
+# - it doesn't have epoll()
+# - it doesn't have procfs, e.g. /proc/PID/stat and /proc/sys/kernel/pid_max
+# - its users live in directory services rather than /etc/passwd
+# - only root can set the sticky bit on files (same as FreeBSD)
+# - the /proc/cpuinfo overlay isn't on a separate filesystem (EXDEV)
+# - openfile.c puts a 256kb array on a 128kb thread stack, which only
+#   works if memory beneath it happens to be mapped, as it is on linux
+LTP_TESTS_DARWIN_SKIP =							\
+	o/$(MODE)/third_party/ltp/bin/3/epoll-ltp.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_create01.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_create1_01.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_create1_02.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_ctl01.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_ctl02.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_ctl03.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_ctl04.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_ctl05.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_pwait01.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_pwait02.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_pwait04.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_pwait05.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_wait01.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_wait03.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/3/epoll_wait04.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/1/futex_wait02.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/2/futex_wait03.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/1/getpgid02.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/1/getpid01.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/getppid01.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/1/getsid02.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/getuid03.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/kill03.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/mmap12.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/pause01.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/pause02.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/pause03.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/pipe07.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/pipe13.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/signal01.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/tkill02.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/wait401.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/wait402.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/wait403.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/getegid02.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/1/geteuid02.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/1/getgid03.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/open01.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/linkat01.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/2/openfile.elf.ok
+LTP_TESTS := $(filter-out $(LTP_TESTS_DARWIN_SKIP),$(LTP_TESTS))
+endif
+
+# These tests need to map memory at 4096 byte granularity, which isn't
+# possible on hosts with larger pages, e.g. apple silicon has 16kb pages
+ifneq ($(shell getconf PAGESIZE 2>/dev/null || echo 4096), 4096)
+LTP_TESTS := $(filter-out						\
+	o/$(MODE)/third_party/ltp/bin/1/mmapstress04.elf.ok		\
+	o/$(MODE)/third_party/ltp/bin/1/munmap02.elf.ok			\
+	o/$(MODE)/third_party/ltp/bin/1/mprotect03.elf.ok,		\
+	$(LTP_TESTS))
 endif
 
 ################################################################################

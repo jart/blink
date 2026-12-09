@@ -939,31 +939,74 @@ int XlatClock(int x, clockid_t *clock) {
   // Haiku defines CLOCK_REALTIME as -1
   clockid_t res;
   switch (x) {
-    CASE(CLOCK_REALTIME_LINUX, res = CLOCK_REALTIME);
-    CASE(CLOCK_MONOTONIC_LINUX, res = CLOCK_MONOTONIC);
-    CASE(CLOCK_PROCESS_CPUTIME_ID_LINUX, res = CLOCK_PROCESS_CPUTIME_ID);
-    CASE(CLOCK_THREAD_CPUTIME_ID_LINUX, res = CLOCK_THREAD_CPUTIME_ID);
-#ifndef DISABLE_NONPOSIX
-#ifdef CLOCK_REALTIME_COARSE
-    CASE(CLOCK_REALTIME_COARSE_LINUX, res = CLOCK_REALTIME_COARSE);
+    case CLOCK_REALTIME_LINUX:
+      res = CLOCK_REALTIME;
+      break;
+    case CLOCK_MONOTONIC_LINUX:
+#if defined(__FreeBSD__) || defined(__OpenBSD__)
+      res = CLOCK_UPTIME;
+#elif defined(__APPLE__) && defined(CLOCK_UPTIME_RAW)
+      res = CLOCK_UPTIME_RAW;
+#elif defined(__APPLE__)
+      res = CLOCK_UPTIME;
+#else
+      res = CLOCK_MONOTONIC;
+#endif
+      break;
+    case CLOCK_MONOTONIC_COARSE_LINUX:
+#if (defined(__FreeBSD__) || defined(__OpenBSD__)) && defined(CLOCK_UPTIME_FAST)
+      res = CLOCK_UPTIME_FAST;
+#elif defined(__FreeBSD__) || defined(__OpenBSD__)
+      res = CLOCK_UPTIME;
+#elif defined(__APPLE__) && defined(CLOCK_UPTIME_RAW)
+      res = CLOCK_UPTIME_RAW;
+#elif defined(__APPLE__)
+      res = CLOCK_UPTIME;
+#elif defined(CLOCK_MONOTONIC_COARSE)
+      res = CLOCK_MONOTONIC_COARSE;
+#else
+      res = CLOCK_MONOTONIC;
+#endif
+      break;
+    case CLOCK_MONOTONIC_RAW_LINUX:
+#if defined(__FreeBSD__) || defined(__OpenBSD__)
+      // TODO(jart): OpenBSD ntpd can adjfreq(2)
+      res = CLOCK_UPTIME;
+#elif defined(__APPLE__) && defined(CLOCK_UPTIME_RAW)
+      res = CLOCK_UPTIME_RAW;
+#elif defined(__APPLE__)
+      res = CLOCK_UPTIME;
+#elif defined(CLOCK_MONOTONIC_RAW)
+      res = CLOCK_MONOTONIC_RAW;
+#else
+      res = CLOCK_MONOTONIC;
+#endif
+      break;
+    case CLOCK_REALTIME_COARSE_LINUX:
+#if defined(CLOCK_REALTIME_COARSE)
+      res = CLOCK_REALTIME_COARSE;
 #elif defined(CLOCK_REALTIME_FAST)
-    CASE(CLOCK_REALTIME_FAST_LINUX, res = CLOCK_REALTIME_FAST);
+      res = CLOCK_REALTIME_FAST;
+#else
+      res = CLOCK_REALTIME;
 #endif
-#ifdef CLOCK_MONOTONIC_COARSE
-    CASE(CLOCK_MONOTONIC_COARSE_LINUX, res = CLOCK_MONOTONIC_COARSE);
-#elif defined(CLOCK_REALTIME_FAST)
-    CASE(CLOCK_MONOTONIC_FAST_LINUX, res = CLOCK_MONOTONIC_FAST);
-#endif
-#ifdef CLOCK_MONOTONIC_RAW
-    CASE(CLOCK_MONOTONIC_RAW_LINUX, res = CLOCK_MONOTONIC_RAW);
-#endif
+      break;
+    case CLOCK_PROCESS_CPUTIME_ID_LINUX:
+      res = CLOCK_PROCESS_CPUTIME_ID;
+      break;
+    case CLOCK_THREAD_CPUTIME_ID_LINUX:
+      res = CLOCK_THREAD_CPUTIME_ID;
+      break;
 #ifdef CLOCK_BOOTTIME
-    CASE(CLOCK_BOOTTIME_LINUX, res = CLOCK_BOOTTIME);
+    case CLOCK_BOOTTIME_LINUX:
+      res = CLOCK_BOOTTIME;
+      break;
+#elif (defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || \
+       defined(__OpenBSD__))
+    case CLOCK_BOOTTIME_LINUX:
+      res = CLOCK_MONOTONIC;
+      break;
 #endif
-#ifdef CLOCK_TAI
-    CASE(CLOCK_TAI_LINUX, res = CLOCK_TAI);
-#endif
-#endif /* DISABLE_NONPOSIX */
     default:
       LOGF("%s %d not supported yet", "clock", x);
       return einval();
@@ -1032,6 +1075,9 @@ int XlatOpenFlags(int x) {
 #ifdef O_DIRECT
   if (x & O_DIRECT_LINUX)
     res |= O_DIRECT, x &= ~O_DIRECT_LINUX;
+#elif defined(F_NOCACHE)
+  // xnu has fcntl(F_NOCACHE) instead, which SysOpenat() takes care of
+  x &= ~O_DIRECT_LINUX;
 #endif
 #ifdef O_SYNC
   if ((x & O_SYNC_LINUX) == O_SYNC_LINUX) {

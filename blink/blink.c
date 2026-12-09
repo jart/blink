@@ -22,6 +22,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
+#ifdef __APPLE__
+#include <sys/sysctl.h>
+#endif
 #include <unistd.h>
 #include "blink/assert.h"
 #include "blink/builtin.h"
@@ -199,6 +202,23 @@ static void OnFatalSystemSignal(int sig, siginfo_t *si, void *ptr) {
 static void ProgramLimit(struct System *s, int hresource, int gresource) {
   struct rlimit rlim;
   if (!getrlimit(hresource, &rlim)) {
+#ifdef __APPLE__
+    // xnu lets rlimit_nofile be raised to 1048576 or even infinity, but
+    // it won't actually let a process have more than kern.maxfilesperproc
+    // files open. telling the guest the truth matters, since programs do
+    // things like close() every fd below the limit on startup.
+    if (hresource == RLIMIT_NOFILE) {
+      int maxfiles;
+      size_t len = sizeof(maxfiles);
+      if (!sysctlbyname("kern.maxfilesperproc", &maxfiles, &len, 0, 0) &&
+          maxfiles > 0) {
+        if (rlim.rlim_cur > (rlim_t)maxfiles)
+          rlim.rlim_cur = maxfiles;
+        if (rlim.rlim_max > (rlim_t)maxfiles)
+          rlim.rlim_max = maxfiles;
+      }
+    }
+#endif
     XlatRlimitToLinux(s->rlim + gresource, &rlim);
   }
 }

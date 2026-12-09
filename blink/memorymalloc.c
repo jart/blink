@@ -278,6 +278,12 @@ struct System *NewSystem(struct XedMachineMode mode) {
     Write64(s->rlim[i].cur, RLIM_INFINITY_LINUX);
     Write64(s->rlim[i].max, RLIM_INFINITY_LINUX);
   }
+  // linux's defaults for unprivileged users, which are used when the
+  // host doesn't have these resource limits, e.g. macOS
+  Write64(s->rlim[RLIMIT_NICE_LINUX].cur, 0);
+  Write64(s->rlim[RLIMIT_NICE_LINUX].max, 0);
+  Write64(s->rlim[RLIMIT_RTPRIO_LINUX].cur, 0);
+  Write64(s->rlim[RLIMIT_RTPRIO_LINUX].max, 0);
   s->pid = getpid();
   return s;
 }

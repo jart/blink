@@ -383,7 +383,7 @@ static void WaitForTerm(const char *file, int line, const char *code, int sig,
   exit(1);
 }
 
-_Noreturn void TerminateSignal(struct Machine *m, int sig) {
+void TerminateSignal(struct Machine *m, int sig, int code) {
   abort();
 }
 
