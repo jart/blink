@@ -1874,6 +1874,13 @@ bool FinishJit(struct Jit *jit, struct JitBlock *jb) {
                jb, jb->virt);
     }
     DiscardGeneratedJitCode(jb);
+    // retire the rest of this block. a block that has room left gets put
+    // back at the front of the list, so the next path would be made here
+    // too. if that's the path we just abandoned, being created again the
+    // next time its code runs, it'd run out of room in the same place, and
+    // the jit would rebuild it forever without it ever being installed.
+    jb->index = kJitBlockSize;
+    jb->start = jb->index;
     ok = false;
   }
   unassert(jb->start == jb->index);

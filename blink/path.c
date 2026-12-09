@@ -31,6 +31,7 @@
 #include "blink/log.h"
 #include "blink/machine.h"
 #include "blink/macros.h"
+#include "blink/jitdump.h"
 #include "blink/modrm.h"
 #include "blink/overlays.h"
 #include "blink/rde.h"
@@ -534,11 +535,15 @@ static bool MustUpdateIp(P) {
   return false;
 }
 
-static void InitPaths(struct System *s) {
+// creates the code jit paths jump to when returning to the interpreter,
+// returning false if the host won't let us have jit memory, e.g. due to
+// security policies, in which case StartJit() will have disabled the jit
+static bool InitPaths(struct System *s) {
 #ifdef HAVE_JIT
   struct JitBlock *jb;
   if (!s->ender) {
-    unassert((jb = StartJit(&s->jit, 0)));
+    if (!(jb = StartJit(&s->jit, 0)))
+      return false;
     WriteCod("\nJit_%p:\n", jb->addr + jb->index);
     s->ender = GetJitPc(jb);
 #if LOG_JIX
@@ -551,6 +556,7 @@ static void InitPaths(struct System *s) {
     unassert(FinishJit(&s->jit, jb));
   }
 #endif
+  return true;
 }
 
 // Generates code that returns to the main interpreter loop if another
@@ -587,7 +593,8 @@ bool CreatePath(P) {
   bool res;
   i64 pc, jpc;
   unassert(!IsMakingPath(m));
-  InitPaths(m->system);
+  if (!InitPaths(m->system))
+    return false;
   if (m->path.skip > 0) {
     --m->path.skip;
     return false;
@@ -675,6 +682,8 @@ void CompletePath(P) {
 }
 
 void FinishPath(struct Machine *m) {
+  u8 *code;
+  long size;
   unassert(IsMakingPath(m));
   FlushCod(m->path.jb);
   STATISTIC(path_longest_bytes =
@@ -687,7 +696,10 @@ void FinishPath(struct Machine *m) {
     AbandonPath(m);
     return;
   }
+  code = m->path.jb->addr + m->path.jb->start;
+  size = m->path.jb->index - m->path.jb->start;
   if (FinishJit(&m->system->jit, m->path.jb)) {
+    JitdumpPath(m, m->path.start, code, size);
     STATISTIC(++path_count);
     JIP_LOGF("staged path to %" PRIx64, m->path.start);
   } else {
@@ -751,7 +763,21 @@ void AddPath_StartOp(P) {
          m->ip, StartOp);
 #endif
   if (MustUpdateIp(A)) {
-    if (!m->path.skew) {
+    if (Mode(rde) == XED_MODE_LONG) {
+      // in long mode the cs base is always zero, so the address at which
+      // a path was hashed determines ip at every point along it. storing
+      // the ip as a constant is faster than adding to it, since that'd
+      // otherwise create a dependency chain through memory, which would
+      // stall loops that are made of ops that might fault, e.g. simd ops
+      JIP_LOGF("setting ip to %" PRIx64, m->ip + Oplength(rde));
+      Jitter(A,
+             "a2i"  // arg2 = new instruction pointer
+             "a1i"  // arg1 = instruction length
+             "q"    // arg0 = machine
+             "m",   // call micro-op (SetIp)
+             m->ip + Oplength(rde), Oplength(rde), SetIp);
+      m->path.skew = 0;
+    } else if (!m->path.skew) {
       JIP_LOGF("adding %" PRId64 " to ip", Oplength(rde));
       Jitter(A,
              "a1i"  // arg1 = Oplength(rde)

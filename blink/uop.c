@@ -444,6 +444,11 @@ MICRO_OP void SkewIp(struct Machine *m, long oplen, long delta) {
   m->ip += delta;
 }
 
+MICRO_OP void SetIp(struct Machine *m, long oplen, u64 ip) {
+  m->oplen = oplen;
+  m->ip = ip;
+}
+
 MICRO_OP void AdvanceIp(struct Machine *m, long oplen) {
   m->ip += oplen;
 }

@@ -17,10 +17,12 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 #include "blink/assert.h"
 #include "blink/avx.h"
 #include "blink/endian.h"
+#include "blink/intrin.h"
 #include "blink/machine.h"
 #include "blink/macros.h"
 #include "blink/pun.h"
@@ -500,5 +502,291 @@ TEST(avxjit, fma_infTimesZero_isNegativeDefaultNan) {
   PutF(mem, 0);
   VexFmadd231ps128(mem, m->xmm[2], m->xmm[1], 16);
   EXPECT_EQ(0xffc00000, Read32(m->xmm[1]));
+}
+#endif
+
+#if X86_INTRINSICS || (defined(__aarch64__) && defined(__ARM_NEON))
+// blink only has integer kernels for hosts whose simd ops it knows about
+
+void VexPaddd128(u8 *, u8 *, u8 *, u64);
+void VexPaddd256(u8 *, u8 *, u8 *, u64);
+void VexPmaddwd128(u8 *, u8 *, u8 *, u64);
+void VexPmaddwd256(u8 *, u8 *, u8 *, u64);
+void VexPmaddubsw128(u8 *, u8 *, u8 *, u64);
+void VexPmaddubsw256(u8 *, u8 *, u8 *, u64);
+void VexPshufb128(u8 *, u8 *, u8 *, u64);
+void VexPshufb256(u8 *, u8 *, u8 *, u64);
+void VexPsrlw128(u8 *, u8 *, u8 *, u64);
+void VexPsrlw256(u8 *, u8 *, u8 *, u64);
+void VexPsllw128(u8 *, u8 *, u8 *, u64);
+void VexPsllw256(u8 *, u8 *, u8 *, u64);
+
+static u64 IntRand(void) {
+  static u64 x = 0x2545f4914f6cdd1d;
+  x ^= x << 13, x ^= x >> 7, x ^= x << 17;
+  return x;
+}
+
+// returns random byte that's biased towards values which overflow
+static u8 IntByte(void) {
+  static const u8 kBytes[] = {0x00, 0x01, 0x7f, 0x80, 0xff};
+  u64 r = IntRand();
+  return r & 1 ? kBytes[(r >> 8) % ARRAYLEN(kBytes)] : r >> 8;
+}
+
+static void RefPaddd(u8 d[32], const u8 x[32], const u8 y[32]) {
+  int i;
+  for (i = 0; i < 32; i += 4)
+    Write32(d + i, Read32(x + i) + Read32(y + i));
+}
+
+static void RefPmaddwd(u8 d[32], const u8 x[32], const u8 y[32]) {
+  int i;
+  for (i = 0; i < 32; i += 4)
+    Write32(d + i, (u32)((i16)Read16(x + i) * (i16)Read16(y + i)) +
+                       (u32)((i16)Read16(x + i + 2) * (i16)Read16(y + i + 2)));
+}
+
+static void RefPmaddubsw(u8 d[32], const u8 x[32], const u8 y[32]) {
+  int i, t;
+  for (i = 0; i < 32; i += 2) {
+    t = x[i] * (i8)y[i] + x[i + 1] * (i8)y[i + 1];
+    Write16(d + i, t > 32767 ? 32767 : t < -32768 ? -32768 : t);
+  }
+}
+
+static void RefPshufb(u8 d[32], const u8 x[32], const u8 y[32]) {
+  int i;
+  for (i = 0; i < 32; ++i)
+    d[i] = y[i] & 128 ? 0 : x[(i & 16) + (y[i] & 15)];
+}
+
+TEST(avxjit, vexShiftImmediate) {
+  int i, b, c, d, rm, wide, left;
+  vex_kernel_f k;
+  u8 want[32];
+  for (i = 0; i < 20000; ++i) {
+    d = IntRand() % 2;
+    rm = IntRand() % 2;
+    wide = i & 1;
+    left = i & 2;
+    c = IntRand() % 17;
+    for (b = 0; b < 32; ++b) {
+      *Ymm(0, b) = IntByte();
+      *Ymm(1, b) = IntByte();
+    }
+    for (b = 0; b < 32; b += 2) {
+      u32 x = Read16(Ymm(rm, b));
+      Write16(want + b, !wide && b >= 16 ? 0 : left ? x << c : x >> c);
+    }
+    k = left ? (wide ? VexPsllw256 : VexPsllw128)
+             : (wide ? VexPsrlw256 : VexPsrlw128);
+    k(m->xmm[rm], 0, m->xmm[d], c);
+    for (b = 0; b < 32; b += 8) {
+      ASSERT_EQ(Read64(want + b), Read64(Ymm(d, b)));
+    }
+  }
+}
+
+TEST(avxjit, vexInteger_matchesReference) {
+  static const struct {
+    vex_kernel_f k128, k256;
+    void (*ref)(u8[32], const u8[32], const u8[32]);
+  } kOps[] = {
+      {VexPaddd128, VexPaddd256, RefPaddd},
+      {VexPmaddwd128, VexPmaddwd256, RefPmaddwd},
+      {VexPmaddubsw128, VexPmaddubsw256, RefPmaddubsw},
+      {VexPshufb128, VexPshufb256, RefPshufb},
+  };
+  int i, j, b, d, vv, rm, wide;
+  u8 buf[32], x[32], y[32], want[32];
+  for (i = 0; i < ARRAYLEN(kOps); ++i) {
+    for (j = 0; j < 20000; ++j) {
+      // use few registers so that operands frequently alias
+      d = IntRand() % 3;
+      vv = IntRand() % 3;
+      rm = IntRand() % 4;  // 3 means memory
+      wide = j & 1;
+      for (b = 0; b < 32; ++b) {
+        buf[b] = IntByte();
+        *Ymm(0, b) = IntByte();
+        *Ymm(1, b) = IntByte();
+        *Ymm(2, b) = IntByte();
+      }
+      for (b = 0; b < 32; ++b) {
+        x[b] = *Ymm(vv, b);
+        y[b] = rm == 3 ? buf[b] : *Ymm(rm, b);
+      }
+      kOps[i].ref(want, x, y);
+      if (!wide)
+        memset(want + 16, 0, 16);
+      (wide ? kOps[i].k256 : kOps[i].k128)(rm == 3 ? buf : m->xmm[rm],
+                                           m->xmm[vv], m->xmm[d],
+                                           rm == 3 ? 16 : kHi);
+      for (b = 0; b < 32; b += 8) {
+        ASSERT_EQ(Read64(want + b), Read64(Ymm(d, b)));
+      }
+    }
+  }
+}
+#endif
+
+#ifdef __x86_64__
+// on x86-64 hosts with fma3, blink runs fma instructions using the host's
+// own vfmadd instructions, so check they agree with the portable kernels
+
+#define FMA_KERNEL_PAIR(Name, ord, kind)                 \
+  void Vex##Name##ord##kind(u8 *, u8 *, u8 *, u64);   \
+  void Vex##Name##ord##kind##Hw(u8 *, u8 *, u8 *, u64);
+#define FMA_KERNEL_PAIRS(Name, ord)  \
+  FMA_KERNEL_PAIR(Name, ord, ps128) \
+  FMA_KERNEL_PAIR(Name, ord, ps256) \
+  FMA_KERNEL_PAIR(Name, ord, pd128) \
+  FMA_KERNEL_PAIR(Name, ord, pd256)
+#define FMA_KERNEL_PAIRS_ALL(Name, ord) \
+  FMA_KERNEL_PAIRS(Name, ord)           \
+  FMA_KERNEL_PAIR(Name, ord, ss)        \
+  FMA_KERNEL_PAIR(Name, ord, sd)
+#define FMA_ORDERS(X, Name) X(Name, 132) X(Name, 213) X(Name, 231)
+FMA_ORDERS(FMA_KERNEL_PAIRS, Fmaddsub)
+FMA_ORDERS(FMA_KERNEL_PAIRS, Fmsubadd)
+FMA_ORDERS(FMA_KERNEL_PAIRS_ALL, Fmadd)
+FMA_ORDERS(FMA_KERNEL_PAIRS_ALL, Fmsub)
+FMA_ORDERS(FMA_KERNEL_PAIRS_ALL, Fnmadd)
+FMA_ORDERS(FMA_KERNEL_PAIRS_ALL, Fnmsub)
+
+#define FMA_ENTRY(Name, ord, kind) \
+  {#Name #ord #kind, Vex##Name##ord##kind, Vex##Name##ord##kind##Hw},
+#define FMA_ENTRIES(Name, ord)  \
+  FMA_ENTRY(Name, ord, ps128) \
+  FMA_ENTRY(Name, ord, ps256) \
+  FMA_ENTRY(Name, ord, pd128) \
+  FMA_ENTRY(Name, ord, pd256)
+#define FMA_ENTRIES_ALL(Name, ord) \
+  FMA_ENTRIES(Name, ord)           \
+  FMA_ENTRY(Name, ord, ss)         \
+  FMA_ENTRY(Name, ord, sd)
+
+static const struct FmaPair {
+  const char *name;
+  vex_kernel_f portable, hw;
+} kFmaPairs[] = {
+    FMA_ORDERS(FMA_ENTRIES, Fmaddsub)     //
+    FMA_ORDERS(FMA_ENTRIES, Fmsubadd)     //
+    FMA_ORDERS(FMA_ENTRIES_ALL, Fmadd)    //
+    FMA_ORDERS(FMA_ENTRIES_ALL, Fmsub)    //
+    FMA_ORDERS(FMA_ENTRIES_ALL, Fnmadd)   //
+    FMA_ORDERS(FMA_ENTRIES_ALL, Fnmsub)   //
+};
+
+void VexFmadd213ssHw(u8 *, u8 *, u8 *, u64);
+
+static u64 FmaRand(void) {
+  static u64 x = 0x9e3779b97f4a7c15;
+  x ^= x << 13, x ^= x >> 7, x ^= x << 17;
+  return x;
+}
+
+// returns a random float or double bit pattern biased toward special
+// values like nans with payloads, signaling nans, infinities and zero
+static u64 FmaValue(int size) {
+  static const u32 kF[] = {0x7fc00000, 0xffc00000, 0x7f800001, 0xff812345,
+                           0x7fc54321, 0x7f800000, 0xff800000, 0x00000000,
+                           0x80000000, 0x00000001, 0x807fffff, 0x3f800000};
+  static const u64 kD[] = {
+      0x7ff8000000000000, 0xfff8000000000000, 0x7ff0000000000001,
+      0xfff0000000012345, 0x7ff8000000054321, 0x7ff0000000000000,
+      0xfff0000000000000, 0x0000000000000000, 0x8000000000000000,
+      0x0000000000000001, 0x800fffffffffffff, 0x3ff0000000000000};
+  u64 r = FmaRand();
+  if (r % 3 == 0) {
+    return size == 4 ? kF[(r >> 8) % ARRAYLEN(kF)]
+                     : kD[(r >> 8) % ARRAYLEN(kD)];
+  }
+  r = FmaRand();
+  // keep exponents near one, so products and sums don't all overflow
+  if (size == 4) {
+    return ((u32)r & 0x807fffff) | (u32)(124 + (r >> 40) % 8) << 23;
+  } else {
+    return (r & 0x800fffffffffffff) | (u64)(1020 + (r >> 60) % 8) << 52;
+  }
+}
+
+static void FillFma(u8 *lo, u8 *hi, int size) {
+  int i;
+  for (i = 0; i < 32; i += size) {
+    u8 *p = i < 16 ? lo + i : hi + i - 16;
+    if (size == 4) {
+      Write32(p, FmaValue(4));
+    } else {
+      Write64(p, FmaValue(8));
+    }
+  }
+}
+
+// returns true if 16 bytes of results are the same. if blink was built
+// without --enable-nanfix, then the portable kernels are only expected to
+// produce some nan where x86 does, rather than the exact same nan.
+static bool SameFmaResult(const u8 *a, const u8 *b, int size) {
+  int i;
+  u64 x, y;
+  for (i = 0; i < 16; i += size) {
+    x = size == 4 ? Read32(a + i) : Read64(a + i);
+    y = size == 4 ? Read32(b + i) : Read64(b + i);
+#ifdef DISABLE_NANFIX
+    if (size == 4 && (x & 0x7fffffff) > 0x7f800000 &&
+        (y & 0x7fffffff) > 0x7f800000) {
+      continue;
+    }
+    if (size == 8 && (x & 0x7fffffffffffffff) > 0x7ff0000000000000 &&
+        (y & 0x7fffffffffffffff) > 0x7ff0000000000000) {
+      continue;
+    }
+#endif
+    if (x != y) {
+      return false;
+    }
+  }
+  return true;
+}
+
+TEST(avxjit, fmaHw_matchesPortable) {
+  int i, j, size, frommem;
+  u8 buf[32], d1[2][32], d2[2][32];
+  if (GetFmadd213ssKernel() != VexFmadd213ssHw) {
+    return;  // host lacks fma
+  }
+  for (i = 0; i < ARRAYLEN(kFmaPairs); ++i) {
+    size = strstr(kFmaPairs[i].name, "ps") || strstr(kFmaPairs[i].name, "ss")
+               ? 4
+               : 8;
+    for (j = 0; j < 3000; ++j) {
+      frommem = j & 1;
+      FillFma(m->xmm[1], m->ymmh[1], size);
+      FillFma(m->xmm[2], m->ymmh[2], size);
+      FillFma(m->xmm[3], m->ymmh[3], size);
+      FillFma(buf, buf + 16, size);
+      memcpy(d1[0], m->xmm[1], 16);
+      memcpy(d1[1], m->ymmh[1], 16);
+      kFmaPairs[i].portable(frommem ? buf : m->xmm[3], m->xmm[2], m->xmm[1],
+                            frommem ? 16 : kHi);
+      memcpy(d2[0], m->xmm[1], 16);
+      memcpy(d2[1], m->ymmh[1], 16);
+      memcpy(m->xmm[1], d1[0], 16);
+      memcpy(m->ymmh[1], d1[1], 16);
+      kFmaPairs[i].hw(frommem ? buf : m->xmm[3], m->xmm[2], m->xmm[1],
+                      frommem ? 16 : kHi);
+      if (!SameFmaResult(d2[0], m->xmm[1], size) ||
+          !SameFmaResult(d2[1], m->ymmh[1], size)) {
+        fprintf(stderr, "%s mismatch (frommem=%d)\n", kFmaPairs[i].name,
+                frommem);
+        EXPECT_EQ(Read64(d2[0]), Read64(m->xmm[1]));
+        EXPECT_EQ(Read64(d2[0] + 8), Read64(m->xmm[1] + 8));
+        EXPECT_EQ(Read64(d2[1]), Read64(m->ymmh[1]));
+        EXPECT_EQ(Read64(d2[1] + 8), Read64(m->ymmh[1] + 8));
+        break;
+      }
+    }
+  }
 }
 #endif

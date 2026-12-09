@@ -19,9 +19,16 @@
 #include <math.h>
 #include <stddef.h>
 #include <string.h>
+#ifdef __x86_64__
+#include <immintrin.h>
+#endif
+#if defined(__aarch64__) && defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 #include "blink/avx.h"
 #include "blink/builtin.h"
 #include "blink/endian.h"
+#include "blink/intrin.h"
 #include "blink/jit.h"
 #include "blink/machine.h"
 #include "blink/modrm.h"
@@ -98,6 +105,22 @@ MICRO_OP_SAFE void StoreVec(u8 *lo, u8 *hi, struct Vec v, int n) {
   }
 }
 
+// unaligned 16-byte vector type for copying bytes, which compiles to a
+// single 16-byte load or store, e.g. movdqu on x86. that's important if
+// a load reads memory written by a recent store, since the cpu can only
+// forward data from a store that covers the whole load. older versions
+// of gcc would otherwise copy each 16 bytes using two 8-byte operations
+typedef long long Bytes16 __attribute__((__vector_size__(16), __aligned__(1),
+                                         __may_alias__));
+
+MICRO_OP_SAFE void Copy16(u8 *d, const u8 *s) {
+  *(Bytes16 *)d = *(const Bytes16 *)s;
+}
+
+MICRO_OP_SAFE void Zero16(u8 *d) {
+  *(Bytes16 *)d = (Bytes16){0, 0};
+}
+
 // loads n bytes of vector register r, where n is 4, 8, 16, or 32
 MICRO_OP_SAFE struct Vec LoadXmm(const u8 *r, int n) {
   return LoadVec(r, r + kYmmHi, n);
@@ -157,22 +180,25 @@ MICRO_OP_SAFE struct Vec PutVecD(struct Vec v, int i, double f) {
 
 // vmovaps, vmovups, vmovdqa, etc. load (vex.128)
 MICRO_OP void VexLoad128(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  StoreXmm(d, LoadRm(p, 0, 16), 16);
+  Copy16(d, p);
+  Zero16(d + kYmmHi);
 }
 
 // vmovaps, vmovups, vmovdqa, etc. load (vex.256)
 MICRO_OP void VexLoad256(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  StoreXmm(d, LoadRm(p, hi, 32), 32);
+  Copy16(d, p);
+  Copy16(d + kYmmHi, p + hi);
 }
 
 // vmovaps, vmovups, vmovdqa, etc. store to memory (vex.128)
 MICRO_OP void VexStore128(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  StoreVec(p, 0, LoadXmm(d, 16), 16);
+  Copy16(p, d);
 }
 
 // vmovaps, vmovups, vmovdqa, etc. store to memory (vex.256)
 MICRO_OP void VexStore256(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  StoreVec(p, p + 16, LoadXmm(d, 32), 32);
+  Copy16(p, d);
+  Copy16(p + 16, d + kYmmHi);
 }
 
 // vmovss load from memory
@@ -549,6 +575,148 @@ MICRO_OP void VexXor128(u8 *p, u8 *vv, u8 *d, u64 hi) {
 MICRO_OP void VexXor256(u8 *p, u8 *vv, u8 *d, u64 hi) {
   Logic(p, vv, d, hi, kVexXor, 32);
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// INTEGER ARITHMETIC
+
+// these kernels are only defined for hosts whose vector instructions we
+// know how to use. otherwise jit paths call OpVex() as a normal function
+
+#if X86_INTRINSICS
+#define HAVE_VEX_INTEGER 1
+
+typedef __m128i IntVec;
+
+MICRO_OP_SAFE IntVec LoadInt(const u8 *p) {
+  return _mm_loadu_si128((const __m128i *)p);
+}
+
+MICRO_OP_SAFE void StoreInt(u8 *p, IntVec x) {
+  _mm_storeu_si128((__m128i *)p, x);
+}
+
+MICRO_OP_SAFE IntVec IntPaddd(IntVec x, IntVec y) {
+  return _mm_add_epi32(x, y);
+}
+
+MICRO_OP_SAFE IntVec IntPmaddwd(IntVec x, IntVec y) {
+  return _mm_madd_epi16(x, y);
+}
+
+MICRO_OP_SAFE IntVec IntPmaddubsw(IntVec x, IntVec y) {
+  asm("pmaddubsw\t%1,%0" : "+x"(x) : "x"(y));
+  return x;
+}
+
+MICRO_OP_SAFE IntVec IntPshufb(IntVec x, IntVec y) {
+  asm("pshufb\t%1,%0" : "+x"(x) : "x"(y));
+  return x;
+}
+
+MICRO_OP_SAFE IntVec IntPsrlw(IntVec x, u64 c) {
+  return _mm_srl_epi16(x, _mm_cvtsi32_si128(c));
+}
+
+MICRO_OP_SAFE IntVec IntPsllw(IntVec x, u64 c) {
+  return _mm_sll_epi16(x, _mm_cvtsi32_si128(c));
+}
+
+#elif defined(__aarch64__) && defined(__ARM_NEON)
+#define HAVE_VEX_INTEGER 1
+
+typedef uint8x16_t IntVec;
+
+MICRO_OP_SAFE IntVec LoadInt(const u8 *p) {
+  return vld1q_u8(p);
+}
+
+MICRO_OP_SAFE void StoreInt(u8 *p, IntVec x) {
+  vst1q_u8(p, x);
+}
+
+MICRO_OP_SAFE IntVec IntPaddd(IntVec x, IntVec y) {
+  return vreinterpretq_u8_u32(
+      vaddq_u32(vreinterpretq_u32_u8(x), vreinterpretq_u32_u8(y)));
+}
+
+MICRO_OP_SAFE IntVec IntPmaddwd(IntVec x, IntVec y) {
+  int16x8_t a = vreinterpretq_s16_u8(x);
+  int16x8_t b = vreinterpretq_s16_u8(y);
+  return vreinterpretq_u8_s32(
+      vpaddq_s32(vmull_s16(vget_low_s16(a), vget_low_s16(b)),
+                 vmull_high_s16(a, b)));
+}
+
+// multiplies unsigned bytes of x with signed bytes of y, and then adds
+// adjacent products with signed saturation. the products always fit in
+// 16 bits, so it's only the addition which needs to saturate.
+MICRO_OP_SAFE IntVec IntPmaddubsw(IntVec x, IntVec y) {
+  uint16x8_t a = vreinterpretq_u16_u8(x);
+  int16x8_t b = vreinterpretq_s16_u8(y);
+  int16x8_t ae = vreinterpretq_s16_u16(vbicq_u16(a, vdupq_n_u16(0xff00)));
+  int16x8_t ao = vreinterpretq_s16_u16(vshrq_n_u16(a, 8));
+  int16x8_t be = vshrq_n_s16(vshlq_n_s16(b, 8), 8);
+  int16x8_t bo = vshrq_n_s16(b, 8);
+  return vreinterpretq_u8_s16(vqaddq_s16(vmulq_s16(ae, be), vmulq_s16(ao, bo)));
+}
+
+// arm yields zero if index is out of range, whereas x86 does so if its
+// sign bit is set, and otherwise it only considers the lowest four bits
+MICRO_OP_SAFE IntVec IntPshufb(IntVec x, IntVec y) {
+  return vqtbl1q_u8(x, vandq_u8(y, vdupq_n_u8(0x8f)));
+}
+
+// shift count must be in the range [0,16]
+MICRO_OP_SAFE IntVec IntPsrlw(IntVec x, u64 c) {
+  return vreinterpretq_u8_u16(
+      vshlq_u16(vreinterpretq_u16_u8(x), vdupq_n_s16(-(int)c)));
+}
+
+MICRO_OP_SAFE IntVec IntPsllw(IntVec x, u64 c) {
+  return vreinterpretq_u8_u16(
+      vshlq_u16(vreinterpretq_u16_u8(x), vdupq_n_s16(c)));
+}
+
+#endif
+
+#ifdef HAVE_VEX_INTEGER
+
+// memory is fully read before the destination register is changed, since
+// the instruction will be restarted if reading the second half faults
+#define DEFINE_VEX_INTEGER(Name)                                  \
+  MICRO_OP void Vex##Name##128(u8 *p, u8 *vv, u8 *d, u64 hi) {    \
+    StoreInt(d, Int##Name(LoadInt(vv), LoadInt(p)));              \
+    Zero16(d + kYmmHi);                                           \
+  }                                                               \
+  MICRO_OP void Vex##Name##256(u8 *p, u8 *vv, u8 *d, u64 hi) {    \
+    IntVec x = Int##Name(LoadInt(vv), LoadInt(p));                \
+    IntVec y = Int##Name(LoadInt(vv + kYmmHi), LoadInt(p + hi));  \
+    StoreInt(d, x);                                               \
+    StoreInt(d + kYmmHi, y);                                      \
+  }
+
+DEFINE_VEX_INTEGER(Paddd)
+DEFINE_VEX_INTEGER(Pmaddwd)
+DEFINE_VEX_INTEGER(Pmaddubsw)
+DEFINE_VEX_INTEGER(Pshufb)
+
+// shifts a register by an immediate value
+#define DEFINE_VEX_SHIFT(Name)                                     \
+  MICRO_OP void Vex##Name##128(u8 *p, u8 *vv, u8 *d, u64 count) {  \
+    StoreInt(d, Int##Name(LoadInt(p), count));                     \
+    Zero16(d + kYmmHi);                                            \
+  }                                                                \
+  MICRO_OP void Vex##Name##256(u8 *p, u8 *vv, u8 *d, u64 count) {  \
+    IntVec x = Int##Name(LoadInt(p), count);                       \
+    IntVec y = Int##Name(LoadInt(p + kYmmHi), count);              \
+    StoreInt(d, x);                                                \
+    StoreInt(d + kYmmHi, y);                                       \
+  }
+
+DEFINE_VEX_SHIFT(Psrlw)
+DEFINE_VEX_SHIFT(Psllw)
+
+#endif /* HAVE_VEX_INTEGER */
 
 ////////////////////////////////////////////////////////////////////////////////
 // CONVERSIONS
@@ -1152,369 +1320,110 @@ static const vex_kernel_f kFma[6][3][6] = {
 #ifdef __x86_64__
 // On x86-64 hosts, fma() and fmaf() are calls into the c library, which
 // means the kernels above can't be copied into jit paths. So we define
-// another set of kernels that's compiled for hosts which support FMA3,
-// where the compiler turns fma() into an inline vfmadd instruction, and
-// we use them if cpuid says the host supports them.
-#define FMA3_TARGET __attribute__((__target__("fma")))
+// another set of kernels, used if cpuid says the host supports FMA3,
+// which simply run the host's own vfmadd instruction.
+#define FMA3_TARGET __attribute__((__target__("avx,fma")))
 
-MICRO_OP FMA3_TARGET void VexFmaddsub132ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 132, 16, 4);
+// the host has the same instruction, so we run it with the same operand
+// order, which yields identical results, including which nan propagates
+MICRO_OP_SAFE FMA3_TARGET __m128 LoadX(const u8 *p) {
+  return _mm_loadu_ps((const float *)p);
 }
-MICRO_OP FMA3_TARGET void VexFmaddsub132ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 132, 32, 4);
+MICRO_OP_SAFE FMA3_TARGET void StoreX(u8 *d, __m128 x) {
+  _mm_storeu_ps((float *)d, x);
+  _mm_storeu_ps((float *)(d + kYmmHi), _mm_setzero_ps());
 }
-MICRO_OP FMA3_TARGET void VexFmaddsub132pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 132, 16, 8);
+MICRO_OP_SAFE FMA3_TARGET __m256 LoadY(const u8 *lo, const u8 *hi) {
+  return _mm256_insertf128_ps(_mm256_castps128_ps256(LoadX(lo)), LoadX(hi),
+                              1);
 }
-MICRO_OP FMA3_TARGET void VexFmaddsub132pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 132, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmaddsub132ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 132, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmaddsub132sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 132, 8, 8);
+MICRO_OP_SAFE FMA3_TARGET void StoreY(u8 *d, __m256 y) {
+  _mm_storeu_ps((float *)d, _mm256_castps256_ps128(y));
+  _mm_storeu_ps((float *)(d + kYmmHi), _mm256_extractf128_ps(y, 1));
 }
 
-MICRO_OP FMA3_TARGET void VexFmaddsub213ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 213, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmaddsub213ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 213, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmaddsub213pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 213, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmaddsub213pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 213, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmaddsub213ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 213, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmaddsub213sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 213, 8, 8);
-}
+#define DEFINE_FMA_HW_PACKED(Name, name, ord, ps)                       \
+  MICRO_OP FMA3_TARGET void Vex##Name##ord##ps##128Hw(u8 *p, u8 *vv,    \
+                                                      u8 *d, u64 hi) {  \
+    __m128 x = LoadX(d);                                                \
+    asm("v" #name #ord #ps "\t%2,%1,%0"                                 \
+        : "+x"(x)                                                       \
+        : "x"(LoadX(vv)), "x"(LoadX(p)));                               \
+    StoreX(d, x);                                                       \
+  }                                                                     \
+  MICRO_OP FMA3_TARGET void Vex##Name##ord##ps##256Hw(u8 *p, u8 *vv,    \
+                                                      u8 *d, u64 hi) {  \
+    __m256 y = LoadY(d, d + kYmmHi);                                    \
+    asm("v" #name #ord #ps "\t%2,%1,%0"                                 \
+        : "+x"(y)                                                       \
+        : "x"(LoadY(vv, vv + kYmmHi)), "x"(LoadY(p, p + hi)));          \
+    StoreY(d, y);                                                       \
+  }
 
-MICRO_OP FMA3_TARGET void VexFmaddsub231ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 231, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmaddsub231ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 231, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmaddsub231pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 231, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmaddsub231pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 231, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmaddsub231ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 231, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmaddsub231sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmaddsub, 231, 8, 8);
-}
+// scalar forms only read 4 or 8 bytes of memory, and leave the rest of
+// the low 128 bits of the destination unchanged, just like the host op
+#define DEFINE_FMA_HW_SCALAR(Name, name, ord)                         \
+  MICRO_OP FMA3_TARGET void Vex##Name##ord##ssHw(u8 *p, u8 *vv, u8 *d, \
+                                                 u64 hi) {            \
+    __m128 x = LoadX(d);                                              \
+    asm("v" #name #ord "ss\t%2,%1,%0"                                 \
+        : "+x"(x)                                                     \
+        : "x"(LoadX(vv)), "x"(_mm_load_ss((const float *)p)));        \
+    StoreX(d, x);                                                     \
+  }                                                                   \
+  MICRO_OP FMA3_TARGET void Vex##Name##ord##sdHw(u8 *p, u8 *vv, u8 *d, \
+                                                 u64 hi) {            \
+    __m128 x = LoadX(d);                                              \
+    asm("v" #name #ord "sd\t%2,%1,%0"                                 \
+        : "+x"(x)                                                     \
+        : "x"(LoadX(vv)),                                             \
+          "x"(_mm_castpd_ps(_mm_load_sd((const double *)p))));        \
+    StoreX(d, x);                                                     \
+  }
 
-MICRO_OP FMA3_TARGET void VexFmsubadd132ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 132, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd132ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 132, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd132pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 132, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd132pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 132, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd132ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 132, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd132sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 132, 8, 8);
-}
+#define DEFINE_FMA_HW(Name, name, ord)        \
+  DEFINE_FMA_HW_PACKED(Name, name, ord, ps) \
+  DEFINE_FMA_HW_PACKED(Name, name, ord, pd)
 
-MICRO_OP FMA3_TARGET void VexFmsubadd213ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 213, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd213ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 213, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd213pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 213, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd213pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 213, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd213ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 213, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd213sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 213, 8, 8);
-}
+#define DEFINE_FMA_HW_ALL(Name, name, ord) \
+  DEFINE_FMA_HW(Name, name, ord)           \
+  DEFINE_FMA_HW_SCALAR(Name, name, ord)
 
-MICRO_OP FMA3_TARGET void VexFmsubadd231ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 231, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd231ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 231, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd231pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 231, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd231pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 231, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd231ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 231, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsubadd231sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsubadd, 231, 8, 8);
-}
-
-MICRO_OP FMA3_TARGET void VexFmadd132ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 132, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmadd132ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 132, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmadd132pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 132, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmadd132pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 132, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmadd132ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 132, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmadd132sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 132, 8, 8);
-}
-
-MICRO_OP FMA3_TARGET void VexFmadd213ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 213, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmadd213ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 213, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmadd213pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 213, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmadd213pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 213, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmadd213ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 213, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmadd213sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 213, 8, 8);
-}
-
-MICRO_OP FMA3_TARGET void VexFmadd231ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 231, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmadd231ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 231, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmadd231pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 231, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmadd231pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 231, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmadd231ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 231, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmadd231sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmadd, 231, 8, 8);
-}
-
-MICRO_OP FMA3_TARGET void VexFmsub132ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 132, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsub132ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 132, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsub132pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 132, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmsub132pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 132, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmsub132ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 132, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsub132sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 132, 8, 8);
-}
-
-MICRO_OP FMA3_TARGET void VexFmsub213ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 213, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsub213ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 213, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsub213pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 213, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmsub213pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 213, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmsub213ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 213, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsub213sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 213, 8, 8);
-}
-
-MICRO_OP FMA3_TARGET void VexFmsub231ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 231, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsub231ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 231, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsub231pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 231, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmsub231pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 231, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFmsub231ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 231, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFmsub231sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFmsub, 231, 8, 8);
-}
-
-MICRO_OP FMA3_TARGET void VexFnmadd132ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 132, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd132ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 132, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd132pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 132, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd132pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 132, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd132ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 132, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd132sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 132, 8, 8);
-}
-
-MICRO_OP FMA3_TARGET void VexFnmadd213ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 213, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd213ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 213, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd213pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 213, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd213pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 213, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd213ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 213, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd213sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 213, 8, 8);
-}
-
-MICRO_OP FMA3_TARGET void VexFnmadd231ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 231, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd231ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 231, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd231pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 231, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd231pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 231, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd231ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 231, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmadd231sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmadd, 231, 8, 8);
-}
-
-MICRO_OP FMA3_TARGET void VexFnmsub132ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 132, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub132ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 132, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub132pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 132, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub132pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 132, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub132ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 132, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub132sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 132, 8, 8);
-}
-
-MICRO_OP FMA3_TARGET void VexFnmsub213ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 213, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub213ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 213, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub213pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 213, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub213pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 213, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub213ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 213, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub213sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 213, 8, 8);
-}
-
-MICRO_OP FMA3_TARGET void VexFnmsub231ps128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 231, 16, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub231ps256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 231, 32, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub231pd128Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 231, 16, 8);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub231pd256Hw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 231, 32, 8);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub231ssHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 231, 4, 4);
-}
-MICRO_OP FMA3_TARGET void VexFnmsub231sdHw(u8 *p, u8 *vv, u8 *d, u64 hi) {
-  Fma(p, vv, d, hi, kFnmsub, 231, 8, 8);
-}
+DEFINE_FMA_HW(Fmaddsub, fmaddsub, 132)
+DEFINE_FMA_HW(Fmaddsub, fmaddsub, 213)
+DEFINE_FMA_HW(Fmaddsub, fmaddsub, 231)
+DEFINE_FMA_HW(Fmsubadd, fmsubadd, 132)
+DEFINE_FMA_HW(Fmsubadd, fmsubadd, 213)
+DEFINE_FMA_HW(Fmsubadd, fmsubadd, 231)
+DEFINE_FMA_HW_ALL(Fmadd, fmadd, 132)
+DEFINE_FMA_HW_ALL(Fmadd, fmadd, 213)
+DEFINE_FMA_HW_ALL(Fmadd, fmadd, 231)
+DEFINE_FMA_HW_ALL(Fmsub, fmsub, 132)
+DEFINE_FMA_HW_ALL(Fmsub, fmsub, 213)
+DEFINE_FMA_HW_ALL(Fmsub, fmsub, 231)
+DEFINE_FMA_HW_ALL(Fnmadd, fnmadd, 132)
+DEFINE_FMA_HW_ALL(Fnmadd, fnmadd, 213)
+DEFINE_FMA_HW_ALL(Fnmadd, fnmadd, 231)
+DEFINE_FMA_HW_ALL(Fnmsub, fnmsub, 132)
+DEFINE_FMA_HW_ALL(Fnmsub, fnmsub, 213)
+DEFINE_FMA_HW_ALL(Fnmsub, fnmsub, 231)
 
 static const vex_kernel_f kFmaHw[6][3][6] = {
     {
         {VexFmaddsub132ps128Hw, VexFmaddsub132ps256Hw, VexFmaddsub132pd128Hw,
-         VexFmaddsub132pd256Hw, VexFmaddsub132ssHw, VexFmaddsub132sdHw},
+         VexFmaddsub132pd256Hw, VexFmaddsub132ss, VexFmaddsub132sd},
         {VexFmaddsub213ps128Hw, VexFmaddsub213ps256Hw, VexFmaddsub213pd128Hw,
-         VexFmaddsub213pd256Hw, VexFmaddsub213ssHw, VexFmaddsub213sdHw},
+         VexFmaddsub213pd256Hw, VexFmaddsub213ss, VexFmaddsub213sd},
         {VexFmaddsub231ps128Hw, VexFmaddsub231ps256Hw, VexFmaddsub231pd128Hw,
-         VexFmaddsub231pd256Hw, VexFmaddsub231ssHw, VexFmaddsub231sdHw},
+         VexFmaddsub231pd256Hw, VexFmaddsub231ss, VexFmaddsub231sd},
     },
     {
         {VexFmsubadd132ps128Hw, VexFmsubadd132ps256Hw, VexFmsubadd132pd128Hw,
-         VexFmsubadd132pd256Hw, VexFmsubadd132ssHw, VexFmsubadd132sdHw},
+         VexFmsubadd132pd256Hw, VexFmsubadd132ss, VexFmsubadd132sd},
         {VexFmsubadd213ps128Hw, VexFmsubadd213ps256Hw, VexFmsubadd213pd128Hw,
-         VexFmsubadd213pd256Hw, VexFmsubadd213ssHw, VexFmsubadd213sdHw},
+         VexFmsubadd213pd256Hw, VexFmsubadd213ss, VexFmsubadd213sd},
         {VexFmsubadd231ps128Hw, VexFmsubadd231ps256Hw, VexFmsubadd231pd128Hw,
-         VexFmsubadd231pd256Hw, VexFmsubadd231ssHw, VexFmsubadd231sdHw},
+         VexFmsubadd231pd256Hw, VexFmsubadd231ss, VexFmsubadd231sd},
     },
     {
         {VexFmadd132ps128Hw, VexFmadd132ps256Hw, VexFmadd132pd128Hw,
@@ -1621,6 +1530,7 @@ u64 GetVexHi(u64 rde) {
 enum {
   kVexMachineOnly = 1,  // kernel only takes machine argument
   kVexVvvv = 2,         // kernel reads the VEX.vvvv register
+  kVexShift = 4,        // kernel shifts rm by uimm0 and stores to VEX.vvvv
 };
 
 // picks between the vex.128 and vex.256 kernel
@@ -1731,6 +1641,38 @@ static void *GetVexKernel(u64 rde, u64 uimm0, int *flags) {
         k = PickWidth(y, VexXor128, VexXor256);
       *flags = kVexVvvv;
       break;
+#ifdef HAVE_VEX_INTEGER
+    case 0x171:  // vpsrlw, vpsllw by immediate
+      if (Osz(rde) && !mem) {
+        if (ModrmReg(rde) == 2) {
+          k = PickWidth(y, VexPsrlw128, VexPsrlw256);
+        } else if (ModrmReg(rde) == 6) {
+          k = PickWidth(y, VexPsllw128, VexPsllw256);
+        }
+      }
+      *flags = kVexShift;
+      break;
+    case 0x200:  // vpshufb
+      if (Osz(rde))
+        k = PickWidth(y, VexPshufb128, VexPshufb256);
+      *flags = kVexVvvv;
+      break;
+    case 0x1F5:  // vpmaddwd
+      if (Osz(rde))
+        k = PickWidth(y, VexPmaddwd128, VexPmaddwd256);
+      *flags = kVexVvvv;
+      break;
+    case 0x1FE:  // vpaddd
+      if (Osz(rde))
+        k = PickWidth(y, VexPaddd128, VexPaddd256);
+      *flags = kVexVvvv;
+      break;
+    case 0x204:  // vpmaddubsw
+      if (Osz(rde))
+        k = PickWidth(y, VexPmaddubsw128, VexPmaddubsw256);
+      *flags = kVexVvvv;
+      break;
+#endif
     case 0x158:
       k = PickArith(rde, kVexAdd);
       *flags = kVexVvvv;
@@ -1936,6 +1878,12 @@ bool JitVex(P) {
     return false;
   if (flags & kVexMachineOnly) {
     Jitter(A, "q");  // arg0 = machine
+  } else if (flags & kVexShift) {
+    Jitter(A,
+           "X0P"   // arg0 = GetXmmPointer(RexbRm)
+           "X2V"   // arg2 = GetXmmPointer(Vreg)
+           "a3i",  // arg3 = shift count
+           uimm0 < 16 ? uimm0 : (u64)16);
   } else {
     // each register pointer is computed by a single instruction, which
     // writes directly to the argument register of the kernel function

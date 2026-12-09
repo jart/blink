@@ -810,6 +810,7 @@ void AddIp(struct Machine *, long);
 void BeginCod(struct Machine *, i64);
 void AdvanceIp(struct Machine *, long);
 void SkewIp(struct Machine *, long, long);
+void SetIp(struct Machine *, long, u64);
 
 void Op2f01(P);
 void OpTest(P);
