@@ -46,6 +46,7 @@ int FlushJit(struct Jit *jit) {
         break;
       if (!dll_is_empty(jb->staged)) {
         dll_remove(&jit->blocks, e);
+        jb->isowned = true;
         UNLOCK(&jit->lock);
         js = JITSTAGE_CONTAINER(dll_last(jb->staged));
         jb->start = ROUNDUP(js->index, FLAG_pagesize);

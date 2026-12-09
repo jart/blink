@@ -52,19 +52,20 @@ extern int64_t g_skew;
 #define kStackSize (8 * 1024 * 1024)   // size of stack for user mode
 #define kNullSize  (2 * 1024 * 1024)   // minimum user mode image address
 
-#define kMinBlinkFd   123  // fds owned by the vm start here
-#define kPollingMs    50   // busy loop for futex(), poll(), etc.
-#define kBusCount     256  // # load balanced semaphores in virtual bus
-#define kBusRegion    128  // 16 is sufficient for 8-byte loads/stores
-#define kFutexMax     100
-#define kRedzoneSize  128
-#define kSmcQueueSize 32
-#define kMaxMapSize   (UINT64_C(8) * 1024 * 1024 * 1024)
-#define kMaxResident  (UINT64_C(8) * 1024 * 1024 * 1024)
-#define kMaxVirtual   (kMaxResident * 8)
-#define kMaxAncillary 1000
-#define kMaxShebang   512
-#define kMaxSigDepth  8
+#define kMinBlinkFd    123   // fds owned by the vm start here
+#define kPollingMs     50    // busy loop for futex(), poll(), etc.
+#define kKillTimeoutMs 2000  // time threads get to exit before SIGKILL
+#define kBusCount      256   // # load balanced semaphores in virtual bus
+#define kBusRegion     128   // 16 is sufficient for 8-byte loads/stores
+#define kFutexMax      100
+#define kRedzoneSize   128
+#define kSmcQueueSize  32
+#define kMaxMapSize    (UINT64_C(8) * 1024 * 1024 * 1024)
+#define kMaxResident   (UINT64_C(8) * 1024 * 1024 * 1024)
+#define kMaxVirtual    (kMaxResident * 8)
+#define kMaxAncillary  1000
+#define kMaxShebang    512
+#define kMaxSigDepth   8
 
 #define kStraceArgMax 256
 #define kStraceBufMax 32

@@ -187,6 +187,7 @@ struct JitBlock {
   long lastaction;
   bool wasretired;
   bool isprotected;
+  bool isowned;  // a thread is currently generating code in this block
   unsigned pagegen;
   struct Dll elem;
   struct Dll aged;

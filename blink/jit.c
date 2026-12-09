@@ -129,7 +129,8 @@ static struct JitGlobals {
   pthread_mutex_t_ lock;
   _Atomic(long) prot;
   int freecount;
-  bool carved;  // g_code has been divided into JitBlocks
+  bool carved;     // g_code has been divided into JitBlocks
+  bool jitmapped;  // all of g_code was remapped using MAP_JIT
   struct Dll *freeblocks;
 } g_jit = {
     PTHREAD_MUTEX_INITIALIZER_,
@@ -702,6 +703,7 @@ static void ReleaseJitBlock(struct JitBlock *jb) {
   jb->committed = 0;
   jb->wasretired = false;
   jb->isprotected = false;
+  jb->isowned = false;
   dll_init(&jb->aged);
   LOCK(&g_jit.lock);
   dll_make_first(&g_jit.freeblocks, &jb->elem);
@@ -716,6 +718,7 @@ static void ReleaseJitBlock(struct JitBlock *jb) {
 static void RetireJitBlock(struct Jit *jit, struct JitBlock *jb) {
   JIT_LOGF("retiring jit block %p", jb);
   unassert(!jb->isprotected);
+  unassert(!jb->isowned);
   unassert(dll_is_empty(jb->jumps));
   unassert(dll_is_empty(jb->staged));
   STATISTIC(++jit_blocks_retired);
@@ -754,6 +757,36 @@ static void UnlockJit(struct Jit *jit) {
     UNLOCK(&jit->lock);
   }
 }
+
+#ifdef MAP_JIT
+// Apple M1 only permits RWX memory if we use MAP_JIT, which Apple has
+// chosen to make incompatible with MAP_FIXED. so we have to munmap() a
+// region of g_code and then ask mmap() to put it back at the same spot.
+// doing that per block, while other threads are running, is a race. if
+// any other thread maps memory in the meantime, then it can steal that
+// hole, so we remap all of g_code at once, before threads are created.
+// @assume g_jit.lock
+static void MapJitMemory(void) {
+  void *got;
+  uintptr_t a, b;
+  a = ROUNDUP((uintptr_t)g_code, FLAG_pagesize);
+  b = ROUNDDOWN((uintptr_t)g_code + kJitMemorySize, FLAG_pagesize);
+  if (Munmap((void *)a, b - a)) {
+    LOGF("failed to munmap() jit memory: %s", DescribeHostErrno(errno));
+    return;
+  }
+  got = Mmap((void *)a, b - a, PROT_READ | PROT_WRITE | PROT_EXEC,
+             MAP_JIT | MAP_PRIVATE | MAP_ANONYMOUS_, -1, 0, "jit");
+  if (got == (void *)a) {
+    g_jit.jitmapped = true;
+  } else if (got == MAP_FAILED) {
+    LOGF("failed to mmap() jit memory: %s", DescribeHostErrno(errno));
+  } else {
+    LOGF("jit memory mmap(%p) returned unexpected address %p", (void *)a, got);
+    Munmap(got, b - a);
+  }
+}
+#endif
 
 /**
  * Initializes memory object for Just-In-Time (JIT) threader.
@@ -794,6 +827,9 @@ int InitJit(struct Jit *jit, uintptr_t opt_staging_function) {
   // up overwriting jit code that's still live, causing random crashes.
   LOCK(&g_jit.lock);
   if (!g_jit.carved) {
+#ifdef MAP_JIT
+    MapJitMemory();
+#endif
     for (brk = 0; (jb = InitJitBlock(jit, &brk));) {
       dll_make_last(&g_jit.freeblocks, &jb->elem);
       ++g_jit.freecount;
@@ -1310,7 +1346,9 @@ static void ForceJitBlocksToRetire(struct Jit *jit) {
   for (e = dll_first(jit->agedblocks); e; e = e2) {
     e2 = dll_next(jit->agedblocks, e);
     jb = AGEDBLOCK_CONTAINER(e);
-    if (!jb->isprotected) {
+    // blocks owned by other threads mid-path must not be retired, since
+    // they're still writing code into them, and they aren't in blocks
+    if (!jb->isprotected && !jb->isowned) {
       JIT_LOGF("forcing jit block %p to retire", jb);
       RetireJitBlock(jit, jb);
     }
@@ -1330,14 +1368,14 @@ static void ForceJitBlocksToRetire(struct Jit *jit) {
   EndUpdate(&jit->pagegen, pgen);
 }
 
-static bool CheckMmapResult(void *want, void *got) {
+static bool CheckMmapResult(void *want, void *got, size_t size) {
   if (got == MAP_FAILED) {
     LOGF("failed to mmap() jit block: %s", DescribeHostErrno(errno));
     return false;
   }
   if (got != want) {
-    LOGF("jit block mmap(%p) returned unexpected address %p: %s", want, got,
-         DescribeHostErrno(errno));
+    LOGF("jit block mmap(%p) returned unexpected address %p", want, got);
+    Munmap(got, size);
     return false;
   }
   return true;
@@ -1345,15 +1383,18 @@ static bool CheckMmapResult(void *want, void *got) {
 
 static bool PrepareJitMemory(void *addr, size_t size) {
 #ifdef MAP_JIT
-  // Apple M1 only permits RWX memory if we use MAP_JIT, which Apple has
-  // chosen to make incompatible with MAP_FIXED.
+  // see MapJitMemory()
+  if (g_jit.jitmapped)
+    return true;
   if (Munmap(addr, size)) {
     LOGF("failed to munmap() jit block: %s", DescribeHostErrno(errno));
     return false;
   }
   return CheckMmapResult(
-      addr, Mmap(addr, size, PROT_READ | PROT_WRITE | PROT_EXEC,
-                 MAP_JIT | MAP_PRIVATE | MAP_ANONYMOUS_, -1, 0, "jit"));
+      addr,
+      Mmap(addr, size, PROT_READ | PROT_WRITE | PROT_EXEC,
+           MAP_JIT | MAP_PRIVATE | MAP_ANONYMOUS_, -1, 0, "jit"),
+      size);
 #else
   int prot;
   prot = atomic_load_explicit(&g_jit.prot, memory_order_relaxed);
@@ -1371,8 +1412,10 @@ static bool PrepareJitMemory(void *addr, size_t size) {
   prot &= ~PROT_EXEC;
   atomic_store_explicit(&g_jit.prot, prot, memory_order_relaxed);
   return CheckMmapResult(
-      addr, Mmap(addr, size, prot, MAP_PRIVATE | MAP_ANONYMOUS_ | MAP_FIXED, -1,
-                 0, "jit"));
+      addr,
+      Mmap(addr, size, prot, MAP_PRIVATE | MAP_ANONYMOUS_ | MAP_FIXED, -1, 0,
+           "jit"),
+      size);
 #endif
 }
 
@@ -1413,6 +1456,8 @@ struct JitBlock *StartJit(struct Jit *jit, i64 opt_virt) {
       }
     }
     if (jb) {
+      unassert(!jb->isowned);
+      jb->isowned = true;
       dll_make_first(&jb->freejumps, jit->freejumps);
       jit->freejumps = 0;
     }
@@ -1605,6 +1650,7 @@ int CommitJit_(struct Jit *jit, struct JitBlock *jb) {
 void ReinsertJitBlock_(struct Jit *jit, struct JitBlock *jb) {
   unassert(jb->start == jb->index);
   unassert(dll_is_empty(jb->jumps));
+  jb->isowned = false;
   if (jb->index < kJitBlockSize) {
     // there's still memory remaining; reinsert for immediate reuse.
     dll_make_first(&jit->blocks, &jb->elem);

@@ -315,18 +315,23 @@ bool IsOrphan(struct Machine *m) {
 
 void KillOtherThreads(struct System *s) {
 #ifdef HAVE_THREADS
-  int r, t;
+  int r;
   struct Dll *e;
   struct Machine *m;
-  struct timespec deadline;
+  struct timespec deadline, giveup;
   if (atomic_exchange(&s->killer, true)) {
     FreeMachine(g_machine);
     pthread_exit(EXIT_SUCCESS);
   }
+  // threads get kKillTimeoutMs to exit gracefully. this must be measured
+  // in time rather than iterations, since each thread that exits signals
+  // machines_cond, which wakes us up early. note that sending SIGKILL to
+  // a thread will actually terminate the whole process
+  giveup = AddTime(GetTime(), FromMilliseconds(kKillTimeoutMs));
 StartOver:
   unassert(s == g_machine->system);
   unassert(!dll_is_empty(s->machines));
-  for (t = 0; !IsOrphan(g_machine); ++t) {
+  while (!IsOrphan(g_machine)) {
     LOCK(&s->machines_lock);
     for (e = dll_first(s->machines); e; e = dll_next(s->machines, e)) {
       if ((m = MACHINE_CONTAINER(e)) != g_machine) {
@@ -336,10 +341,10 @@ StartOver:
         atomic_store_explicit(&m->attention, true, memory_order_release);
         if (!m->hasthread) {
           // thread hasn't been created yet; it'll see m->killed
-        } else if (t < 10) {
+        } else if (CompareTime(GetTime(), giveup) < 0) {
           pthread_kill(m->thread, SIGSYS);
         } else {
-          LOGF("kill9'd thread after 10 tries");
+          LOGF("kill9'd thread after %d ms", kKillTimeoutMs);
           pthread_kill(m->thread, SIGKILL);
           dll_remove(&s->machines, e);
           UNLOCK(&s->machines_lock);
