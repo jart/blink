@@ -125,7 +125,7 @@ jobs:
         with:
           usesh: true
           mem: 4096
-          prepare: pkg_add gmake curl
+          prepare: pkg_add gmake curl xz
           run: |
             ./configure || { cat config.log; exit 1; }
             gmake -j$(sysctl -n hw.ncpu) check o//test/blink
@@ -136,7 +136,7 @@ jobs:
         with:
           usesh: true
           mem: 4096
-          prepare: /usr/sbin/pkg_add gmake curl
+          prepare: /usr/sbin/pkg_add gmake curl xz
           run: |
             ./configure || { cat config.log; exit 1; }
             gmake -j$(sysctl -n hw.ncpu) check o//test/blink
