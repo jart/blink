@@ -1121,10 +1121,14 @@ static bool SetJitHookUnlocked(struct Jit *jit, u64 virt, int cas,
   oldfunc = atomic_load_explicit(funcs + spot, memory_order_relaxed);
   if (jit->staging) {
     if (func == jit->staging) {
-      STATISTIC(++jit_hooks_staged);
-      if (key && oldfunc != jit->staging) {
-        STATISTIC(++jit_hooks_deleted);
+      if (key && oldfunc) {
+        // staging only happens when there's no hook. if there's one now
+        // then some other thread already installed or staged a path at
+        // this address. we mustn't overwrite it, since that would cause
+        // threads to endlessly destroy each other's work.
+        return false;
       }
+      STATISTIC(++jit_hooks_staged);
     } else {
       if (key && cas && oldfunc != cas) {
         // if staging is enabled and the hook isn't the staging address,
@@ -1471,7 +1475,14 @@ struct JitBlock *StartJit(struct Jit *jit, i64 opt_virt) {
     unassert(jb->start == jb->index);
     jb->pagegen = atomic_load_explicit(&jit->pagegen, memory_order_acquire);
     if (jb->virt && jit->staging) {
-      unassert(SetJitHook(jit, jb->virt, 0, DecodeJitFunc(jit->staging)));
+      if (!SetJitHook(jit, jb->virt, 0, DecodeJitFunc(jit->staging))) {
+        // another thread beat us to creating a path at this address
+        JIT_LOGF("lost race to create path at %#" PRIx64, jb->virt);
+        LockJit(jit);
+        ReinsertJitBlock_(jit, jb);
+        UnlockJit(jit);
+        return 0;
+      }
     } else {
       JIT_LOGF("marking jit block %p as protected due to manual mode", jb);
       jb->isprotected = true;
@@ -1575,9 +1586,11 @@ static bool UpdateJitHook(struct Jit *jit, struct JitBlock *jb, u64 virt,
   }
 }
 
+// removes the staging hook for a path we're abandoning, but only if it
+// hasn't changed, since we mustn't delete the work of another thread
 static void AbandonJitHook(struct Jit *jit, u64 virt) {
   if (virt && jit->staging) {
-    SetJitHook(jit, virt, 0, 0);
+    SetJitHook(jit, virt, jit->staging, 0);
   }
 }
 

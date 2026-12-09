@@ -23,7 +23,7 @@
 #define COSTLY_STATISTIC(x) (void)0
 #endif
 
-#define AVERAGE(S, x) S.a += ((x) - S.a) / ++S.i
+#define AVERAGE(S, x) UpdateAverage(&S, x)
 
 #ifndef NDEBUG
 #ifdef __GNUC__
@@ -51,6 +51,8 @@ struct Average {
   double a;
   long i;
 };
+
+void UpdateAverage(struct Average *, double);
 
 extern bool FLAG_statistics;
 

@@ -835,6 +835,8 @@ static int DetermineHostProtection(int prot) {
   return sysprot;
 }
 
+static bool IsAnyAccessible(struct System *, i64, i64);
+
 i64 ReserveVirtual(struct System *s, i64 virt, i64 size, u64 flags, int fd,
                    i64 offset, bool shared, bool fixedmap) {
   u8 *mi;
@@ -883,6 +885,19 @@ i64 ReserveVirtual(struct System *s, i64 virt, i64 size, u64 flags, int fd,
     }
     if (offset & (pagesize - 1)) {
       return FailDueToHostAlignment(offset, pagesize, "file offset");
+    }
+    // the host kernel rounds the size up to its page size, which may be
+    // larger than 4096, e.g. 16kb on apple silicon. if that'd overwrite
+    // guest pages that might hold data, then we must refuse. for example
+    // musl mallocng puts a guard page at the start of the heap, but it'll
+    // tolerate failure, whereas clobbering makes the next write SIGBUS.
+    // it's fine to clobber PROT_NONE pages, e.g. qemu's reserved memory
+    if (virt && (size & (pagesize - 1)) &&
+        IsAnyAccessible(s, virt + size, ROUNDUP(size, pagesize) - size)) {
+      LOGF("mmap(%#" PRIx64 ", %#" PRIx64 ") would clobber neighboring "
+           "pages, since host page size is %ld",
+           virt, size, pagesize);
+      return enomem();
     }
   }
 
@@ -1193,6 +1208,29 @@ bool IsFullyMapped(struct System *s, i64 virt, i64 size) {
       }
     }
   }
+}
+
+// returns true if any page in interval is accessible to the guest, i.e.
+// is mapped without PROT_NONE, which means it might hold data
+static bool IsAnyAccessible(struct System *s, i64 virt, i64 size) {
+  u8 *mi;
+  i64 end;
+  u64 i, pt;
+  for (end = virt + size; virt < end; virt += (u64)1 << i) {
+    for (pt = s->cr3, i = 39;; i -= 9) {
+      mi = GetPageAddress(s, pt, i == 39) + ((virt >> i) & 511) * 8;
+      pt = LoadPte(mi);
+      if (!(pt & PAGE_V)) {
+        break;
+      } else if (i == 12) {
+        if (pt & PAGE_U) {
+          return true;
+        }
+        break;
+      }
+    }
+  }
+  return false;
 }
 
 bool IsFullyUnmapped(struct System *s, i64 virt, i64 size) {
