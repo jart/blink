@@ -122,7 +122,15 @@ ssize_t GetRandom(void *p, size_t n, int flags) {
 #elif defined(HAVE_RTLGENRANDOM)
   return SystemFunction036(p, n) ? n : -1;
 #elif defined(HAVE_GETENTROPY) || defined(HAVE_SYS_GETENTROPY)
-  return !getentropy((char *)p, MIN(256, n)) ? n : -1;
+  size_t i;
+  for (i = 0; i < n; i += 256) {
+    if (getentropy((char *)p + i, MIN(256, n - i))) {
+      if (i > 0)
+        return i;
+      return -1;
+    }
+  }
+  return n;
 #elif defined(HAVE_KERN_ARND)
   return GetKernArnd((char *)p, n);
 #elif defined(HAVE_DEV_URANDOM)
