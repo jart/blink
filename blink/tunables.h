@@ -49,6 +49,7 @@ extern int64_t g_skew;
 #define kStackTop      0x500000000000
 
 #define kRealSize  (16 * 1024 * 1024)  // size of ram for real mode
+#define kMaxGrowDown  (8 * 1024 * 1024)
 #define kStackSize (8 * 1024 * 1024)   // size of stack for user mode
 #define kNullSize  (2 * 1024 * 1024)   // minimum user mode image address
 

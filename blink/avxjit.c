@@ -110,8 +110,8 @@ MICRO_OP_SAFE void StoreVec(u8 *lo, u8 *hi, struct Vec v, int n) {
 // a load reads memory written by a recent store, since the cpu can only
 // forward data from a store that covers the whole load. older versions
 // of gcc would otherwise copy each 16 bytes using two 8-byte operations
-typedef long long Bytes16 __attribute__((__vector_size__(16), __aligned__(1),
-                                         __may_alias__));
+typedef long long Bytes16
+    __attribute__((__vector_size__(16), __aligned__(1), __may_alias__));
 
 MICRO_OP_SAFE void Copy16(u8 *d, const u8 *s) {
   *(Bytes16 *)d = *(const Bytes16 *)s;
@@ -642,9 +642,8 @@ MICRO_OP_SAFE IntVec IntPaddd(IntVec x, IntVec y) {
 MICRO_OP_SAFE IntVec IntPmaddwd(IntVec x, IntVec y) {
   int16x8_t a = vreinterpretq_s16_u8(x);
   int16x8_t b = vreinterpretq_s16_u8(y);
-  return vreinterpretq_u8_s32(
-      vpaddq_s32(vmull_s16(vget_low_s16(a), vget_low_s16(b)),
-                 vmull_high_s16(a, b)));
+  return vreinterpretq_u8_s32(vpaddq_s32(
+      vmull_s16(vget_low_s16(a), vget_low_s16(b)), vmull_high_s16(a, b)));
 }
 
 // multiplies unsigned bytes of x with signed bytes of y, and then adds
@@ -684,11 +683,11 @@ MICRO_OP_SAFE IntVec IntPsllw(IntVec x, u64 c) {
 // memory is fully read before the destination register is changed, since
 // the instruction will be restarted if reading the second half faults
 #define DEFINE_VEX_INTEGER(Name)                                  \
-  MICRO_OP void Vex##Name##128(u8 *p, u8 *vv, u8 *d, u64 hi) {    \
+  MICRO_OP void Vex##Name##128(u8 * p, u8 * vv, u8 * d, u64 hi) { \
     StoreInt(d, Int##Name(LoadInt(vv), LoadInt(p)));              \
     Zero16(d + kYmmHi);                                           \
   }                                                               \
-  MICRO_OP void Vex##Name##256(u8 *p, u8 *vv, u8 *d, u64 hi) {    \
+  MICRO_OP void Vex##Name##256(u8 * p, u8 * vv, u8 * d, u64 hi) { \
     IntVec x = Int##Name(LoadInt(vv), LoadInt(p));                \
     IntVec y = Int##Name(LoadInt(vv + kYmmHi), LoadInt(p + hi));  \
     StoreInt(d, x);                                               \
@@ -701,16 +700,16 @@ DEFINE_VEX_INTEGER(Pmaddubsw)
 DEFINE_VEX_INTEGER(Pshufb)
 
 // shifts a register by an immediate value
-#define DEFINE_VEX_SHIFT(Name)                                     \
-  MICRO_OP void Vex##Name##128(u8 *p, u8 *vv, u8 *d, u64 count) {  \
-    StoreInt(d, Int##Name(LoadInt(p), count));                     \
-    Zero16(d + kYmmHi);                                            \
-  }                                                                \
-  MICRO_OP void Vex##Name##256(u8 *p, u8 *vv, u8 *d, u64 count) {  \
-    IntVec x = Int##Name(LoadInt(p), count);                       \
-    IntVec y = Int##Name(LoadInt(p + kYmmHi), count);              \
-    StoreInt(d, x);                                                \
-    StoreInt(d + kYmmHi, y);                                       \
+#define DEFINE_VEX_SHIFT(Name)                                       \
+  MICRO_OP void Vex##Name##128(u8 * p, u8 * vv, u8 * d, u64 count) { \
+    StoreInt(d, Int##Name(LoadInt(p), count));                       \
+    Zero16(d + kYmmHi);                                              \
+  }                                                                  \
+  MICRO_OP void Vex##Name##256(u8 * p, u8 * vv, u8 * d, u64 count) { \
+    IntVec x = Int##Name(LoadInt(p), count);                         \
+    IntVec y = Int##Name(LoadInt(p + kYmmHi), count);                \
+    StoreInt(d, x);                                                  \
+    StoreInt(d + kYmmHi, y);                                         \
   }
 
 DEFINE_VEX_SHIFT(Psrlw)
@@ -1334,54 +1333,52 @@ MICRO_OP_SAFE FMA3_TARGET void StoreX(u8 *d, __m128 x) {
   _mm_storeu_ps((float *)(d + kYmmHi), _mm_setzero_ps());
 }
 MICRO_OP_SAFE FMA3_TARGET __m256 LoadY(const u8 *lo, const u8 *hi) {
-  return _mm256_insertf128_ps(_mm256_castps128_ps256(LoadX(lo)), LoadX(hi),
-                              1);
+  return _mm256_insertf128_ps(_mm256_castps128_ps256(LoadX(lo)), LoadX(hi), 1);
 }
 MICRO_OP_SAFE FMA3_TARGET void StoreY(u8 *d, __m256 y) {
   _mm_storeu_ps((float *)d, _mm256_castps256_ps128(y));
   _mm_storeu_ps((float *)(d + kYmmHi), _mm256_extractf128_ps(y, 1));
 }
 
-#define DEFINE_FMA_HW_PACKED(Name, name, ord, ps)                       \
-  MICRO_OP FMA3_TARGET void Vex##Name##ord##ps##128Hw(u8 *p, u8 *vv,    \
-                                                      u8 *d, u64 hi) {  \
-    __m128 x = LoadX(d);                                                \
-    asm("v" #name #ord #ps "\t%2,%1,%0"                                 \
-        : "+x"(x)                                                       \
-        : "x"(LoadX(vv)), "x"(LoadX(p)));                               \
-    StoreX(d, x);                                                       \
-  }                                                                     \
-  MICRO_OP FMA3_TARGET void Vex##Name##ord##ps##256Hw(u8 *p, u8 *vv,    \
-                                                      u8 *d, u64 hi) {  \
-    __m256 y = LoadY(d, d + kYmmHi);                                    \
-    asm("v" #name #ord #ps "\t%2,%1,%0"                                 \
-        : "+x"(y)                                                       \
-        : "x"(LoadY(vv, vv + kYmmHi)), "x"(LoadY(p, p + hi)));          \
-    StoreY(d, y);                                                       \
+#define DEFINE_FMA_HW_PACKED(Name, name, ord, ps)                              \
+  MICRO_OP FMA3_TARGET void Vex##Name##ord##ps##128Hw(u8 * p, u8 * vv, u8 * d, \
+                                                      u64 hi) {                \
+    __m128 x = LoadX(d);                                                       \
+    asm("v" #name #ord #ps "\t%2,%1,%0"                                        \
+        : "+x"(x)                                                              \
+        : "x"(LoadX(vv)), "x"(LoadX(p)));                                      \
+    StoreX(d, x);                                                              \
+  }                                                                            \
+  MICRO_OP FMA3_TARGET void Vex##Name##ord##ps##256Hw(u8 * p, u8 * vv, u8 * d, \
+                                                      u64 hi) {                \
+    __m256 y = LoadY(d, d + kYmmHi);                                           \
+    asm("v" #name #ord #ps "\t%2,%1,%0"                                        \
+        : "+x"(y)                                                              \
+        : "x"(LoadY(vv, vv + kYmmHi)), "x"(LoadY(p, p + hi)));                 \
+    StoreY(d, y);                                                              \
   }
 
 // scalar forms only read 4 or 8 bytes of memory, and leave the rest of
 // the low 128 bits of the destination unchanged, just like the host op
-#define DEFINE_FMA_HW_SCALAR(Name, name, ord)                         \
-  MICRO_OP FMA3_TARGET void Vex##Name##ord##ssHw(u8 *p, u8 *vv, u8 *d, \
-                                                 u64 hi) {            \
-    __m128 x = LoadX(d);                                              \
-    asm("v" #name #ord "ss\t%2,%1,%0"                                 \
-        : "+x"(x)                                                     \
-        : "x"(LoadX(vv)), "x"(_mm_load_ss((const float *)p)));        \
-    StoreX(d, x);                                                     \
-  }                                                                   \
-  MICRO_OP FMA3_TARGET void Vex##Name##ord##sdHw(u8 *p, u8 *vv, u8 *d, \
-                                                 u64 hi) {            \
-    __m128 x = LoadX(d);                                              \
-    asm("v" #name #ord "sd\t%2,%1,%0"                                 \
-        : "+x"(x)                                                     \
-        : "x"(LoadX(vv)),                                             \
-          "x"(_mm_castpd_ps(_mm_load_sd((const double *)p))));        \
-    StoreX(d, x);                                                     \
+#define DEFINE_FMA_HW_SCALAR(Name, name, ord)                                  \
+  MICRO_OP FMA3_TARGET void Vex##Name##ord##ssHw(u8 *p, u8 *vv, u8 *d,         \
+                                                 u64 hi) {                     \
+    __m128 x = LoadX(d);                                                       \
+    asm("v" #name #ord "ss\t%2,%1,%0"                                          \
+        : "+x"(x)                                                              \
+        : "x"(LoadX(vv)), "x"(_mm_load_ss((const float *)p)));                 \
+    StoreX(d, x);                                                              \
+  }                                                                            \
+  MICRO_OP FMA3_TARGET void Vex##Name##ord##sdHw(u8 *p, u8 *vv, u8 *d,         \
+                                                 u64 hi) {                     \
+    __m128 x = LoadX(d);                                                       \
+    asm("v" #name #ord "sd\t%2,%1,%0"                                          \
+        : "+x"(x)                                                              \
+        : "x"(LoadX(vv)), "x"(_mm_castpd_ps(_mm_load_sd((const double *)p)))); \
+    StoreX(d, x);                                                              \
   }
 
-#define DEFINE_FMA_HW(Name, name, ord)        \
+#define DEFINE_FMA_HW(Name, name, ord)      \
   DEFINE_FMA_HW_PACKED(Name, name, ord, ps) \
   DEFINE_FMA_HW_PACKED(Name, name, ord, pd)
 

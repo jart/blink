@@ -17,7 +17,6 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/jitdump.h"
-
 #include "blink/builtin.h"
 
 #if defined(HAVE_JIT) && defined(__linux__)
@@ -32,7 +31,6 @@
 #include <sys/uio.h>
 #include <time.h>
 #include <unistd.h>
-
 #include "blink/dis.h"
 #include "blink/loader.h"
 #include "blink/machine.h"
@@ -211,8 +209,8 @@ void JitdumpPath(struct Machine *m, i64 virt, const u8 *code, long size) {
     }
     NamePath(m, virt, name, sizeof(name));
     if (g_jitdump.mapfd != -1) {
-      n = snprintf(line, sizeof(line), "%" PRIxPTR " %lx %s\n",
-                   (uintptr_t)code, size, name);
+      n = snprintf(line, sizeof(line), "%" PRIxPTR " %lx %s\n", (uintptr_t)code,
+                   size, name);
       if (write(g_jitdump.mapfd, line, MIN(n, sizeof(line) - 1)) == -1) {
         // ignore
       }

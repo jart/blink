@@ -399,6 +399,7 @@ void FreeSystem(struct System *s) {
   DestroyFds(&s->fds);
   free(s->elf.execfn);
   free(s->elf.prog);
+  free(s->elf.exe);
   FreeFileMaps(s);
 #ifdef HAVE_JIT
   DestroyJit(&s->jit);

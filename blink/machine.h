@@ -258,6 +258,7 @@ struct MachineState {
 
 struct Elf {
   char *prog;
+  char *exe;  // absolute path for /proc/self/exe
   char *execfn;
   char *interpreter;
   i64 base;

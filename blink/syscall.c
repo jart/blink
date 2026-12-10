@@ -1141,7 +1141,16 @@ static int SysMprotect(struct Machine *m, i64 addr, u64 size, int prot) {
 }
 
 static int SysMadvise(struct Machine *m, i64 addr, u64 len, int advice) {
-  return 0;
+  switch (advice) {
+    case MADV_NORMAL_LINUX:
+    case MADV_RANDOM_LINUX:
+    case MADV_SEQUENTIAL_LINUX:
+    case MADV_WILLNEED_LINUX:
+    case MADV_DONTNEED_LINUX:
+      return 0;
+    default:
+      return einval();
+  };
 }
 
 // Linux returns the exact break that was asked for, while mapping memory
@@ -1229,16 +1238,48 @@ int GetOflags(struct Machine *m, int fildes) {
   return oflags;
 }
 
+// Linux lets stack mappings grow downward as they're touched, until they
+// bump into another mapping or RLIMIT_STACK. We map that memory upfront.
+static int GrowDown(struct Machine *m, i64 virt, i64 size, u64 key) {
+  i64 grow, limit, pagesize;
+  pagesize = FLAG_pagesize;
+  limit = MIN(Read64(m->system->rlim[RLIMIT_STACK_LINUX].cur),
+              (u64)kMaxGrowDown);
+  for (grow = 0; size + grow + pagesize <= limit; grow += pagesize) {
+    if (virt - grow - pagesize < pagesize)
+      break;  // avoid null page
+    if (!IsFullyUnmapped(m->system, virt - grow - pagesize, pagesize))
+      break;
+  }
+  if (!grow)
+    return 0;
+  if (ReserveVirtual(m->system, virt - grow, grow, key, -1, 0, false, false) ==
+      -1) {
+    return -1;
+  }
+  return 0;
+}
+
 static i64 SysMmapImpl(struct Machine *m, i64 virt, i64 size, int prot,
                        int flags, int fildes, i64 offset) {
   u64 key;
   int oflags;
   bool fixedmap;
   i64 newautomap;
+  // linux ignores hints that are outside the address space. it's important
+  // we do too, since our page tables only consider the lower 48 bits.
+  if (virt != (i64)((u64)virt << 16) >> 16) {
+    if (flags & (MAP_FIXED_LINUX | MAP_FIXED_NOREPLACE_LINUX))
+      return enomem();
+    virt = 0;
+  }
   if (!IsValidAddrSize(virt, size))
     return einval();
-  if (flags & MAP_GROWSDOWN_LINUX)
-    return enotsup();
+  if ((flags & MAP_GROWSDOWN_LINUX) &&
+      (!(flags & MAP_ANONYMOUS_LINUX) ||
+       (flags & MAP_TYPE_LINUX) != MAP_PRIVATE_LINUX)) {
+    return einval();
+  }
   if ((key = Prot2Page(prot)) == (u64)-1)
     return einval();
   CleanseMemory(m->system, size);
@@ -1311,6 +1352,11 @@ CreateTheMap:
                         !!(flags & MAP_SHARED_LINUX), fixedmap);
   if (virt != -1 && newautomap != -1) {
     m->system->automap = newautomap;
+  }
+  if (virt != -1 && (flags & MAP_GROWSDOWN_LINUX) &&
+      GrowDown(m, virt, size, key) == -1) {
+    unassert(!FreeVirtual(m->system, virt, size));
+    virt = enomem();
   }
 Finished:
   return virt;
@@ -3181,6 +3227,22 @@ static int XlatFstatatFlags(int x) {
   return res;
 }
 
+// Parses path like "/dev/fd/3" returning its file descriptor or -1.
+static int ParseDevFd(const char *path) {
+  int fd = 0;
+  if (strncmp(path, "/dev/fd/", 8))
+    return -1;
+  path += 8;
+  if (!*path)
+    return -1;
+  for (; *path; ++path) {
+    if (!('0' <= *path && *path <= '9') || fd > (INT_MAX - 9) / 10)
+      return -1;
+    fd = fd * 10 + (*path - '0');
+  }
+  return fd;
+}
+
 static int SysFstatat(struct Machine *m, i32 dirfd, i64 pathaddr, i64 staddr,
                       i32 flags) {
   int rc;
@@ -3199,6 +3261,16 @@ static int SysFstatat(struct Machine *m, i32 dirfd, i64 pathaddr, i64 staddr,
       }
       return SysFstat(m, dirfd, staddr);
     }
+  }
+#endif
+#ifndef __linux
+  // Linux guests expect stat("/dev/fd/N") to agree with fstat(N). Some
+  // platforms report the devfs entry instead, e.g. MacOS puts different
+  // values in st_dev and st_mode.
+  if (!(flags & AT_SYMLINK_NOFOLLOW_LINUX) && (rc = ParseDevFd(path)) != -1) {
+    if ((rc = SysFstat(m, rc, staddr)) == -1 && errno == EBADF)
+      errno = ENOENT;
+    return rc;
   }
 #endif
   if ((rc = VfsStat(GetDirFildes(dirfd), path, &st, XlatFstatatFlags(flags))) !=
@@ -3437,6 +3509,30 @@ static int SysFchmodat(struct Machine *m, i32 dirfd, i64 path, u32 mode) {
   return VfsChmod(GetDirFildes(dirfd), LoadStr(m, path), mode, 0);
 }
 
+static int SysFchmodat2(struct Machine *m, i32 dirfd, i64 pathaddr, u32 mode,
+                        i32 flags) {
+  struct stat st;
+  const char *path;
+  if (flags & ~(AT_SYMLINK_NOFOLLOW_LINUX | AT_EMPTY_PATH_LINUX))
+    return einval();
+  if (!(path = LoadStr(m, pathaddr)))
+    return -1;
+  if ((flags & AT_EMPTY_PATH_LINUX) && !*path) {
+    if (dirfd == AT_FDCWD_LINUX)
+      return VfsChmod(AT_FDCWD, ".", mode, 0);
+    return VfsFchmod(dirfd, mode);
+  }
+  if (flags & AT_SYMLINK_NOFOLLOW_LINUX) {
+    // linux doesn't let you change the mode of a symlink, but bsds do
+    if (VfsStat(GetDirFildes(dirfd), path, &st, AT_SYMLINK_NOFOLLOW) == -1)
+      return -1;
+    if (S_ISLNK(st.st_mode))
+      return eopnotsupp();
+    return VfsChmod(GetDirFildes(dirfd), path, mode, AT_SYMLINK_NOFOLLOW);
+  }
+  return VfsChmod(GetDirFildes(dirfd), path, mode, 0);
+}
+
 static int SysFcntlLock(struct Machine *m, int systemfd, int cmd, i64 arg) {
   int rc;
   int whence;
@@ -3453,12 +3549,14 @@ static int SysFcntlLock(struct Machine *m, int systemfd, int cmd, i64 arg) {
   } else {
     syscmd = F_GETLK;
   }
-  memset(&flock, 0, sizeof(flock));
+  flock.l_pid = Read32(flock_linux.pid);
   if (Read16(flock_linux.type) == F_RDLCK_LINUX) {
     flock.l_type = F_RDLCK;
   } else if (Read16(flock_linux.type) == F_WRLCK_LINUX) {
     flock.l_type = F_WRLCK;
   } else if (Read16(flock_linux.type) == F_UNLCK_LINUX) {
+    if (syscmd == F_GETLK)
+      return einval();  // bsds allow it but linux doesn't
     flock.l_type = F_UNLCK;
   } else {
     return einval();
@@ -3658,19 +3756,33 @@ static int SysFcntl(struct Machine *m, i32 fildes, i32 cmd, i64 arg) {
   return rc;
 }
 
-static ssize_t SysReadlinkat(struct Machine *m, int dirfd, i64 path,
+static ssize_t SysReadlinkat(struct Machine *m, int dirfd, i64 pathaddr,
                              i64 bufaddr, i64 bufsiz) {
   char *buf;
   ssize_t rc;
+  const char *path;
+#ifdef DISABLE_VFS
+  const char *exe;
+#endif
   // This system call raises EINVAL when "bufsiz is not positive."
   // ──Quoth the Linux Programmer's Manual § readlink(2). Some libc
   // implementations (e.g. Musl) consider it to be posixly incorrect.
   if (bufsiz <= 0)
     return einval();
+  if (!(path = LoadStr(m, pathaddr)))
+    return -1;
+#ifdef DISABLE_VFS
+  // the host either lacks /proc or will tell us the path of blink
+  if (!strcmp(path, "/proc/self/exe") && (exe = m->system->elf.exe)) {
+    rc = MIN(strlen(exe), (size_t)bufsiz);
+    if (CopyToUserWrite(m, bufaddr, (void *)exe, rc) == -1)
+      rc = -1;
+    return rc;
+  }
+#endif
   if (!(buf = (char *)AddToFreeList(m, malloc(bufsiz))))
     return -1;
-  if ((rc = VfsReadlink(GetDirFildes(dirfd), LoadStr(m, path), buf, bufsiz)) !=
-      -1) {
+  if ((rc = VfsReadlink(GetDirFildes(dirfd), path, buf, bufsiz)) != -1) {
     if (CopyToUserWrite(m, bufaddr, buf, rc) == -1)
       rc = -1;
   }
@@ -6110,6 +6222,7 @@ void OpSyscall(P) {
     SYSCALL(2, 0x015, "access", SysAccess, STRACE_ACCESS);
     SYSCALL(3, 0x10D, "faccessat", SysFaccessat, STRACE_FACCESSAT);
     SYSCALL(4, 0x1b7, "faccessat2", SysFaccessat2, STRACE_FACCESSAT2);
+    SYSCALL(4, 0x1C4, "fchmodat2", SysFchmodat2, STRACE_FCHMODAT);
     SYSCALL(0, 0x018, "sched_yield", SysSchedYield, STRACE_0);
     SYSCALL(3, 0x01C, "madvise", SysMadvise, STRACE_3);
     SYSCALL(1, 0x020, "dup", SysDup1, STRACE_DUP);

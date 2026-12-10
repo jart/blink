@@ -704,6 +704,23 @@ static bool IsApeBinary(const char *path) {
          !memcmp(buf, "jartsr='", 8);
 }
 
+// Returns malloc'd absolute path, which stays valid if guest calls chdir().
+static char *GetAbsolutePath(const char *path) {
+  char buf[PATH_MAX];
+  char cwd[PATH_MAX];
+  char *res;
+  size_t n;
+  if (realpath(path, buf))
+    return strdup(buf);
+  // this could happen if path is inside an overlay
+  if (*path == '/' || !VfsGetcwd(cwd, sizeof(cwd)))
+    return strdup(path);
+  n = strlen(cwd) + 1 + strlen(path) + 1;
+  if ((res = (char *)malloc(n)))
+    snprintf(res, n, "%s/%s", cwd, path);
+  return res;
+}
+
 void LoadProgram(struct Machine *m, char *execfn, char *prog, char **args,
                  char **vars, const char *biosprog) {
   int fd;
@@ -841,6 +858,8 @@ error: unsupported executable; we need:\n\
   unassert(CheckMemoryInvariants(m->system));
   elf->execfn = strdup(elf->execfn);
   elf->prog = strdup(elf->prog);
+  free(elf->exe);
+  elf->exe = GetAbsolutePath(elf->prog);
   unassert(!VfsMunmap(map, mapsize));
   unassert(!VfsClose(fd));
   m->system->loaded = true;

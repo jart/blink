@@ -133,6 +133,12 @@
 #define F_DUPFD_LINUX         0
 #define F_DUPFD_CLOEXEC_LINUX 0x0406
 
+#define MADV_NORMAL_LINUX     0
+#define MADV_RANDOM_LINUX     1
+#define MADV_SEQUENTIAL_LINUX 2
+#define MADV_WILLNEED_LINUX   3
+#define MADV_DONTNEED_LINUX   4
+
 #define F_GETFD_LINUX    1
 #define F_SETFD_LINUX    2
 #define FD_CLOEXEC_LINUX 1
