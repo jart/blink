@@ -210,11 +210,19 @@ static u8 *GetPt(struct Machine *m, u64 entry, bool is_cr3) {
   return GetPageAddress(m->system, entry, is_cr3);
 }
 
+// loads page table entry, ignoring bits that bare metal guest operating
+// systems may use for their own purposes but blink reserves for its own
+static u64 LoadEntry(struct Machine *m, u8 *pslot) {
+  u64 entry = LoadPte(pslot);
+  if (m->metal) {
+    entry &= ~(u64)(PAGE_RSRV | PAGE_HOST | PAGE_MAP | PAGE_GROW | PAGE_MUG |
+                    PAGE_FILE);
+  }
+  return entry;
+}
+
 char *FormatPml4t(struct Machine *m) {
   _Thread_local static char b[BYTES];
-  if (m->metal)
-    // TODO(jart): fix pml4t viz in metal mode
-    return b;
   u8 *pd[4];
   u64 entry;
   u16 i, a[4];
@@ -224,41 +232,45 @@ char *FormatPml4t(struct Machine *m) {
   if (m->mode.omode != XED_MODE_LONG)
     return b;
   unassert(m->system->cr3);
-  pd[0] = GetPt(m, m->system->cr3, true);
+  if (!(pd[0] = GetPt(m, m->system->cr3, true)))
+    return b;
   for (i = 0; i < ARRAYLEN(range); ++i) {
     a[0] = range[i][0];
     do {
       a[1] = a[2] = a[3] = 0;
-      entry = LoadPte(pd[0] + a[0] * 8);
+      entry = LoadEntry(m, pd[0] + a[0] * 8);
       if (!(entry & PAGE_V)) {
         if (u.t)
           FormatEndPage(m, &u, MakeAddress(a));
       } else if (entry & PAGE_PS) {
         FormatPdeOrPte(m, &u, entry, a, 1 << 27);
       } else {
-        pd[1] = GetPt(m, entry, false);
+        if (!(pd[1] = GetPt(m, entry, false)))
+          continue;
         do {
           a[2] = a[3] = 0;
-          entry = LoadPte(pd[1] + a[1] * 8);
+          entry = LoadEntry(m, pd[1] + a[1] * 8);
           if (!(entry & PAGE_V)) {
             if (u.t)
               FormatEndPage(m, &u, MakeAddress(a));
           } else if (entry & PAGE_PS) {
             FormatPdeOrPte(m, &u, entry, a, 1 << 18);
           } else {
-            pd[2] = GetPt(m, entry, false);
+            if (!(pd[2] = GetPt(m, entry, false)))
+              continue;
             do {
               a[3] = 0;
-              entry = LoadPte(pd[2] + a[2] * 8);
+              entry = LoadEntry(m, pd[2] + a[2] * 8);
               if (!(entry & PAGE_V)) {
                 if (u.t)
                   FormatEndPage(m, &u, MakeAddress(a));
               } else if (entry & PAGE_PS) {
                 FormatPdeOrPte(m, &u, entry, a, 1 << 9);
               } else {
-                pd[3] = GetPt(m, entry, false);
+                if (!(pd[3] = GetPt(m, entry, false)))
+                  continue;
                 do {
-                  entry = LoadPte(pd[3] + a[3] * 8);
+                  entry = LoadEntry(m, pd[3] + a[3] * 8);
                   if (~entry & PAGE_V) {
                     if (u.t)
                       FormatEndPage(m, &u, MakeAddress(a));

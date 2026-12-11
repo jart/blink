@@ -6423,6 +6423,11 @@ void OpSyscall(P) {
         goto DefaultCase;
       ax = enosys();
       break;
+    case 0x14E:
+      // rseq() isn't supported, but cosmo malloc() and glibc probe for
+      // it at startup and fall back gracefully, so don't log it missing
+      ax = enosys();
+      break;
     case 0x0C9:
       // time() is also noisy in some environments.
       ax = SysTime(m, di);

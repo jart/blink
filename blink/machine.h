@@ -293,6 +293,8 @@ struct System {
   _Atomic(bool) killer;
   u16 gdt_limit;
   u16 idt_limit;
+  u16 ldtr;  // segment selectors set by lldt and ltr
+  u16 tr;    // blink doesn't model the ldt or tss beyond this
   int exitcode;
   u32 efer;
   int pid;
@@ -628,6 +630,7 @@ void PollTimerInterrupt(struct Machine *);
 
 void OpBit(P);
 void Op0fe(P);
+void Op100(P);
 void Op101(P);
 void Op171(P);
 void Op172(P);

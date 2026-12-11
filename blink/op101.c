@@ -26,50 +26,49 @@
 #include "blink/time.h"
 #include "blink/x86.h"
 
+// these go through LookupAddress() so they work when paging is enabled
+// e.g. a bare metal kernel running in long mode loading its gdt pointer
+
 static void StoreDescriptorTable(P, u16 limit, u64 base) {
   u64 l;
+  u8 buf[10];
+  size_t n;
   l = ComputeAddress(A);
-  if (l + 10 <= kRealSize) {
-    Write16(m->system->real + l, limit);
-    if (Mode(rde) == XED_MODE_LONG) {
-      Write64(m->system->real + l + 2, base);
-      SetWriteAddr(m, l, 10);
-    } else {
-      Write32(m->system->real + l + 2, base);
-      SetWriteAddr(m, l, 6);
-    }
+  Write16(buf, limit);
+  if (Mode(rde) == XED_MODE_LONG) {
+    Write64(buf + 2, base);
+    n = 10;
   } else {
+    Write32(buf + 2, base);
+    n = 6;
+  }
+  if (CopyToUserWrite(m, l, buf, n) == -1) {
     ThrowSegmentationFault(m, l);
   }
 }
 
 static void LoadDescriptorTable(P, u16 *out_limit, u64 *out_base) {
-  u16 limit;
   u64 l, base;
+  u8 buf[10];
   l = ComputeAddress(A);
-  if (l + 10 <= kRealSize) {
-    limit = Read16(m->system->real + l);
-    // Intel Manual Volume 2A:
-    // - "If the operand-size attribute is 16 bits, a 16-bit limit (lower 2
-    //   bytes) and a 24-bit base address (third, fourth, and fifth byte) are
-    //   loaded."
-    // - "In 64-bit mode, the instruction’s operand size is fixed at 8 + 2
-    //   bytes (an 8-byte base and a 2-byte limit)."
-    if (Mode(rde) == XED_MODE_LONG) {
-      base = Read64(m->system->real + l + 2);
-      SetReadAddr(m, l, 10);
-    } else if (!Osz(rde)) {
-      base = Read32(m->system->real + l + 2);
-      SetReadAddr(m, l, 6);
-    } else {
-      base = Read32(m->system->real + l + 2) & 0x00ffffff;
-      SetReadAddr(m, l, 6);
-    }
-    *out_limit = limit;
-    *out_base = base;
-  } else {
+  // Intel Manual Volume 2A:
+  // - "If the operand-size attribute is 16 bits, a 16-bit limit (lower 2
+  //   bytes) and a 24-bit base address (third, fourth, and fifth byte) are
+  //   loaded."
+  // - "In 64-bit mode, the instruction's operand size is fixed at 8 + 2
+  //   bytes (an 8-byte base and a 2-byte limit)."
+  if (CopyFromUserRead(m, buf, l, Mode(rde) == XED_MODE_LONG ? 10 : 6) == -1) {
     ThrowSegmentationFault(m, l);
   }
+  if (Mode(rde) == XED_MODE_LONG) {
+    base = Read64(buf + 2);
+  } else if (!Osz(rde)) {
+    base = Read32(buf + 2);
+  } else {
+    base = Read32(buf + 2) & 0x00ffffff;
+  }
+  *out_limit = Read16(buf);
+  *out_base = base;
 }
 
 static void SgdtMs(P) {
@@ -156,6 +155,55 @@ static void OpXgetbv(P) {
   }
   Put64(m->ax, 7);  // xcr0: x87, sse, and avx state are enabled
   Put64(m->dx, 0);
+}
+
+// sldt, str, lldt, ltr, verr, verw
+//
+// blink doesn't deliver interrupts through the idt in protected or long
+// mode, so the ldt and tss contents are never consulted. we simply keep
+// the selectors around, so operating systems like cosmo's bare metal
+// runtime can load their task register without blink raising #UD.
+void Op100(P) {
+#ifndef DISABLE_METAL
+  bool ismem = !IsModrmRegister(rde);
+  switch (ModrmReg(rde)) {
+    case 0:  // sldt
+    case 1:  // str
+      if (Mode(rde) == XED_MODE_REAL) {
+        OpUdImpl(m);
+      } else {
+        u16 sel = ModrmReg(rde) ? m->system->tr : m->system->ldtr;
+        if (ismem) {
+          Store16(GetModrmRegisterWordPointerWrite2(A), sel);
+        } else if (Rexw(rde)) {
+          Put64(RegRexbRm(m, rde), sel);
+        } else if (!Osz(rde)) {
+          Put64(RegRexbRm(m, rde), sel);
+        } else {
+          Put16(RegRexbRm(m, rde), sel);
+        }
+      }
+      return;
+    case 2:  // lldt
+    case 3:  // ltr
+      if (Mode(rde) == XED_MODE_REAL) {
+        OpUdImpl(m);
+      } else if (Cpl(m)) {
+        ThrowProtectionFault(m);
+      } else {
+        u16 sel = Read16(GetModrmRegisterWordPointerRead2(A));
+        if (ModrmReg(rde) == 3) {
+          m->system->tr = sel;
+        } else {
+          m->system->ldtr = sel;
+        }
+      }
+      return;
+    default:
+      break;
+  }
+#endif
+  OpUdImpl(m);
 }
 
 void Op101(P) {

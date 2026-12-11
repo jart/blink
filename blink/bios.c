@@ -1706,14 +1706,24 @@ static void OnE820(void) {
   addr = m->es.base + Get16(m->di);
   if (Get32(m->dx) == 0x534D4150 && Get32(m->cx) == 24 &&
       addr + (int)sizeof(p) <= kRealSize) {
-    if (!Get32(m->bx)) {
-      Store64(p + 0, 0);
-      Store64(p + 8, kRealSize);
-      Store32(p + 16, 1);
+    // report the conventional memory, the hole where the ebda, video
+    // memory, and rom live, and extended memory as separate entries so
+    // operating systems don't try to use that hole as general purpose ram
+    u32 i = Get32(m->bx);
+    u64 lowtop = (u64)BdaMemsz * 1024;
+    const u64 map[][3] = {
+        {0, lowtop, 1},                            // usable
+        {lowtop, 0x100000 - lowtop, 2},            // reserved
+        {0x100000, kRealSize - 0x100000, 1},       // usable
+    };
+    if (i < ARRAYLEN(map)) {
+      Store64(p + 0, map[i][0]);
+      Store64(p + 8, map[i][1]);
+      Store32(p + 16, map[i][2]);
       memcpy(m->system->real + addr, p, sizeof(p));
       SetWriteAddr(m, addr, sizeof(p));
       Put32(m->cx, sizeof(p));
-      Put32(m->bx, 1);
+      Put32(m->bx, i + 1 < ARRAYLEN(map) ? i + 1 : 0);
     } else {
       Put32(m->bx, 0);
       Put32(m->cx, 0);
