@@ -121,9 +121,8 @@
 #define FILEMAP_CONTAINER(e)  DLL_CONTAINER(struct FileMap, elem, e)
 #define HOSTPAGE_CONTAINER(e) DLL_CONTAINER(struct HostPage, elem, e)
 
-#if defined(NOLINEAR) || defined(__SANITIZE_THREAD__) ||                       \
-    defined(__CYGWIN__) || defined(__NetBSD__) || defined(__COSMOPOLITAN__) || \
-    defined(__FILC__)
+#if defined(NOLINEAR) || defined(__SANITIZE_THREAD__) || \
+    defined(__CYGWIN__) || defined(__NetBSD__) || defined(__FILC__)
 #define CanHaveLinearMemory() false
 #else
 #define CanHaveLinearMemory() CAN_64BIT

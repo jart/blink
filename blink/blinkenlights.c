@@ -47,6 +47,7 @@
 #include "blink/bus.h"
 #include "blink/case.h"
 #include "blink/cga.h"
+#include "blink/cpuid.h"
 #include "blink/debug.h"
 #include "blink/demangler.h"
 #include "blink/dis.h"
@@ -3743,7 +3744,7 @@ static void GetOpts(int argc, char *argv[]) {
 #ifndef DISABLE_VFS
   FLAG_prefix = getenv("BLINK_PREFIX");
 #endif
-  while ((opt = GetOpt(argc, argv, "0hjmvVtrzRNsZb:Hw:L:C:B:")) != -1) {
+  while ((opt = GetOpt(argc, argv, "0hjmvVtrzRNsZb:Hw:L:C:B:d:")) != -1) {
     switch (opt) {
       case '0':
         FLAG_zero = true;
@@ -3796,6 +3797,9 @@ static void GetOpts(int argc, char *argv[]) {
         break;
       case 'L':
         FLAG_logpath = optarg_;
+        break;
+      case 'd':
+        DisableFeature(optarg_);
         break;
       case 'C':
 #if !defined(DISABLE_OVERLAYS)

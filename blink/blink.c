@@ -30,6 +30,7 @@
 #include "blink/builtin.h"
 #include "blink/bus.h"
 #include "blink/case.h"
+#include "blink/cpuid.h"
 #include "blink/debug.h"
 #include "blink/dll.h"
 #include "blink/endian.h"
@@ -92,7 +93,7 @@ Toolchain: " BUILD_TOOLCHAIN "\n\
 Revision: #" BLINK_COMMITS " " BLINK_GITSHA "\n\
 Config: ./configure MODE=" BUILD_MODE " " CONFIG_ARGUMENTS "\n"
 
-#define OPTS "hvjemZs0L:C:"
+#define OPTS "hvjemZs0d:L:C:"
 
 _Alignas(1) static const char USAGE[] =
     " [-" OPTS "] PROG [ARGS...]\n"
@@ -107,6 +108,7 @@ _Alignas(1) static const char USAGE[] =
 #endif
     "  -0                   to specify argv[0]\n"
     "  -m                   enable memory safety\n"
+    "  -d ISA               disable instruction set\n"
 #if !defined(DISABLE_STRACE) && !defined(TINY)
     "  -s                   enable system call logging\n"
 #endif
@@ -322,6 +324,9 @@ static void GetOpts(int argc, char *argv[]) {
         break;
       case 'L':
         FLAG_logpath = optarg_;
+        break;
+      case 'd':
+        DisableFeature(optarg_);
         break;
       case 'C':
 #if !defined(DISABLE_OVERLAYS)

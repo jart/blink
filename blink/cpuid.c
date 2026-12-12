@@ -16,6 +16,9 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "blink/assert.h"
 #include "blink/endian.h"
 #include "blink/machine.h"
@@ -94,6 +97,33 @@
 #define ARCH_NAME UNKNOWN_
 #endif
 
+#define FEATURE_FPU      (1u << 0)
+#define FEATURE_MMX      (1u << 1)
+#define FEATURE_SSE3     (1u << 2)
+#define FEATURE_SSSE3    (1u << 3)
+#define FEATURE_SSE4_1   (1u << 4)
+#define FEATURE_SSE4_2   (1u << 5)
+#define FEATURE_CLMUL    (1u << 6)
+#define FEATURE_AVX      (1u << 7)
+#define FEATURE_AVX2     (1u << 8)
+#define FEATURE_FMA      (1u << 9)
+#define FEATURE_ERMS     (1u << 10)
+#define FEATURE_POPCNT   (1u << 11)
+#define FEATURE_RDPID    (1u << 12)
+#define FEATURE_RDRND    (1u << 13)
+#define FEATURE_RDSEED   (1u << 14)
+#define FEATURE_BMI2     (1u << 15)
+#define FEATURE_ADX      (1u << 16)
+#define FEATURE_FSGSBASE (1u << 17)
+#define FEATURE_RDTSCP   (1u << 18)
+#define FEATURE_XSAVE    (1u << 19)
+#define FEATURE_FXSAVE   (1u << 20)
+#define FEATURE_OSXSAVE  (1u << 21)
+
+#define ENABLE(FEATURE) !(g_features_disabled & FEATURE_##FEATURE)
+
+static unsigned g_features_disabled;
+
 void OpCpuid(P) {
   u32 ax, bx, cx, dx, jit;
   if (m->trapcpuid) {
@@ -129,17 +159,17 @@ void OpCpuid(P) {
       dx = Read32((const u8 *)ARCH_NAME + 8);
       break;
     case 1:
-      cx |= 1 << 0;   // sse3
-      cx |= 1 << 1;   // pclmulqdq
-      cx |= 1 << 9;   // ssse3
-      cx |= 1 << 26;  // xsave
-      cx |= 1 << 27;  // osxsave
+      cx |= ENABLE(SSE3) << 0;
+      cx |= ENABLE(CLMUL) << 1;
+      cx |= ENABLE(SSSE3) << 9;
+      cx |= ENABLE(XSAVE) << 26;
+      cx |= ENABLE(OSXSAVE) << 27;
 #ifndef DISABLE_AVX
-      cx |= 1 << 28;  // avx
-      cx |= 1 << 12;  // fma
+      cx |= ENABLE(AVX) << 28;
+      cx |= ENABLE(FMA) << 12;
 #endif
-      cx |= 1 << 23;   // popcnt
-      cx |= 1 << 30;   // rdrnd
+      cx |= ENABLE(POPCNT) << 23;
+      cx |= ENABLE(RDRND) << 30;
       cx |= 0 << 25;   // aes
       cx |= 1 << 13;   // cmpxchg16b
       cx |= 1u << 31;  // hypervisor
@@ -148,14 +178,14 @@ void OpCpuid(P) {
       dx |= 1 << 8;    // cmpxchg8b
       dx |= 1 << 15;   // cmov
       dx |= 1 << 19;   // clflush
-      dx |= 1 << 23;   // mmx
-      dx |= 1 << 24;   // fxsave
-      dx |= 1 << 25;   // sse
-      dx |= 1 << 26;   // sse2
-      cx |= 1 << 19;   // sse4.1
-      cx |= 1 << 20;   // sse4.2
+      dx |= ENABLE(MMX) << 23;
+      dx |= 1 << 24;  // fxsave
+      dx |= 1 << 25;  // sse
+      dx |= 1 << 26;  // sse2
+      cx |= ENABLE(SSE4_1) << 19;
+      cx |= ENABLE(SSE4_2) << 20;
 #ifndef DISABLE_X87
-      dx |= 1 << 0;  // fpu
+      dx |= ENABLE(FPU) << 0;
 #endif
       break;
     case 2:  // Cache and TLB information
@@ -169,15 +199,15 @@ void OpCpuid(P) {
         case 0:
           bx |= 1 << 0;  // fsgsbase
 #ifndef DISABLE_AVX
-          bx |= 1 << 5;  // avx2
+          bx |= ENABLE(AVX2) << 5;
 #endif
-          bx |= 1 << 9;   // erms
-          bx |= 1 << 18;  // rdseed
-          cx |= 1 << 22;  // rdpid
+          bx |= ENABLE(ERMS) << 9;
+          bx |= ENABLE(RDSEED) << 18;
+          cx |= ENABLE(RDPID) << 22;
 #ifndef DISABLE_AVX
 #ifndef DISABLE_BMI2
-          bx |= 1 << 8;   // bmi2
-          bx |= 1 << 19;  // adx
+          bx |= ENABLE(BMI2) << 8;
+          bx |= ENABLE(ADX) << 19;
 #endif
 #endif
           break;
@@ -189,15 +219,15 @@ void OpCpuid(P) {
       jit = !IsJitDisabled(&m->system->jit);
       cx |= 1 << 0;     // lahf
       cx |= jit << 31;  // jit
-      dx |= 1 << 0;     // fpu
-      dx |= 1 << 8;     // cmpxchg8b
-      dx |= 1 << 11;    // syscall
-      dx |= 1 << 15;    // cmov
-      dx |= 1 << 20;    // nx
-      dx |= 1 << 23;    // mmx
-      dx |= 1 << 24;    // fxsave
-      dx |= 1 << 27;    // rdtscp
-      dx |= 1 << 29;    // long
+      dx |= ENABLE(FPU) << 0;
+      dx |= 1 << 8;   // cmpxchg8b
+      dx |= 1 << 11;  // syscall
+      dx |= 1 << 15;  // cmov
+      dx |= 1 << 20;  // nx
+      dx |= ENABLE(MMX) << 23;
+      dx |= ENABLE(FXSAVE) << 24;
+      dx |= ENABLE(RDTSCP) << 27;
+      dx |= 1 << 29;  // long
       break;
     case 0xd:  // xsave state components
       switch (Get32(m->cx)) {
@@ -268,4 +298,66 @@ void OpCpuid(P) {
   Put64(m->bx, bx);
   Put64(m->cx, cx);
   Put64(m->dx, dx);
+}
+
+static unsigned GetFeatureBit(const char *name) {
+  if (!strcasecmp(name, "FPU"))
+    return FEATURE_FPU;
+  if (!strcasecmp(name, "MMX"))
+    return FEATURE_MMX;
+  if (!strcasecmp(name, "SSE3"))
+    return FEATURE_SSE3;
+  if (!strcasecmp(name, "SSSE3"))
+    return FEATURE_SSSE3;
+  if (!strcasecmp(name, "SSE4"))
+    return FEATURE_SSE4_1 | FEATURE_SSE4_2;
+  if (!strcasecmp(name, "SSE4_1"))
+    return FEATURE_SSE4_1;
+  if (!strcasecmp(name, "SSE4_2"))
+    return FEATURE_SSE4_2;
+  if (!strcasecmp(name, "CLMUL"))
+    return FEATURE_CLMUL;
+  if (!strcasecmp(name, "AVX"))
+    return FEATURE_AVX;
+  if (!strcasecmp(name, "AVX2"))
+    return FEATURE_AVX2;
+  if (!strcasecmp(name, "FMA"))
+    return FEATURE_FMA;
+  if (!strcasecmp(name, "ERMS"))
+    return FEATURE_ERMS;
+  if (!strcasecmp(name, "POPCNT"))
+    return FEATURE_POPCNT;
+  if (!strcasecmp(name, "RDPID"))
+    return FEATURE_RDPID;
+  if (!strcasecmp(name, "RDRND"))
+    return FEATURE_RDRND;
+  if (!strcasecmp(name, "RDSEED"))
+    return FEATURE_RDSEED;
+  if (!strcasecmp(name, "BMI2"))
+    return FEATURE_BMI2;
+  if (!strcasecmp(name, "ADX"))
+    return FEATURE_ADX;
+  if (!strcasecmp(name, "FSGSBASE"))
+    return FEATURE_FSGSBASE;
+  if (!strcasecmp(name, "RDTSCP"))
+    return FEATURE_RDTSCP;
+  if (!strcasecmp(name, "XSAVE"))
+    return FEATURE_XSAVE;
+  if (!strcasecmp(name, "FXSAVE"))
+    return FEATURE_FXSAVE;
+  if (!strcasecmp(name, "OSXSAVE"))
+    return FEATURE_OSXSAVE;
+  return 0;
+}
+
+void DisableFeature(const char *name) {
+  unsigned bit = GetFeatureBit(name);
+  if (!bit) {
+    fprintf(stderr, "error: unknown instruction set (valid values are fpu, "
+                    "mmx, sse3, ssse3, sse4_1, sse4_2, clmul, avx, avx2, fma, "
+                    "erms, popcnt, rdpid rdrnd, rdseed, bmi2, adx, fsgsbase, "
+                    "rdtscp, xsave, fxsave, osxsave)\n");
+    exit(1);
+  }
+  g_features_disabled |= bit;
 }
