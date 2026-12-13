@@ -162,13 +162,19 @@ void TerminateSignal(struct Machine *m, int sig, int code) {
     ERRF("terminating due to %s ("
          "rip=%#" PRIx64 " "
          "code=%d "
-         "faultaddr=%#" PRIx64 ")",
-         DescribeSignal(sig), m->ip, code, m->faultaddr);
+         "faultaddr=%#" PRIx64 ")%s",
+         DescribeSignal(sig), m->ip, code, m->faultaddr,
+         m->insyscall ? " while blink was running a system call" : "");
     PrintDiagnostics(m);
   }
   if ((syssig = XlatSignal(sig)) == -1)
     syssig = SIGKILL;
-  FreeMachine(m);
+  // if this happened inside a system call, then this thread might hold
+  // locks such as mmap_lock, which FreeSystem() can't destroy. we're
+  // about to die anyway, so skip the cleanup rather than turn it into
+  // an assertion failure that hides the original signal
+  if (!m->insyscall)
+    FreeMachine(m);
 #ifdef HAVE_JIT
   ShutdownJit();
 #endif

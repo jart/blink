@@ -1776,6 +1776,12 @@ static int StoreSockaddr(struct Machine *m, i64 sockaddr_addr,
   if (!sockaddr_size_addr)
     return 0;
   avail = LoadAddrSize(m, sockaddr_size_addr);
+  if (salen < sizeof(sa->sa_family) || sa->sa_family == AF_UNSPEC) {
+    // the host didn't give us an address, e.g. recvfrom() on a connected
+    // tcp socket, where linux says the address length is zero. xnu just
+    // leaves msg_namelen unchanged, so callers must zero the sockaddr
+    return StoreAddrSize(m, sockaddr_size_addr, 0);
+  }
   if ((got = XlatSockaddrToLinux(&ss, sa, salen)) == -1)
     return -1;
   if (StoreAddrSize(m, sockaddr_size_addr, got) == -1)
@@ -2131,6 +2137,7 @@ static i64 SysRecvfrom(struct Machine *m,  //
     return -1;
   memset(&msg, 0, sizeof(msg));
   if (sockaddr_addr && sockaddr_size_addr) {
+    memset(&addr, 0, sizeof(addr));
     msg.msg_name = &addr;
     msg.msg_namelen = sizeof(addr);
   }
@@ -2926,9 +2933,11 @@ static i64 SysPwritev(struct Machine *m, i32 fildes, i64 iovaddr, u32 iovlen,
 
 static i64 SysSendfile(struct Machine *m, i32 out_fd, i32 in_fd, i64 offsetaddr,
                        u64 count) {
-  u64 toto, offset;
+  int err;
+  u64 toto;
+  i64 pos;
   long out_oflags;
-  ssize_t got, wrote;
+  ssize_t got, done, wrote;
   u8 *buf, *offsetp = 0;
   size_t chunk, maxchunk = 16384;
   if ((out_oflags = CheckFdAccess(m, out_fd, true, EBADF)) == -1)
@@ -2940,36 +2949,50 @@ static i64 SysSendfile(struct Machine *m, i32 out_fd, i32 in_fd, i64 offsetaddr,
   if (!(buf = (u8 *)AddToFreeList(m, malloc(maxchunk))))
     return -1;
   if (offsetp) {
-    offset = Read64(offsetp);
-    if ((i64)offset < 0)
+    pos = Read64(offsetp);
+    if (pos < 0)
       return einval();
-    if (Read64(offsetp) + count < count ||
-        Read64(offsetp) + count > NUMERIC_MAX(off_t)) {
+    if ((u64)pos + count < count || (u64)pos + count > NUMERIC_MAX(off_t))
       return eoverflow();
-    }
+  } else {
+    // linux only advances the file offset by the number of bytes that
+    // were actually sent, so we read with pread() and set it ourselves
+    // at the end. if in_fd isn't seekable, then we fall back to read()
+    err = errno;
+    if ((pos = VfsSeek(in_fd, 0, SEEK_CUR)) == -1)
+      errno = err;
   }
   for (toto = 0; toto < count;) {
     chunk = MIN(count - toto, maxchunk);
-    if (offsetp) {
-      got = VfsPread(in_fd, buf, chunk, offset + toto);
+    if (pos != -1) {
+      got = VfsPread(in_fd, buf, chunk, pos + toto);
     } else {
       got = VfsRead(in_fd, buf, chunk);
     }
     if (got == -1)
       goto OnFailure;
-    if (offsetp)
-      Write64(offsetp, offset + toto + got);
     if (got == 0)
       break;
-    while (got > 0) {
-      if ((wrote = VfsWrite(out_fd, buf, got)) == -1)
+    for (done = 0; done < got; done += wrote) {
+      if ((wrote = VfsWrite(out_fd, buf + done, got - done)) == -1)
         goto OnFailure;
       toto += wrote;
-      got -= wrote;
     }
+  }
+  if (offsetp) {
+    Write64(offsetp, pos + toto);
+  } else if (pos != -1) {
+    VfsSeek(in_fd, pos + toto, SEEK_SET);
   }
   return toto;
 OnFailure:
+  err = errno;
+  if (offsetp) {
+    Write64(offsetp, pos + toto);
+  } else if (pos != -1) {
+    VfsSeek(in_fd, pos + toto, SEEK_SET);
+  }
+  errno = err;
 #ifndef __linux
   // bsds say ENOBUFS when a unix socket fills up with tiny writes,
   // whereas linux would say EAGAIN if the socket is non-blocking
@@ -5363,6 +5386,12 @@ static int Poll(struct Machine *m, i64 fdsaddr, u64 nfds,
             break;
           }
           fildes = Read32(gfds[i].fd);
+          if (fildes < 0) {
+            // linux ignores negative fds, which lets callers disable
+            // entries in their array without having to remove them
+            Write16(gfds[i].revents, 0);
+            continue;
+          }
           LOCK(&m->system->fds.lock);
           if ((fd = GetFd(&m->system->fds, fildes))) {
             unassert(fd->cb);
@@ -5386,8 +5415,12 @@ static int Poll(struct Machine *m, i64 fdsaddr, u64 nfds,
                 ev = 0;
                 if (hfds[0].revents & POLLIN)
                   ev |= POLLIN_LINUX;
-                if (hfds[0].revents & POLLPRI)
-                  ev |= POLLPRI_LINUX;
+                if (hfds[0].revents & POLLPRI) {
+                  // xnu says regular files have urgent data, linux doesn't
+                  struct stat st;
+                  if (fstat(fildes, &st) || !S_ISREG(st.st_mode))
+                    ev |= POLLPRI_LINUX;
+                }
                 if (hfds[0].revents & POLLOUT)
                   ev |= POLLOUT_LINUX;
                 if (hfds[0].revents & POLLERR)
@@ -5411,6 +5444,9 @@ static int Poll(struct Machine *m, i64 fdsaddr, u64 nfds,
                 break;
             }
           } else {
+            // linux counts fds that aren't open, so poll() returns right
+            // away, rather than waiting on something that can't happen
+            ++rc;
             Write16(gfds[i].revents, POLLNVAL_LINUX);
           }
         }
@@ -5574,7 +5610,9 @@ static int SysTkill(struct Machine *m, int tid, int sig) {
   }
   // trigger signal immediately if possible
   if (tid == m->tid) {
-    if (sig == SIGSTOP_LINUX || sig == SIGKILL_LINUX) {
+    if (!sig) {
+      return 0;  // signal zero only checks the thread exists
+    } else if (sig == SIGSTOP_LINUX || sig == SIGKILL_LINUX) {
       return raise(XlatSignal(sig));
     } else if (~m->sigmask & ((u64)1 << (sig - 1))) {
       LOCK(&m->system->sig_lock);
