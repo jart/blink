@@ -72,4 +72,9 @@
 // #define HAVE_SCHED_GETCPU
 // #define HAVE_PTHREAD_CPU_NUMBER_NP
 
+// defined if the c library's fma() and fmaf() are correctly fused. when
+// they aren't (e.g. newlib on cygwin), blink uses the ones in blink/fma.c
+// #define HAVE_FMA
+// #define HAVE_FMAF
+
 #endif /* BLINK_CONFIG_H_ */

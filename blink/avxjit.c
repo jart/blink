@@ -35,6 +35,17 @@
 #include "blink/pun.h"
 #include "blink/rde.h"
 #include "blink/x86.h"
+#include "blink/util.h"
+
+// use our own fma() and fmaf() if ./configure found that the c library's
+// aren't fused, e.g. newlib's just compute (x * y) + z and round twice
+#ifndef HAVE_FMA
+#define fma fma_
+#endif
+#ifndef HAVE_FMAF
+#define fmaf fmaf_
+#endif
+
 #ifndef DISABLE_AVX
 
 // AVX Micro-Operations

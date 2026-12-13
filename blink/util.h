@@ -26,6 +26,8 @@ char *FormatUint64(char *, uint64_t);
 char *FormatUint64Thousands(char *, uint64_t);
 char *GetStartDir(void);
 char *realpath_(const char *, char *);
+double fma_(double, double, double);
+float fmaf_(float, float, float);
 char *strchrnul_(const char *, int);
 const char *DescribeHostErrno(int);
 const char *DescribeSignal(int);

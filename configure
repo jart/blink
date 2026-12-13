@@ -715,6 +715,8 @@ fi
 ( config getcpu "checking for getcpu()... " uncomment "#define HAVE_GETCPU" ) &
 ( config sched_getcpu "checking for sched_getcpu()... " uncomment "#define HAVE_SCHED_GETCPU" ) &
 ( config pthread_cpu_number_np "checking for pthread_cpu_number_np()... " uncomment "#define HAVE_PTHREAD_CPU_NUMBER_NP" ) &
+( config fma "checking for fused fma()... " uncomment "#define HAVE_FMA" ) &
+( config fmaf "checking for fused fmaf()... " uncomment "#define HAVE_FMAF" ) &
 wait
 ( config struct_timezone "checking for struct timezone... " uncomment "#define HAVE_STRUCT_TIMEZONE" ) &
 ( config sa_len "checking for sockaddr::sa_len... " uncomment "#define HAVE_SA_LEN" ) &
