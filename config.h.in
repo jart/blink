@@ -68,5 +68,8 @@
 // #define HAVE_SYS_MOUNT_H
 // #define HAVE_PTHREAD_SETCANCELSTATE
 // #define HAVE_SOCKATMARK
+// #define HAVE_GETCPU
+// #define HAVE_SCHED_GETCPU
+// #define HAVE_PTHREAD_CPU_NUMBER_NP
 
 #endif /* BLINK_CONFIG_H_ */

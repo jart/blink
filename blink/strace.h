@@ -8,18 +8,54 @@
 #define STRACE 0
 #endif
 
-#define IS_INT(c)    (0000 == (0200 & (c)))
-#define IS_I32(c)    (0000 == (0300 & (c)))
-#define IS_I64(c)    (0100 == (0300 & (c)))
-#define IS_MEM(c)    (0200 == (0200 & (c)))
-#define IS_MEM_I(c)  (0200 == (0340 & (c)))
-#define IS_MEM_O(c)  (0300 == (0340 & (c)))
+// PAD, I32, I32_FD, I32_DIRFD, I32_OCTAL, I32_OFLAGS, I32_WHENCE,
+// I32_ATFLAGS, I32_PROT, I32_MAPFLAGS, I32_MSFLAGS, I32_SIG,
+// I32_RENFLAGS, I32_CLONEFLAGS, I32_CLOCK, I32_WAITFLAGS, I32_FAMILY,
+// I32_SOCKTYPE, I32_SOCKFLAGS, I32_SIGHOW, I32_ACCMODE, I32_RESOURCE,
+// I64, I64_HEX
+#define IS_INT(c) (0000 == (0200 & (c)))
+
+// PAD, I32, I32_FD, I32_DIRFD, I32_OCTAL, I32_OFLAGS, I32_WHENCE, I32_ATFLAGS,
+// I32_PROT, I32_MAPFLAGS, I32_MSFLAGS, I32_SIG, I32_RENFLAGS, I32_CLONEFLAGS,
+// I32_CLOCK, I32_WAITFLAGS, I32_FAMILY, I32_SOCKTYPE, I32_SOCKFLAGS,
+// I32_SIGHOW, I32_ACCMODE, I32_RESOURCE
+#define IS_I32(c) (0000 == (0300 & (c)))
+
+// I64, I64_HEX
+#define IS_I64(c) (0100 == (0300 & (c)))
+
+// I_BUF, I_STR, I_TIME, I_HAND, I_SIGSET, I_ADDR, I_IOVEC, I_RLIMIT, O_BUF,
+// O_STAT, O_TIME, O_HAND, O_SIGSET, O_PFDS, O_WSTATUS, O_ADDR, O_TIME2,
+// O_IOVEC, O_RLIMIT, O_I32, IO_POLL, IO_TIME, IO_TIMEV, IO_FDSET, WAT_IOCTL,
+// WAT_FCNTL, WAT_PSELECT
+#define IS_MEM(c) (0200 == (0200 & (c)))
+
+// I_BUF, I_STR, I_TIME, I_HAND, I_SIGSET, I_ADDR, I_IOVEC, I_RLIMIT
+#define IS_MEM_I(c) (0200 == (0340 & (c)))
+
+// O_BUF, O_STAT, O_TIME, O_HAND, O_SIGSET, O_PFDS, O_WSTATUS, O_ADDR, O_TIME2,
+// O_IOVEC, O_RLIMIT, O_I32
+#define IS_MEM_O(c) (0300 == (0340 & (c)))
+
+// TODO(jart): none match
 #define IS_MEM_IO(c) (0360 == (0340 & (c)))
-#define IS_BUF(c)    (0200 == (0277 & (c)))
-#define IS_TIME(c)   (0202 == (0237 & (c)))
-#define IS_HAND(c)   (0203 == (0277 & (c)))
-#define IS_ADDR(c)   (0210 == (0277 & (c)))
-#define IS_IOVEC(c)  (0212 == (0277 & (c)))
+
+// I_BUF, O_BUF
+#define IS_BUF(c) (0200 == (0277 & (c)))
+
+// I_TIME, O_TIME, IO_TIME
+#define IS_TIME(c) (0202 == (0237 & (c)))
+
+// I_HAND, O_HAND
+#define IS_HAND(c) (0203 == (0277 & (c)))
+
+// I_ADDR, O_ADDR
+#define IS_ADDR(c) (0210 == (0277 & (c)))
+
+// I_IOVEC, O_IOVEC
+#define IS_IOVEC(c) (0212 == (0277 & (c)))
+
+// I_SIGSET, O_SIGSET
 #define IS_SIGSET(c) (0204 == (0277 & (c)))
 
 #define ST_HAS(s, f) \
@@ -57,25 +93,26 @@
 #define I32_RESOURCE   "\025"
 #define I64            "\100"
 #define I64_HEX        "\101"
-#define I_BUF          "\200"
-#define I_STR          "\201"
-#define I_TIME         "\202"
-#define I_HAND         "\203"
-#define I_SIGSET       "\204"
+#define I_BUF          "\200"  // const void *
+#define I_STR          "\201"  // const char *
+#define I_TIME         "\202"  // const struct timespec *
+#define I_HAND         "\203"  // const struct sigaction *
+#define I_SIGSET       "\204"  // sigset_t *
 #define I_ADDR         "\210"
-#define I_IOVEC        "\212"
-#define I_RLIMIT       "\213"
-#define O_BUF          "\300"
-#define O_STAT         "\301"
-#define O_TIME         "\302"
-#define O_HAND         "\303"
-#define O_SIGSET       "\304"
-#define O_PFDS         "\306"
-#define O_WSTATUS      "\307"
+#define I_IOVEC        "\212"  // const struct iovec *
+#define I_RLIMIT       "\213"  // const struct rlimit *
+#define O_BUF          "\300"  // void *
+#define O_STAT         "\301"  // struct stat *
+#define O_TIME         "\302"  // struct timespec *
+#define O_HAND         "\303"  // struct sigaction *
+#define O_SIGSET       "\304"  // sigset_t *
+#define O_PFDS         "\306"  // int[2]
+#define O_WSTATUS      "\307"  // int * (for wait4)
 #define O_ADDR         "\310"
-#define O_TIME2        "\311"
-#define O_IOVEC        "\312"
-#define O_RLIMIT       "\313"
+#define O_TIME2        "\311"  // struct timespec[2]
+#define O_IOVEC        "\312"  // struct iovec *
+#define O_RLIMIT       "\313"  // struct rlimit
+#define O_I32          "\314"  // int *
 #define IO_POLL        "\340"
 #define IO_TIME        "\342"
 #define IO_TIMEV       "\343"
@@ -147,6 +184,7 @@
 #define STRACE_LSTAT        NORMAL  RC0    PATH       O_STAT     UN        UN        UN       UN
 #define STRACE_FSTATAT      NORMAL  RC0    DIRFD      PATH       O_STAT    ATFLAGS   UN       UN
 #define STRACE_UTIMENSAT    NORMAL  RC0    DIRFD      PATH       O_TIME2   ATFLAGS   UN       UN
+#define STRACE_GETCPU       NORMAL  RC0    O_I32      O_I32      UN        UN        UN       UN
 #define STRACE_POLL         TWOWAY  I32    IO_POLL    I32        UN        UN        UN       UN
 #define STRACE_PPOLL        TWOWAY  RC0    IO_POLL    IO_TIME    I_SIGSET  SSIZE_    UN       UN
 #define STRACE_LSEEK        NORMAL  OFF    FD         OFF        WHENCE    UN        UN       UN

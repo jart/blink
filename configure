@@ -712,6 +712,9 @@ fi
 ( config setreuid "checking for setreuid()... " uncomment "#define HAVE_SETREUID" ) &
 ( config fdatasync "checking for fdatasync()... " uncomment "#define HAVE_FDATASYNC" ) &
 ( config sendto_zero "checking for sendto(0.0.0.0)... " uncomment "#define HAVE_SENDTO_ZERO" ) &
+( config getcpu "checking for getcpu()... " uncomment "#define HAVE_GETCPU" ) &
+( config sched_getcpu "checking for sched_getcpu()... " uncomment "#define HAVE_SCHED_GETCPU" ) &
+( config pthread_cpu_number_np "checking for pthread_cpu_number_np()... " uncomment "#define HAVE_PTHREAD_CPU_NUMBER_NP" ) &
 wait
 ( config struct_timezone "checking for struct timezone... " uncomment "#define HAVE_STRUCT_TIMEZONE" ) &
 ( config sa_len "checking for sockaddr::sa_len... " uncomment "#define HAVE_SA_LEN" ) &

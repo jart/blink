@@ -539,6 +539,14 @@ void Strace(struct Machine *m, const char *func, bool isentry, const char *fmt,
         goto JustPrintHex;
       }
 #endif
+    } else if (c == O_I32[0]) {
+      const u8 *ptr;
+      if ((ptr = (const u8 *)SchlepR(m, arg, 4))) {
+        i32 i = Read32(ptr);
+        APPEND("%" PRId32, i);
+      } else {
+        goto JustPrintHex;
+      }
     } else if (c == IO_FDSET[0]) {
       const u8 *fdset;
       if ((fdset = (const u8 *)SchlepR(m, arg, FD_SETSIZE_LINUX / 8))) {

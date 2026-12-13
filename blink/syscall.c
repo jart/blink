@@ -1243,8 +1243,8 @@ int GetOflags(struct Machine *m, int fildes) {
 static int GrowDown(struct Machine *m, i64 virt, i64 size, u64 key) {
   i64 grow, limit, pagesize;
   pagesize = FLAG_pagesize;
-  limit = MIN(Read64(m->system->rlim[RLIMIT_STACK_LINUX].cur),
-              (u64)kMaxGrowDown);
+  limit =
+      MIN(Read64(m->system->rlim[RLIMIT_STACK_LINUX].cur), (u64)kMaxGrowDown);
   for (grow = 0; size + grow + pagesize <= limit; grow += pagesize) {
     if (virt - grow - pagesize < pagesize)
       break;  // avoid null page
@@ -3387,6 +3387,29 @@ static int SysSync(struct Machine *m) {
   free(p);
   return enosys();
 #endif
+}
+
+static int SysGetCpu(struct Machine *m, i64 opt_out_cpu_addr,
+                     i64 opt_out_node_addr) {
+  u8 i32buf[4];
+  int rc, cpu, node;
+  if ((opt_out_cpu_addr &&
+       !IsValidMemory(m, opt_out_cpu_addr, 4, PROT_WRITE)) ||
+      (opt_out_node_addr &&
+       !IsValidMemory(m, opt_out_node_addr, 4, PROT_WRITE)))
+    return -1;
+  rc = GetCpu(&cpu, &node);
+  if (rc != -1) {
+    if (opt_out_cpu_addr) {
+      Write32(i32buf, cpu);
+      CopyToUserWrite(m, opt_out_cpu_addr, i32buf, sizeof(i32buf));
+    }
+    if (opt_out_node_addr) {
+      Write32(i32buf, node);
+      CopyToUserWrite(m, opt_out_node_addr, i32buf, sizeof(i32buf));
+    }
+  }
+  return rc;
 }
 
 static int CheckSyncable(int fildes) {
@@ -6287,6 +6310,7 @@ void OpSyscall(P) {
     SYSCALL(2, 0x09E, "arch_prctl", SysArchPrctl, STRACE_2);
     SYSCALL(2, 0x0A0, "setrlimit", SysSetrlimit, STRACE_SETRLIMIT);
     SYSCALL(0, 0x0A2, "sync", SysSync, STRACE_SYNC);
+    SYSCALL(2, 0x0A8, "getcpu", SysGetCpu, STRACE_GETCPU);
     SYSCALL(3, 0x0D9, "getdents", SysGetdents, STRACE_3);
     SYSCALL(1, 0x0DA, "set_tid_address", SysSetTidAddress, STRACE_1);
     SYSCALL(4, 0x0DD, "fadvise", SysFadvise, STRACE_4);
