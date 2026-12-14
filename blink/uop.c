@@ -84,6 +84,21 @@ MICRO_OP static void Convert16(P) {
 }
 const nexgen32e_f kConvert[] = {Convert16, Convert32, Convert64};
 
+// these are used by the interpreter too, so they're outside HAVE_JIT
+MICRO_OP i64 Bswap16(u64 x) {
+  return SWAP16((u16)x);
+}
+
+MICRO_OP i64 Bswap32(u64 x) {
+  return SWAP32((u32)x);
+}
+
+MICRO_OP i64 Bswap64(u64 x) {
+  return SWAP64(x);
+}
+
+const bswap_f kBswap[4] = {0, Bswap16, Bswap32, Bswap64};
+
 #ifndef DISABLE_AVX
 
 #if X86_INTRINSICS
@@ -1380,20 +1395,6 @@ MICRO_OP i64 JustNeg(u64 x) {
 MICRO_OP i64 JustDec(u64 x) {
   return x - 1;
 }
-
-MICRO_OP i64 Bswap16(u64 x) {
-  return SWAP16((u16)x);
-}
-
-MICRO_OP i64 Bswap32(u64 x) {
-  return SWAP32((u32)x);
-}
-
-MICRO_OP i64 Bswap64(u64 x) {
-  return SWAP64(x);
-}
-
-const bswap_f kBswap[4] = {0, Bswap16, Bswap32, Bswap64};
 
 MICRO_OP static i64 FastDec64(u64 x, struct Machine *m) {
   u64 z;

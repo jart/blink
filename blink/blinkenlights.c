@@ -2001,7 +2001,7 @@ static void DrawFrames(struct Panel *p) {
   i64 sym;
   u8 *r;
   const char *name;
-  char *s, line[256], demangled[8192];
+  char *s, line[256];
   i64 sp, bp, rp;
   if (p->top == p->bottom)
     return;
@@ -2015,6 +2015,7 @@ static void DrawFrames(struct Panel *p) {
   for (i = 0; i < p->bottom - p->top;) {
     sym = DisFindSym(dis, rp);
     name = sym != -1 ? dis->syms.p[sym].name : "UNKNOWN";
+    char *demangled = malloc(8192);
     if (blink_is_mangled(name) &&
         blink_demangle(demangled, name, sizeof(demangled)) != -1)
       name = demangled;
@@ -2022,6 +2023,7 @@ static void DrawFrames(struct Panel *p) {
     s += sprintf(s, "%0*" PRIx64 " %0*" PRIx64 " ", GetAddrHexWidth(),
                  m->ss.base + bp, GetAddrHexWidth(), rp);
     s += sprintf(s, "%.*s", DIS_MAX_SYMBOL_LENGTH, name);
+    free(demangled);
     AppendPanel(p, i - framesstart, line);
     if (sym != -1 && rp != dis->syms.p[sym].addr) {
       snprintf(line, sizeof(line), "+%#" PRIx64 "", rp - dis->syms.p[sym].addr);
