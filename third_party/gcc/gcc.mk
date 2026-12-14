@@ -204,7 +204,7 @@ o/musl/config.h:							\
 		o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc	\
 		$(VM)
 	@mkdir -p $(@D)
-	env -u CFLAGS -u CPPFLAGS -u LDFLAGS				\
-	  CC="$(strip $(VM) o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc) -static" \
-	  CONFIG_RUNNER="$(VM)" CONFIG_OUT=$(@D) ./configure >$(@D)/configure.out 2>&1 || \
+	(unset CFLAGS CPPFLAGS LDFLAGS;					\
+	 CC="$(strip $(VM) o/third_party/gcc/x86_64/bin/x86_64-linux-musl-gcc) -static" \
+	 CONFIG_RUNNER="$(VM)" CONFIG_OUT=$(@D) ./configure) >$(@D)/configure.out 2>&1 || \
 	  { cat $(@D)/configure.out; exit 1; }
