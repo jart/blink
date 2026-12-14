@@ -16,10 +16,12 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
+#include "blink/alu.h"
 #include "blink/bus.h"
 #include "blink/endian.h"
 #include "blink/machine.h"
 #include "blink/modrm.h"
+#include "blink/rde.h"
 #include "blink/swap.h"
 #include "blink/types.h"
 
@@ -65,9 +67,44 @@ static void OpCrc32(P) {
                    1 << RegLog2(rde)));
 }
 
+// note: 0F38F0 has an even opcode, so the decoder thinks it's a byte op
+// and RegLog2() says zero; the `w` jitter modifier uses WordLog2 instead
+static void OpMovbeGvqpM(P) {
+  WriteRegister(rde, RegRexrReg(m, rde),
+                kBswap[WordLog2(rde)](ReadMemory(
+                    rde, GetModrmRegisterWordPointerReadOszRexw(A))));
+  if (IsMakingPath(m)) {
+    Jitter(A,
+           "wB"     // res0 = GetRegOrMem[force16/32/64bit](RexbRm)
+           "t"      // arg0 = res0
+           "m"      // call micro-op (Bswap16/32/64)
+           "r0wC",  // PutReg[force16/32/64bit](RexrReg, res0)
+           kBswap[WordLog2(rde)]);
+  }
+}
+
+static void OpMovbeMGvqp(P) {
+  WriteMemory(rde, GetModrmRegisterWordPointerWriteOszRexw(A),
+              kBswap[WordLog2(rde)](ReadRegister(rde, RegRexrReg(m, rde))));
+  if (IsMakingPath(m)) {
+    Jitter(A,
+           "A"     // res0 = GetReg(RexrReg)
+           "t"     // arg0 = res0
+           "m"     // call micro-op (Bswap16/32/64)
+           "r0D",  // PutRegOrMem(RexbRm, res0)
+           kBswap[WordLog2(rde)]);
+  }
+}
+
 void Op2f01(P) {
-  if (!Rep(rde) && !Osz(rde)) {
-    OpUdImpl(m);  // TODO: movbe
+  if (!Rep(rde)) {
+    if (IsModrmRegister(rde)) {
+      OpUdImpl(m);  // movbe only accepts memory operands
+    } else if (!(Opcode(rde) & 1)) {
+      OpMovbeGvqpM(A);
+    } else {
+      OpMovbeMGvqp(A);
+    }
   } else if (Rep(rde) == 2 && (!Osz(rde) || (Opcode(rde) & 1))) {
     OpCrc32(A);  // crc32w uses the 66 prefix
   } else {

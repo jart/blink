@@ -17,10 +17,13 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include "blink/avx.h"
+#include <fenv.h>
 #include <math.h>
 #include <string.h>
+#include "blink/bitscan.h"
 #include "blink/endian.h"
 #include "blink/flags.h"
+#include "blink/fpu.h"
 #include "blink/machine.h"
 #include "blink/macros.h"
 #include "blink/modrm.h"
@@ -1042,6 +1045,164 @@ static void OpVcvt256(P) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// HALF PRECISION CONVERSIONS (F16C)
+//
+// These are done in software, since the host might not have hardware
+// for binary16. Host exception flags are raised by hand, so GetMxcsr()
+// will report them to the guest like it does for everything else.
+//
+// - vcvtph2ps is exact. It quiets signaling nans (raising invalid) and
+//   converts denormal halfs to normal singles, ignoring MXCSR.DAZ.
+// - vcvtps2ph rounds using imm8[1:0], or MXCSR.RC if imm8[2] is set.
+//   MXCSR.DAZ is honored but MXCSR.FTZ is not, so denormal halfs are
+//   produced. Nans are quieted and their payloads are truncated. Like
+//   x86, tininess for the underflow flag is detected after rounding.
+
+static u32 HalfToSingle(u32 h) {
+  int i;
+  u32 s, e, m;
+  s = (h & 0x8000) << 16;
+  e = (h >> 10) & 31;
+  m = h & 0x3ff;
+  if (e == 31) {
+    if (!m)
+      return s | 0x7f800000;  // infinity
+    if (!(m & 0x200))
+      feraiseexcept(FE_INVALID);  // signaling nan
+    return s | 0x7fc00000 | m << 13;
+  }
+  if (!e) {
+    if (!m)
+      return s;  // zero
+    i = bsr(m);  // denormal half is m * 2^-24
+    return s | (u32)(i + 103) << 23 | (m << (23 - i) & 0x7fffff);
+  }
+  return s | (e + 112) << 23 | m << 13;
+}
+
+static u64 RoundHalf(u64 x, int shift, bool neg, int rc, bool *inexact) {
+  u64 q, rem, half;
+  if (shift > 40) {
+    q = 0;  // x has at most 24 bits, so it's below half of one ulp
+    rem = x;
+    half = (u64)1 << 40;
+  } else {
+    q = x >> shift;
+    rem = x & (((u64)1 << shift) - 1);
+    half = (u64)1 << (shift - 1);
+  }
+  if (rem) {
+    *inexact = true;
+    switch (rc) {
+      case 0:  // nearest even
+        q += rem > half || (rem == half && (q & 1));
+        break;
+      case 1:  // toward -inf
+        q += neg;
+        break;
+      case 2:  // toward +inf
+        q += !neg;
+        break;
+      default:  // toward zero
+        break;
+    }
+  }
+  return q;
+}
+
+static u32 SingleToHalf(u32 f, int rc, u32 mxcsr) {
+  bool neg, inexact, tiny;
+  u32 s, e, m, sig, bits;
+  int exp, top, q;
+  neg = f >> 31;
+  s = (f >> 16) & 0x8000;
+  e = (f >> 23) & 255;
+  m = f & 0x7fffff;
+  if (e == 255) {
+    if (!m)
+      return s | 0x7c00;  // infinity
+    if (!(m & 0x400000))
+      feraiseexcept(FE_INVALID);  // signaling nan
+    return s | 0x7e00 | m >> 13;
+  }
+  if (!e) {
+    if (!m || (mxcsr & kMxcsrDaz))
+      return s;  // zero
+    sig = m;     // denormal single is m * 2^-149
+    exp = -149;
+  } else {
+    sig = m | 0x800000;
+    exp = (int)e - 150;
+  }
+  // value = sig * 2^exp, whose highest set bit has weight 2^top
+  // half has 11 bits of precision and a minimum quantum of 2^-24
+  top = exp + bsr(sig);
+  q = top - 10;
+  if (q < -24)
+    q = -24;
+  inexact = false;
+  // the result's bits are ((q + 24) << 10) + significand, which also
+  // works for denormals, and carries from rounding into the exponent
+  bits = ((q + 24) << 10) + RoundHalf(sig, q - exp, neg, rc, &inexact);
+  if (bits >= 0x7c00) {
+    feraiseexcept(FE_OVERFLOW | FE_INEXACT);
+    if (rc == 0 || (rc == 1 && neg) || (rc == 2 && !neg)) {
+      return s | 0x7c00;  // infinity
+    } else {
+      return s | 0x7bff;  // largest finite
+    }
+  }
+  if (inexact) {
+    feraiseexcept(FE_INEXACT);
+    // tiny means below 2^-14 after rounding with unbounded exponent
+    tiny = top < -15;
+    if (top == -15) {
+      bool ignored = false;
+      tiny = RoundHalf(sig, top - 10 - exp, neg, rc, &ignored) < 2048;
+    }
+    if (tiny) {
+      feraiseexcept(FE_UNDERFLOW);
+    }
+  }
+  return s | bits;
+}
+
+// vcvtph2ps xmm, xmm/m64
+// vcvtph2ps ymm, xmm/m128
+static void OpVcvtph2ps(P) {
+  int i, n;
+  u8 x[32], r[32];
+  if (!Osz(rde) || Rexw(rde) || Vreg(rde))
+    OpUdImpl(m);
+  n = Ymm(rde) ? 8 : 4;
+  GetRm(A, x, n * 2);
+  for (i = 0; i < n; ++i) {
+    Put32(r + i * 4, HalfToSingle(Get16(x + i * 2)));
+  }
+  PutYmm(m, RexrReg(rde), r, n * 4);
+}
+
+// vcvtps2ph xmm/m64, xmm, imm8
+// vcvtps2ph xmm/m128, ymm, imm8
+static void OpVcvtps2ph(P) {
+  int i, n, rc;
+  u8 x[32], r[16];
+  if (!Osz(rde) || Rexw(rde) || Vreg(rde))
+    OpUdImpl(m);
+  n = Ymm(rde) ? 8 : 4;
+  rc = uimm0 & 4 ? (m->mxcsr & kMxcsrRc) >> 13 : uimm0 & 3;
+  GetYmm(m, RexrReg(rde), x);
+  for (i = 0; i < n; ++i) {
+    Put16(r + i * 2, SingleToHalf(Get32(x + i * 4), rc, m->mxcsr));
+  }
+  if (IsModrmRegister(rde)) {
+    PutYmm(m, RexbRm(rde), r, n * 2);
+  } else {
+    memcpy(ComputeReserveAddressWrite(A, n * 2), r, n * 2);
+  }
+}
+
+////////////////////////////////////////////////////////////////////////////////
 // DISPATCH
 
 static bool DispatchSpecial(P) {
@@ -1070,6 +1231,12 @@ static bool DispatchSpecial(P) {
       return true;
     case 0x20C:
       OpVpermilVar(A, false);
+      return true;
+    case 0x213:
+      OpVcvtph2ps(A);
+      return true;
+    case 0x31D:
+      OpVcvtps2ph(A);
       return true;
     case 0x20D:
       OpVpermilVar(A, true);

@@ -1095,7 +1095,7 @@ TEST(ild, testWideNops) {
   EXPECT_EQ(9, ild("f\017\037\204\000\000\000\000\000", 9));
 }
 
-#ifndef DISABLE_BMI2
+#ifndef DISABLE_AVX
 
 TEST(ild, mulx) {
   // mulx %rbx,%rdx,%rcx
@@ -1124,4 +1124,4 @@ TEST(ild, shlx) {
   EXPECT_TRUE(Osz(xedd.op.rde));        //
 }
 
-#endif /* DISABLE_BMI2 */
+#endif /* DISABLE_AVX */

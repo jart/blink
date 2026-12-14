@@ -1056,28 +1056,9 @@ static u64 AluPopcnt(u64 x, struct Machine *m) {
   return popcount(x);
 }
 
-static u64 AluLzcnt(u64 x, struct Machine *m, int bits) {
-  u64 r = x ? bsf(x) : bits;
-  m->flags = SetFlag(m->flags, FLAGS_CF, !x);
-  m->flags = SetFlag(m->flags, FLAGS_ZF, !r);
-  return r;
-}
-static u64 AluLzcnt64(u64 x, struct Machine *m) {
-  return AluLzcnt(x, m, 64);
-}
-static u64 AluLzcnt32(u64 x, struct Machine *m) {
-  return AluLzcnt(x, m, 32);
-}
-static u64 AluLzcnt16(u64 x, struct Machine *m) {
-  return AluLzcnt(x, m, 16);
-}
-static u64 AluBsf(u64 x, struct Machine *m) {
-  m->flags = SetFlag(m->flags, FLAGS_ZF, !x);
-  return x ? bsf(x) : 0;
-}
-
+// tzcnt (f3 0f bc) is bsf with a defined result for zero
 static u64 AluTzcnt(u64 x, struct Machine *m, int bits) {
-  u64 r = x ? bsr(x) : bits;
+  u64 r = x ? bsf(x) : bits;
   m->flags = SetFlag(m->flags, FLAGS_CF, !x);
   m->flags = SetFlag(m->flags, FLAGS_ZF, !r);
   return r;
@@ -1090,6 +1071,27 @@ static u64 AluTzcnt32(u64 x, struct Machine *m) {
 }
 static u64 AluTzcnt16(u64 x, struct Machine *m) {
   return AluTzcnt(x, m, 16);
+}
+static u64 AluBsf(u64 x, struct Machine *m) {
+  m->flags = SetFlag(m->flags, FLAGS_ZF, !x);
+  return x ? bsf(x) : 0;
+}
+
+// lzcnt (f3 0f bd) counts from the top of the operand, unlike bsr
+static u64 AluLzcnt(u64 x, struct Machine *m, int bits) {
+  u64 r = x ? bits - 1 - bsr(x) : bits;
+  m->flags = SetFlag(m->flags, FLAGS_CF, !x);
+  m->flags = SetFlag(m->flags, FLAGS_ZF, !r);
+  return r;
+}
+static u64 AluLzcnt64(u64 x, struct Machine *m) {
+  return AluLzcnt(x, m, 64);
+}
+static u64 AluLzcnt32(u64 x, struct Machine *m) {
+  return AluLzcnt(x, m, 32);
+}
+static u64 AluLzcnt16(u64 x, struct Machine *m) {
+  return AluLzcnt(x, m, 16);
 }
 static u64 AluBsr(u64 x, struct Machine *m) {
   m->flags = SetFlag(m->flags, FLAGS_ZF, !x);
@@ -1115,11 +1117,11 @@ static void OpBsf(P) {
   u64 (*op)(u64, struct Machine *);
   if (Rep(rde) == 3) {
     if (Rexw(rde)) {
-      op = AluLzcnt64;
+      op = AluTzcnt64;
     } else if (!Osz(rde)) {
-      op = AluLzcnt32;
+      op = AluTzcnt32;
     } else {
-      op = AluLzcnt16;
+      op = AluTzcnt16;
     }
   } else {
     op = AluBsf;
@@ -1131,11 +1133,11 @@ static void OpBsr(P) {
   u64 (*op)(u64, struct Machine *);
   if (Rep(rde) == 3) {
     if (Rexw(rde)) {
-      op = AluTzcnt64;
+      op = AluLzcnt64;
     } else if (!Osz(rde)) {
-      op = AluTzcnt32;
+      op = AluLzcnt32;
     } else {
-      op = AluTzcnt16;
+      op = AluLzcnt16;
     }
   } else {
     op = AluBsr;
@@ -1635,12 +1637,12 @@ static void OpEmms(P) {
 #endif
 
 #ifdef DISABLE_AVX
-#ifdef DISABLE_BMI2
 #define Op2f5  OpUd
 #define Op2f6  OpUd
 #define OpShx  OpUd
 #define OpRorx OpUd
-#endif
+#define OpAndn OpUd
+#define OpBls  OpUd
 #endif
 
 #ifdef DISABLE_BCD
@@ -2191,6 +2193,8 @@ nexgen32e_f GetOp(long op) {
       XLAT(0x240, OpSsePmulld);
       XLAT(0x2f0, Op2f01);
       XLAT(0x2f1, Op2f01);
+      XLAT(0x2f2, OpAndn);
+      XLAT(0x2f3, OpBls);
       XLAT(0x2f5, Op2f5);
       XLAT(0x2f6, Op2f6);
       XLAT(0x2f7, OpShx);

@@ -119,6 +119,11 @@
 #define FEATURE_XSAVE    (1u << 19)
 #define FEATURE_FXSAVE   (1u << 20)
 #define FEATURE_OSXSAVE  (1u << 21)
+#define FEATURE_MOVBE    (1u << 22)
+#define FEATURE_INVTSC   (1u << 23)
+#define FEATURE_F16C     (1u << 24)
+#define FEATURE_BMI      (1u << 25)
+#define FEATURE_LZCNT    (1u << 26)
 
 #define ENABLE(FEATURE) !(g_features_disabled & FEATURE_##FEATURE)
 
@@ -187,6 +192,8 @@ void OpCpuid(P) {
 #ifndef DISABLE_X87
       dx |= ENABLE(FPU) << 0;
 #endif
+      cx |= ENABLE(MOVBE) << 22;
+      cx |= ENABLE(F16C) << 29;
       break;
     case 2:  // Cache and TLB information
       ax = 0x76035a01;
@@ -204,11 +211,10 @@ void OpCpuid(P) {
           bx |= ENABLE(ERMS) << 9;
           bx |= ENABLE(RDSEED) << 18;
           cx |= ENABLE(RDPID) << 22;
+          bx |= ENABLE(BMI) << 3;
 #ifndef DISABLE_AVX
-#ifndef DISABLE_BMI2
           bx |= ENABLE(BMI2) << 8;
           bx |= ENABLE(ADX) << 19;
-#endif
 #endif
           break;
         default:
@@ -218,6 +224,7 @@ void OpCpuid(P) {
     case 0x80000001:
       jit = !IsJitDisabled(&m->system->jit);
       cx |= 1 << 0;     // lahf
+      cx |= ENABLE(LZCNT) << 5;
       cx |= jit << 31;  // jit
       dx |= ENABLE(FPU) << 0;
       dx |= 1 << 8;   // cmpxchg8b
@@ -245,7 +252,7 @@ void OpCpuid(P) {
       }
       break;
     case 0x80000007:
-      dx |= 1 << 8;  // invtsc
+      dx |= ENABLE(INVTSC) << 8;  // invtsc
       break;
     case 4:  // cpu cache information
       // - Level 1 data 8-way 32,768 byte cache w/ 64 sets of 64 byte
@@ -333,6 +340,8 @@ static unsigned GetFeatureBit(const char *name) {
     return FEATURE_RDRND;
   if (!strcasecmp(name, "RDSEED"))
     return FEATURE_RDSEED;
+  if (!strcasecmp(name, "BMI"))
+    return FEATURE_BMI;
   if (!strcasecmp(name, "BMI2"))
     return FEATURE_BMI2;
   if (!strcasecmp(name, "ADX"))
@@ -347,6 +356,14 @@ static unsigned GetFeatureBit(const char *name) {
     return FEATURE_FXSAVE;
   if (!strcasecmp(name, "OSXSAVE"))
     return FEATURE_OSXSAVE;
+  if (!strcasecmp(name, "MOVBE"))
+    return FEATURE_MOVBE;
+  if (!strcasecmp(name, "INVTSC"))
+    return FEATURE_INVTSC;
+  if (!strcasecmp(name, "F16C"))
+    return FEATURE_F16C;
+  if (!strcasecmp(name, "LZCNT"))
+    return FEATURE_LZCNT;
   return 0;
 }
 
@@ -355,8 +372,9 @@ void DisableFeature(const char *name) {
   if (!bit) {
     fprintf(stderr, "error: unknown instruction set (valid values are fpu, "
                     "mmx, sse3, ssse3, sse4_1, sse4_2, clmul, avx, avx2, fma, "
-                    "erms, popcnt, rdpid rdrnd, rdseed, bmi2, adx, fsgsbase, "
-                    "rdtscp, xsave, fxsave, osxsave)\n");
+                    "erms, popcnt, rdpid rdrnd, rdseed, bmi, bmi2, adx, "
+                    "fsgsbase, rdtscp, xsave, fxsave, osxsave, movbe, invtsc, "
+                    "f16c, lzcnt)\n");
     exit(1);
   }
   g_features_disabled |= bit;

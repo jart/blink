@@ -45,8 +45,14 @@ extern const aluop_f kAluFast[8][4];
 extern const aluop_f kJustBsuCl32[8];
 extern const aluop_f kJustBsuCl64[8];
 
+typedef i64 (*bswap_f)(u64);
+extern const bswap_f kBswap[4];  // indexed by WordLog2 (1, 2, or 3)
+
 i64 JustDec(u64);
 i64 JustNeg(u64);
+i64 Bswap16(u64);
+i64 Bswap32(u64);
+i64 Bswap64(u64);
 i64 JustAdd(struct Machine *, u64, u64);
 i64 JustOr(struct Machine *, u64, u64);
 i64 JustAdc(struct Machine *, u64, u64);

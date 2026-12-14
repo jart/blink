@@ -1313,6 +1313,17 @@ const char *DisSpecMap2(struct XedDecodedInst *x, char *p) {
       break;
     case 0xF2:
       return "andn %Gdqp %Bdqp Edqp";
+    case 0xF3:
+      switch (ModrmReg(x->op.rde)) {
+        case 1:
+          return "blsr %Bdqp Edqp";
+        case 2:
+          return "blsmsk %Bdqp Edqp";
+        case 3:
+          return "blsi %Bdqp Edqp";
+        default:
+          return UNKNOWN;
+      }
     case 0xF5:
       if (Rep(x->op.rde) == 2) {
         return "pdep %Gdqp %Bdqp Edqp";
@@ -1341,7 +1352,7 @@ const char *DisSpecMap2(struct XedDecodedInst *x, char *p) {
       } else if (Rep(x->op.rde) == 3) {
         return "sarx %Gdqp Edqp %Bdqp";
       } else {
-        return "wut";
+        return "bextr %Gdqp Edqp %Bdqp";
       }
     default:
       return UNKNOWN;
@@ -1459,6 +1470,10 @@ static const char *DisSpecVexSpecial(struct XedDecodedInst *x, char *p) {
                         : (mem ? "vcvtpd2dqx %Vdq Wdq" : 0);
       }
       return 0;
+    case 0x213:
+      return Osz(rde) ? "vcvtph2ps %Vdq Wo" : 0;
+    case 0x31D:
+      return Osz(rde) ? "vcvtps2ph Wo %Vdq Ib" : 0;
     case 0x150:
       return Osz(rde) ? "vmovmskpd %Gdqp %Udq" : "vmovmskps %Gdqp %Udq";
     case 0x177:

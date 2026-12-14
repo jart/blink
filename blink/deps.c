@@ -270,6 +270,15 @@ int GetFlagClobbers(u64 rde) {
       } else {
         return 0;
       }
+    case 0x2f2:  // andn
+    case 0x2f3:  // blsr, blsmsk, blsi
+      return CF | ZF | SF | OF | AF | PF;
+    case 0x2f7:
+      if (!Osz(rde) && !Rep(rde)) {
+        return CF | ZF | SF | OF | AF | PF;  // bextr
+      } else {
+        return 0;  // shlx, shrx, sarx
+      }
   }
 }
 

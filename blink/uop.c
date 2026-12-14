@@ -85,7 +85,6 @@ MICRO_OP static void Convert16(P) {
 const nexgen32e_f kConvert[] = {Convert16, Convert32, Convert64};
 
 #ifndef DISABLE_AVX
-#ifndef DISABLE_BMI2
 
 #if X86_INTRINSICS
 MICRO_OP i64 Adcx32(u64 x, u64 y, struct Machine *m) {
@@ -220,7 +219,6 @@ MICRO_OP i64 Adox64(u64 x, u64 y, struct Machine *m) {
 }
 #endif               /* !ARM_INTRINSICS */
 
-#endif /* !DISABLE_BMI2 */
 #endif /* !DISABLE_AVX */
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1363,7 +1361,6 @@ MICRO_OP void MulAxDx(u64 x, struct Machine *m) {
   Put64(m->dx, z >> 64);
 }
 #ifndef DISABLE_AVX
-#ifndef DISABLE_BMI2
 MICRO_OP void Mulx64(u64 x,              //
                      struct Machine *m,  //
                      long vreg,          //
@@ -1373,7 +1370,6 @@ MICRO_OP void Mulx64(u64 x,              //
   Put64(m->weg[vreg], z);
   Put64(m->weg[rexrreg], z >> 64);
 }
-#endif /* !DISABLE_BMI2 */
 #endif /* !DISABLE_AVX */
 #endif /* HAVE_INT128 */
 
@@ -1384,6 +1380,20 @@ MICRO_OP i64 JustNeg(u64 x) {
 MICRO_OP i64 JustDec(u64 x) {
   return x - 1;
 }
+
+MICRO_OP i64 Bswap16(u64 x) {
+  return SWAP16((u16)x);
+}
+
+MICRO_OP i64 Bswap32(u64 x) {
+  return SWAP32((u32)x);
+}
+
+MICRO_OP i64 Bswap64(u64 x) {
+  return SWAP64(x);
+}
+
+const bswap_f kBswap[4] = {0, Bswap16, Bswap32, Bswap64};
 
 MICRO_OP static i64 FastDec64(u64 x, struct Machine *m) {
   u64 z;
