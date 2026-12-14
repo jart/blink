@@ -273,14 +273,28 @@ float fmaf_(float x, float y, float z)
 /* #pragma STDC FENV_ACCESS ON */
 	double xy, result;
 	union {double f; uint64_t i;} u;
-	int e;
+	int e, drop;
+	uint64_t sig;
+	int halfway;
 
 	xy = (double)x * y;
 	result = xy + z;
 	u.f = result;
 	e = u.i>>52 & 0x7ff;
+	/* blink: musl and freebsd assume the halfway bit of a float is always
+	   29 bits down in the double, but that's only true if the float is
+	   normal. each binade below FLT_MIN drops one more bit, until 2^-150,
+	   the smallest halfway point. without this, subnormal results could
+	   be rounded twice, e.g. fmaf(0x1.000002p-75f, 0x1.fffffcp-76f,
+	   0x1.000004p-127f) gave 0x1.000008p-127f instead of 0x1.000004p-127f.
+	   xy+z is never a subnormal double, so the implicit bit is always set
+	   unless the result is zero, which can't be a halfway case anyway */
+	drop = e < 0x3ff-126 ? 29 + (0x3ff-126 - e) : 29;
+	sig = (u.i & ((1ull<<52)-1)) | 1ull<<52;
+	halfway = drop <= 53 &&
+		(sig & ((2ull<<(drop-1))-1)) == 1ull<<(drop-1);
 	/* Common case: The double precision result is fine. */
-	if ((u.i & 0x1fffffff) != 0x10000000 || /* not a halfway case */
+	if (!halfway ||                         /* not a halfway case */
 		e == 0x7ff ||                   /* NaN */
 		(result - xy == z && result - z == xy) || /* exact */
 		fegetround() != FE_TONEAREST)       /* not round-to-nearest */
