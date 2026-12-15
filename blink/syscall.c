@@ -1826,6 +1826,39 @@ static int GetNoRestart(struct Machine *m, int fildes, bool *norestart) {
   return 0;
 }
 
+#ifndef __linux
+// linux honors SO_RCVTIMEO for accept(), and fails with EAGAIN once the
+// timeout elapses, but xnu and the bsds ignore it and block forever. so
+// we emulate linux by waiting for the listening socket to be readable.
+static int WaitForAcceptTimeout(struct Machine *m, int fildes) {
+  i64 ms;
+  int rc, fl;
+  struct pollfd pfd;
+  struct timeval tv = {0};
+  socklen_t len = sizeof(tv);
+  if ((fl = VfsFcntl(fildes, F_GETFL)) == -1)
+    return -1;
+  if (fl & O_NONBLOCK)
+    return 0;
+  if (VfsGetsockopt(fildes, SOL_SOCKET, SO_RCVTIMEO, &tv, &len))
+    return 0;
+  if (!tv.tv_sec && !tv.tv_usec)
+    return 0;
+  if (tv.tv_sec >= INT_MAX / 1000) {
+    ms = INT_MAX;
+  } else {
+    ms = (i64)tv.tv_sec * 1000 + (tv.tv_usec + 999) / 1000;
+  }
+  pfd.fd = fildes;
+  pfd.events = POLLIN;
+  pfd.revents = 0;
+  INTERRUPTIBLE(false, rc = VfsPoll(&pfd, 1, ms));
+  if (!rc)
+    return eagain();
+  return rc == -1 ? -1 : 0;
+}
+#endif
+
 static int SysAccept4(struct Machine *m, i32 fildes, i64 sockaddr_addr,
                       i64 sockaddr_size_addr, i32 flags) {
   struct Fd *fd;
@@ -1856,6 +1889,10 @@ static int SysAccept4(struct Machine *m, i32 fildes, i64 sockaddr_addr,
   }
   if (!(lim = GetFileDescriptorLimit(m->system)))
     return emfile();
+#ifndef __linux
+  if (!restartable && WaitForAcceptTimeout(m, fildes) == -1)
+    return -1;
+#endif
   addrlen = sizeof(addr);
   INTERRUPTIBLE(restartable,
                 newfd = VfsAccept(fildes, (struct sockaddr *)&addr, &addrlen));
@@ -2646,6 +2683,7 @@ static i64 SysRead(struct Machine *m, i32 fildes, i64 addr, u64 size) {
   i64 rc;
   int oflags;
   struct Fd *fd;
+  bool norestart;
   struct Iovs iv;
   ssize_t (*readv_impl)(int, const struct iovec *, int);
   if (size > NUMERIC_MAX(size_t))
@@ -2655,9 +2693,11 @@ static i64 SysRead(struct Machine *m, i32 fildes, i64 addr, u64 size) {
     unassert(fd->cb);
     unassert(readv_impl = fd->cb->readv);
     oflags = fd->oflags;
+    norestart = fd->norestart;
   } else {
     readv_impl = 0;
     oflags = 0;
+    norestart = false;
   }
   UNLOCK(&m->system->fds.lock);
   if (!fd)
@@ -2667,7 +2707,7 @@ static i64 SysRead(struct Machine *m, i32 fildes, i64 addr, u64 size) {
   if (size) {
     InitIovs(&iv);
     if ((rc = AppendIovsReal(m, &iv, addr, size, PROT_WRITE)) != -1) {
-      RESTARTABLE(rc = readv_impl(fildes, iv.p, iv.i));
+      INTERRUPTIBLE(!norestart, rc = readv_impl(fildes, iv.p, iv.i));
       if (rc != -1)
         SetWriteAddr(m, addr, rc);
     }
@@ -2682,6 +2722,7 @@ static i64 SysWrite(struct Machine *m, i32 fildes, i64 addr, u64 size) {
   i64 rc;
   int oflags;
   struct Fd *fd;
+  bool norestart;
   struct Iovs iv;
   ssize_t (*writev_impl)(int, const struct iovec *, int);
   if (size > NUMERIC_MAX(size_t))
@@ -2691,9 +2732,11 @@ static i64 SysWrite(struct Machine *m, i32 fildes, i64 addr, u64 size) {
     unassert(fd->cb);
     unassert(writev_impl = fd->cb->writev);
     oflags = fd->oflags;
+    norestart = fd->norestart;
   } else {
     writev_impl = 0;
     oflags = 0;
+    norestart = false;
   }
   UNLOCK(&m->system->fds.lock);
   if (!fd)
@@ -2703,7 +2746,7 @@ static i64 SysWrite(struct Machine *m, i32 fildes, i64 addr, u64 size) {
   if (size) {
     InitIovs(&iv);
     if ((rc = AppendIovsReal(m, &iv, addr, size, PROT_READ)) != -1) {
-      RESTARTABLE(rc = writev_impl(fildes, iv.p, iv.i));
+      INTERRUPTIBLE(!norestart, rc = writev_impl(fildes, iv.p, iv.i));
       if (rc != -1)
         SetReadAddr(m, addr, rc);
 #ifndef __linux
@@ -2811,6 +2854,7 @@ static i64 SysPreadv2(struct Machine *m, i32 fildes, i64 iovaddr, u32 iovlen,
   i64 rc;
   int oflags;
   struct Fd *fd;
+  bool norestart;
   struct Iovs iv;
   ssize_t (*readv_impl)(int, const struct iovec *, int);
   if (flags) {
@@ -2824,9 +2868,11 @@ static i64 SysPreadv2(struct Machine *m, i32 fildes, i64 iovaddr, u32 iovlen,
     unassert(fd->cb);
     unassert(readv_impl = fd->cb->readv);
     oflags = fd->oflags;
+    norestart = fd->norestart;
   } else {
     readv_impl = 0;
     oflags = 0;
+    norestart = false;
   }
   UNLOCK(&m->system->fds.lock);
   if (!fd)
@@ -2838,7 +2884,7 @@ static i64 SysPreadv2(struct Machine *m, i32 fildes, i64 iovaddr, u32 iovlen,
     if ((rc = AppendIovsGuest(m, &iv, iovaddr, iovlen, PROT_WRITE)) != -1) {
       if (iv.i) {
         if (offset == -1) {
-          RESTARTABLE(rc = readv_impl(fildes, iv.p, iv.i));
+          INTERRUPTIBLE(!norestart, rc = readv_impl(fildes, iv.p, iv.i));
         } else if (offset < 0) {
           return einval();
         } else if (offset > NUMERIC_MAX(off_t)) {
@@ -2862,6 +2908,7 @@ static i64 SysPwritev2(struct Machine *m, i32 fildes, i64 iovaddr, u32 iovlen,
   i64 rc;
   int oflags;
   struct Fd *fd;
+  bool norestart;
   struct Iovs iv;
   ssize_t (*writev_impl)(int, const struct iovec *, int);
   if (flags) {
@@ -2875,9 +2922,11 @@ static i64 SysPwritev2(struct Machine *m, i32 fildes, i64 iovaddr, u32 iovlen,
     unassert(fd->cb);
     unassert(writev_impl = fd->cb->writev);
     oflags = fd->oflags;
+    norestart = fd->norestart;
   } else {
     writev_impl = 0;
     oflags = 0;
+    norestart = false;
   }
   UNLOCK(&m->system->fds.lock);
   if (!fd)
@@ -2889,7 +2938,7 @@ static i64 SysPwritev2(struct Machine *m, i32 fildes, i64 iovaddr, u32 iovlen,
     if ((rc = AppendIovsGuest(m, &iv, iovaddr, iovlen, PROT_READ)) != -1) {
       if (iv.i) {
         if (offset == -1) {
-          RESTARTABLE(rc = writev_impl(fildes, iv.p, iv.i));
+          INTERRUPTIBLE(!norestart, rc = writev_impl(fildes, iv.p, iv.i));
           rc = HandleSigpipe(m, rc, 0);
         } else if (offset < 0) {
           return einval();
@@ -4020,9 +4069,14 @@ static i32 SysLinkat(struct Machine *m,  //
                      i32 newdirfd,       //
                      i64 newpath,        //
                      i32 flags) {
-  return VfsLink(GetDirFildes(olddirfd), LoadStr(m, oldpath),
-                 GetDirFildes(newdirfd), LoadStr(m, newpath),
-                 XlatLinkatFlags(flags));
+  int fildes;
+  const char *oldname, *newname;
+  if (!(oldname = LoadStr(m, oldpath)) || !(newname = LoadStr(m, newpath)))
+    return -1;
+  if ((flags & AT_SYMLINK_FOLLOW_LINUX) && IsTmpfilePath(m, oldname, &fildes))
+    return LinkTmpfile(m, fildes, GetDirFildes(newdirfd), newname);
+  return VfsLink(GetDirFildes(olddirfd), oldname, GetDirFildes(newdirfd),
+                 newname, XlatLinkatFlags(flags));
 }
 
 static int SysLink(struct Machine *m, i64 existingpath, i64 newpath) {
@@ -4050,7 +4104,7 @@ static void ResetSignalDispositions(struct System *s) {
         Read64(s->hands[sig - 1].handler) != SIG_DFL_LINUX &&
         (syssig = XlatSignal(sig)) != -1) {
       Write64(s->hands[sig - 1].handler, SIG_DFL_LINUX);
-      signal(syssig, SIG_DFL);
+      SetHostSignalDefault(sig);
     }
   }
   UNLOCK(&s->sig_lock);
@@ -4398,7 +4452,11 @@ static int SysSigaction(struct Machine *m, int sig, i64 act, i64 old,
 #endif
       switch (handler) {
         case SIG_DFL_LINUX:
-          syshand.sa_handler = SIG_DFL;
+          if (IsSignalDefaultEmulated(sig)) {
+            syshand.sa_sigaction = OnSignal;
+          } else {
+            syshand.sa_handler = SIG_DFL;
+          }
           break;
         case SIG_IGN_LINUX:
           syshand.sa_handler = SIG_IGN;
@@ -5451,6 +5509,12 @@ static int Poll(struct Machine *m, i64 fdsaddr, u64 nfds,
           }
         }
         if (rc || CompareTime((now = GetTime()), deadline) >= 0) {
+          break;
+        }
+        // the loop above checks for signals, but it's never entered when
+        // nfds is zero, which is how programs sleep until they get one
+        if (!nfds && CheckInterrupt(m, false)) {
+          rc = eintr();
           break;
         }
         wait = FromMilliseconds(kPollingMs);

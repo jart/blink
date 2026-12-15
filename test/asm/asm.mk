@@ -62,3 +62,21 @@ o/$(MODE)/test/asm:							\
 .PHONY: o/$(MODE)/test/asm/emulates
 o/$(MODE)/test/asm/emulates:						\
 	$(TEST_ASM_EMULATES)
+
+# overlap.S needs a custom linker script that creates multiple PT_LOAD
+# program headers with 4096 byte granularity rather than one big one.
+o/$(MODE)/test/asm/overlap.elf:						\
+		o/$(MODE)/x86_64-gcc49/test/asm/overlap.o		\
+		test/asm/overlap.lds					\
+		o/third_party/gcc/x86_64-gcc49/bin/x86_64-linux-musl-gcc	\
+		$(VM)
+	@mkdir -p $(@D)
+	$(VM)								\
+		o/third_party/gcc/x86_64-gcc49/bin/x86_64-linux-musl-ld.bfd	\
+		-static							\
+		-z noexecstack						\
+		-z max-page-size=4096					\
+		-z common-page-size=4096				\
+		-T test/asm/overlap.lds					\
+		$<							\
+		-o $@

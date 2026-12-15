@@ -264,6 +264,9 @@ static int Exec(char *execfn, char *prog, char **argv, char **envp) {
       }
     }
     memcpy(m->system->rlim, old->system->rlim, sizeof(old->system->rlim));
+    // posix says the signal mask and pending signals survive execve()
+    m->sigmask = old->sigmask;
+    m->signals = old->signals;
     LoadProgram(m, execfn, prog, argv, envp, NULL);
     m->system->fds.list = old->system->fds.list;
     old->system->fds.list = 0;
@@ -366,13 +369,20 @@ static void HandleSigs(void) {
   sa.sa_handler = OnSigSys;
   unassert(!sigaction(SIGSYS, &sa, 0));
 #endif
-  sa.sa_sigaction = OnSignal;
-  unassert(!sigaction(SIGINT, &sa, 0));
-  unassert(!sigaction(SIGQUIT, &sa, 0));
-  unassert(!sigaction(SIGHUP, &sa, 0));
-  unassert(!sigaction(SIGTERM, &sa, 0));
-  unassert(!sigaction(SIGXCPU, &sa, 0));
-  unassert(!sigaction(SIGXFSZ, &sa, 0));
+  // signals whose default action is termination have to be caught,
+  // since otherwise the host would kill us when they are delivered,
+  // even if the guest has them blocked in its signal mask
+  SetHostSignalDefault(SIGINT_LINUX);
+  SetHostSignalDefault(SIGQUIT_LINUX);
+  SetHostSignalDefault(SIGHUP_LINUX);
+  SetHostSignalDefault(SIGTERM_LINUX);
+  SetHostSignalDefault(SIGXCPU_LINUX);
+  SetHostSignalDefault(SIGXFSZ_LINUX);
+  SetHostSignalDefault(SIGUSR1_LINUX);
+  SetHostSignalDefault(SIGUSR2_LINUX);
+  SetHostSignalDefault(SIGALRM_LINUX);
+  SetHostSignalDefault(SIGVTALRM_LINUX);
+  SetHostSignalDefault(SIGPROF_LINUX);
 #if !defined(__SANITIZE_THREAD__) && !defined(__SANITIZE_ADDRESS__) && \
     !defined(__FILC__)
   sa.sa_sigaction = OnFatalSystemSignal;

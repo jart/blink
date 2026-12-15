@@ -83,6 +83,7 @@ static i64 LoadElfLoadSegment(struct Machine *m, const char *path, void *image,
   size_t amt;
   void *blank;
   int overprot;
+  bool consumed = false;
   struct System *s = m->system;
   u32 flags = Read32(phdr->flags);
   i64 vaddr = Read64(phdr->vaddr) + aslr;
@@ -168,6 +169,11 @@ static i64 LoadElfLoadSegment(struct Machine *m, const char *path, void *image,
     vaddr += last_end - vaddr;
     start = last_end;
     skew = 0;
+    // if this segment fit entirely inside the shared page, then the
+    // next segment might overlap that same page too (e.g. .text then
+    // a tiny .rodata then .data), in which case its permissions need
+    // to be merged with everything that came before it, not just us.
+    consumed = start >= end;
   }
 
   // if there's still a skew then the elf program header is documenting
@@ -229,7 +235,7 @@ static i64 LoadElfLoadSegment(struct Machine *m, const char *path, void *image,
     }
   }
 
-  *last_prot = prot;
+  *last_prot = consumed ? overprot : prot;
   s->brk = MAX(s->brk, end);
 
   if (flags & PF_X_) {

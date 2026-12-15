@@ -18,6 +18,7 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <errno.h>
 #include <fcntl.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -34,28 +35,38 @@
 #include "blink/random.h"
 #include "blink/syscall.h"
 #include "blink/thread.h"
+#include "blink/util.h"
 #include "blink/vfs.h"
 #include "blink/xlat.h"
 
+static void GenerateTmpName(char name[13]) {
+  int i;
+  u64 rng;
+  unassert(GetRandom(&rng, 8, 0) == 8);
+  for (i = 0; i < 12; ++i) {
+    name[i] = "0123456789abcdefghijklmnopqrstuvwxyz"[rng % 36];
+    rng /= 36;
+  }
+  name[i] = 0;
+}
+
 static int SysTmpfile(struct Machine *m, i32 dirfildes, i64 pathaddr,
                       i32 oflags, i32 mode) {
-  long i;
   int lim;
-  u64 rng;
   int tmpdir;
   int fildes;
   int sysflags;
   char name[13];
   int supported;
   int unsupported;
+  struct Fd *fd;
   sigset_t ss, oldss;
-  sysflags = O_CREAT | O_EXCL | O_CLOEXEC;
+  // the host file is always readable, so LinkTmpfile() is able to copy
+  // it. the guest's access mode is enforced using the Fd::oflags field
+  sysflags = O_CREAT | O_EXCL | O_CLOEXEC | O_RDWR;
   switch (oflags & O_ACCMODE_LINUX) {
     case O_RDWR_LINUX:
-      sysflags |= O_RDWR;
-      break;
     case O_WRONLY_LINUX:
-      sysflags |= O_WRONLY;
       break;
     default:
       LOGF("O_TMPFILE must O_WRONLY or O_RDWR");
@@ -77,12 +88,7 @@ static int SysTmpfile(struct Machine *m, i32 dirfildes, i64 pathaddr,
       VfsClose(tmpdir);
       fildes = emfile();
     } else {
-      unassert(GetRandom(&rng, 8, 0) == 8);
-      for (i = 0; i < 12; ++i) {
-        name[i] = "0123456789abcdefghijklmnopqrstuvwxyz"[rng % 36];
-        rng /= 36;
-      }
-      name[i] = 0;
+      GenerateTmpName(name);
       if ((fildes = VfsOpen(tmpdir, name, sysflags, mode)) != -1) {
         unassert(!VfsUnlink(tmpdir, name, 0));
         unassert(VfsDup2(fildes, tmpdir) == tmpdir);
@@ -91,7 +97,13 @@ static int SysTmpfile(struct Machine *m, i32 dirfildes, i64 pathaddr,
           unassert(!VfsFcntl(fildes, F_SETFD, FD_CLOEXEC));
         }
         LOCK(&m->system->fds.lock);
-        unassert(AddFd(&m->system->fds, fildes, oflags));
+        unassert(fd = AddFd(
+                     &m->system->fds, fildes,
+                     ((oflags & O_ACCMODE_LINUX) == O_RDWR_LINUX ? O_RDWR
+                                                                 : O_WRONLY) |
+                         (oflags & O_CLOEXEC_LINUX ? O_CLOEXEC : 0)));
+        // linux says O_EXCL means it can't be given a name later on
+        fd->linkable = !(oflags & O_EXCL_LINUX);
         UNLOCK(&m->system->fds.lock);
       } else {
         unassert(!VfsClose(tmpdir));
@@ -102,6 +114,120 @@ static int SysTmpfile(struct Machine *m, i32 dirfildes, i64 pathaddr,
   }
   unassert(!pthread_sigmask(SIG_SETMASK, &oldss, 0));
   return fildes;
+}
+
+// Returns true if path is the /proc name of an unnamed O_TMPFILE that
+// was polyfilled by SysTmpfile(), and therefore linkat() can name it.
+bool IsTmpfilePath(struct Machine *m, const char *path, int *out_fildes) {
+  int fildes;
+  bool res;
+  struct Fd *fd;
+  char prefix[40];
+  const char *p;
+  if (StartsWith(path, "/proc/self/fd/")) {
+    p = path + strlen("/proc/self/fd/");
+  } else {
+    snprintf(prefix, sizeof(prefix), "/proc/%d/fd/", m->system->pid);
+    if (!StartsWith(path, prefix))
+      return false;
+    p = path + strlen(prefix);
+  }
+  if (!*p || strlen(p) > 9 || strspn(p, "0123456789") != strlen(p))
+    return false;
+  fildes = atoi(p);
+  res = false;
+  LOCK(&m->system->fds.lock);
+  if ((fd = GetFd(&m->system->fds, fildes)))
+    res = fd->linkable;
+  UNLOCK(&m->system->fds.lock);
+  *out_fildes = fildes;
+  return res;
+}
+
+static int CopyFile(int in, int out) {
+  ssize_t rc;
+  off_t off = 0;
+  size_t i, got;
+  char buf[16384];
+  for (;;) {
+    if ((rc = VfsPread(in, buf, sizeof(buf), off)) == -1)
+      return -1;
+    if (!(got = rc))
+      return 0;
+    for (i = 0; i < got; i += rc) {
+      if ((rc = VfsWrite(out, buf + i, got - i)) == -1)
+        return -1;
+    }
+    off += got;
+  }
+}
+
+// Gives a name to an unnamed O_TMPFILE.
+//
+// Linux can link an inode that has no names, but other hosts can't. So
+// we copy it to a new file, and then change each of our file descriptors
+// that refer to the old inode, to refer to the new one instead. That way
+// the guest may continue writing to the file after linkat() is called.
+//
+// There's limits to this illusion. The inode number changes, and things
+// we can't change will still refer to the old inode, i.e. shared memory
+// mappings, and any descriptors that other processes inherited.
+int LinkTmpfile(struct Machine *m, int fildes, int newdirfd,
+                const char *newpath) {
+  off_t pos;
+  size_t dirlen;
+  struct Dll *e;
+  struct Fd *fd;
+  int rc, tmp, err;
+  const char *slash;
+  struct stat st, st2;
+  sigset_t ss, oldss;
+  char *tmppath;
+  dirlen = (slash = strrchr(newpath, '/')) ? slash + 1 - newpath : 0;
+  if (!(tmppath = (char *)malloc(dirlen + 13)))
+    return -1;
+  memcpy(tmppath, newpath, dirlen);
+  GenerateTmpName(tmppath + dirlen);
+  // don't let signals kill us while the temporary name exists
+  unassert(!sigfillset(&ss));
+  unassert(!pthread_sigmask(SIG_BLOCK, &ss, &oldss));
+  LOCK(&m->system->fds.lock);
+  rc = -1;
+  if ((fd = GetFd(&m->system->fds, fildes)) && !VfsFstat(fildes, &st) &&
+      (tmp = VfsOpen(newdirfd, tmppath, O_CREAT | O_EXCL | O_RDWR | O_CLOEXEC,
+                     0600)) != -1) {
+    // the final name is created using link() so that it'll atomically
+    // appear with its full content, or fail if the name already exists
+    if (!CopyFile(fildes, tmp) &&                             //
+        !VfsFchmod(tmp, st.st_mode & 07777) &&                //
+        (pos = VfsSeek(fildes, 0, SEEK_CUR)) != -1 &&         //
+        VfsSeek(tmp, pos, SEEK_SET) != -1 &&                  //
+        VfsFcntl(tmp, F_SETFL, VfsFcntl(fildes, F_GETFL)) != -1 &&
+        !VfsLink(newdirfd, tmppath, newdirfd, newpath, 0)) {
+      rc = 0;
+    }
+    err = errno;
+    unassert(!VfsUnlink(newdirfd, tmppath, 0));
+    if (!rc) {
+      for (e = dll_first(m->system->fds.list); e;
+           e = dll_next(m->system->fds.list, e)) {
+        fd = FD_CONTAINER(e);
+        if (fd->linkable && !VfsFstat(fd->fildes, &st2) &&
+            st2.st_dev == st.st_dev && st2.st_ino == st.st_ino) {
+          unassert(VfsDup2(tmp, fd->fildes) == fd->fildes);
+          if (fd->oflags & O_CLOEXEC)
+            unassert(!VfsFcntl(fd->fildes, F_SETFD, FD_CLOEXEC));
+          fd->linkable = false;
+        }
+      }
+    }
+    VfsClose(tmp);
+    errno = err;
+  }
+  UNLOCK(&m->system->fds.lock);
+  unassert(!pthread_sigmask(SIG_SETMASK, &oldss, 0));
+  free(tmppath);
+  return rc;
 }
 
 #if !defined(O_PATH) && defined(O_SEARCH) && defined(O_EXEC)

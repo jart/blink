@@ -42,6 +42,40 @@ bool IsSignalIgnoredByDefault(int sig) {
          sig == SIGWINCH_LINUX;
 }
 
+static bool IsSignalStopByDefault(int sig) {
+  return sig == SIGTSTP_LINUX ||  //
+         sig == SIGTTIN_LINUX ||  //
+         sig == SIGTTOU_LINUX ||  //
+         sig == SIGSTOP_LINUX;
+}
+
+// returns true if the guest's default disposition for `sig` must be
+// emulated by catching it on the host. when a signal's default action
+// is to terminate, the host kernel would kill us even if the guest had
+// it blocked, so blink catches it and lets ConsumeSignal() decide.
+bool IsSignalDefaultEmulated(int sig) {
+  return !IsSignalIgnoredByDefault(sig) &&  //
+         !IsSignalStopByDefault(sig) &&     //
+         sig != SIGKILL_LINUX;
+}
+
+// sets host disposition for guest signal `sig` when it's SIG_DFL
+void SetHostSignalDefault(int sig) {
+  int syssig;
+  struct sigaction sa;
+  if ((syssig = XlatSignal(sig)) == -1)
+    return;
+  sigfillset(&sa.sa_mask);
+  if (IsSignalDefaultEmulated(sig)) {
+    sa.sa_flags = SA_SIGINFO;
+    sa.sa_sigaction = OnSignal;
+  } else {
+    sa.sa_flags = 0;
+    sa.sa_handler = SIG_DFL;
+  }
+  sigaction(syssig, &sa, 0);
+}
+
 bool IsSignalSerious(int sig) {
   return sig == SIGFPE_LINUX ||   //
          sig == SIGILL_LINUX ||   //
@@ -181,6 +215,16 @@ void DeliverSignal(struct Machine *m, int sig, int code) {
   Put64(m->dx, sp + offsetof(struct SignalFrame, uc));
   SIG_LOGF("handler is %" PRIx64, Read64(m->system->hands[sig - 1].handler));
   m->ip = Read64(m->system->hands[sig - 1].handler);
+  // SA_RESETHAND means the handler is one-shot. once it's been called,
+  // the disposition reverts to SIG_DFL, which applies on the host too,
+  // unless it's a signal that blink needs to keep catching for itself.
+  // our caller holds sig_lock, which guards the hands[] array.
+  if (Read64(m->system->hands[sig - 1].flags) & SA_RESETHAND_LINUX) {
+    Write64(m->system->hands[sig - 1].handler, SIG_DFL_LINUX);
+    if (!(m->system->blinksigs & ((u64)1 << (sig - 1)))) {
+      SetHostSignalDefault(sig);
+    }
+  }
 }
 
 void SigRestore(struct Machine *m) {
