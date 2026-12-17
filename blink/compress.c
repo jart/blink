@@ -18,8 +18,8 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdlib.h>
 #include <zlib.h>
-#include "blink/assert.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "util.h"
 
 void *Deflate(const void *data, unsigned size, unsigned *out_size) {
   void *res;

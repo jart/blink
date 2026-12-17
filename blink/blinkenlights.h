@@ -6,8 +6,8 @@
 #include <stdlib.h>
 #include <sys/types.h>
 #include <wchar.h>
-#include "blink/likely.h"
-#include "blink/util.h"
+#include "likely.h"
+#include "util.h"
 
 #define kModePty 255
 

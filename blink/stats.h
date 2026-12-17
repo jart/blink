@@ -1,8 +1,8 @@
 #ifndef BLINK_STATS_H_
 #define BLINK_STATS_H_
 #include <stdbool.h>
-#include "blink/builtin.h"
-#include "blink/tsan.h"
+#include "builtin.h"
+#include "tsan.h"
 
 #ifndef NDEBUG
 // we don't care about the accuracy of statistics across threads. some
@@ -43,7 +43,7 @@
 
 #define DEFINE_COUNTER(S) extern long S;
 #define DEFINE_AVERAGE(S) extern struct Average S;
-#include "blink/stats.inc"
+#include "stats.inc"
 #undef DEFINE_COUNTER
 #undef DEFINE_AVERAGE
 

@@ -16,8 +16,8 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/macros.h"
-#include "blink/util.h"
+#include "macros.h"
+#include "util.h"
 
 /**
  * Represents size as readable string.

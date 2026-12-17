@@ -16,8 +16,8 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/modrm.h"
-#include "blink/types.h"
+#include "modrm.h"
+#include "types.h"
 
 // Byte register offsets.
 //

@@ -17,7 +17,7 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-#include "blink/util.h"
+#include "util.h"
 
 const char *doublenul(const char *s, unsigned i) {
   size_t n;

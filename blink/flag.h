@@ -1,7 +1,7 @@
 #ifndef BLINK_FLAG_H_
 #define BLINK_FLAG_H_
 #include <stdbool.h>
-#include "blink/types.h"
+#include "types.h"
 
 extern bool FLAG_zero;
 extern bool FLAG_wantjit;

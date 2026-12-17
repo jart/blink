@@ -17,13 +17,13 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-#include "blink/bus.h"
-#include "blink/endian.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/msr.h"
-#include "blink/rde.h"
-#include "blink/x86.h"
+#include "bus.h"
+#include "endian.h"
+#include "machine.h"
+#include "modrm.h"
+#include "msr.h"
+#include "rde.h"
+#include "x86.h"
 
 #ifndef DISABLE_METAL
 

@@ -17,7 +17,7 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <wctype.h>
-#include "blink/util.h"
+#include "util.h"
 
 int wcwidth_(wchar_t c) {
   if (!c)

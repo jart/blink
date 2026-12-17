@@ -17,14 +17,14 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <limits.h>
-#include "blink/assert.h"
-#include "blink/atomic.h"
-#include "blink/builtin.h"
-#include "blink/bus.h"
-#include "blink/endian.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/thread.h"
+#include "assert.h"
+#include "atomic.h"
+#include "builtin.h"
+#include "bus.h"
+#include "endian.h"
+#include "machine.h"
+#include "modrm.h"
+#include "thread.h"
 
 void OpXchgGbEb(P) {
   u8 *p, *q, x, y;

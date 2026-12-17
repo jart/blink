@@ -1,7 +1,7 @@
 #ifndef BLINK_BITSCAN_H_
 #define BLINK_BITSCAN_H_
-#include "blink/builtin.h"
-#include "blink/types.h"
+#include "builtin.h"
+#include "types.h"
 #ifndef __GNUC__
 
 int bsr(u64);

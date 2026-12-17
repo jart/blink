@@ -21,22 +21,22 @@
 #include <stdarg.h>
 #include <string.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/avx.h"
-#include "blink/builtin.h"
-#include "blink/debug.h"
-#include "blink/dis.h"
-#include "blink/high.h"
-#include "blink/jit.h"
-#include "blink/jitdump.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/modrm.h"
-#include "blink/overlays.h"
-#include "blink/rde.h"
-#include "blink/stats.h"
-#include "blink/vfs.h"
+#include "assert.h"
+#include "avx.h"
+#include "builtin.h"
+#include "debug.h"
+#include "dis.h"
+#include "high.h"
+#include "jit.h"
+#include "jitdump.h"
+#include "log.h"
+#include "machine.h"
+#include "macros.h"
+#include "modrm.h"
+#include "overlays.h"
+#include "rde.h"
+#include "stats.h"
+#include "vfs.h"
 
 #define APPEND(...) o += snprintf(b + o, o > n ? 0 : n - o, __VA_ARGS__)
 

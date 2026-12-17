@@ -16,16 +16,16 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/procfs.h"
+#include "procfs.h"
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
-#include "blink/atomic.h"
-#include "blink/errno.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/timespec.h"
-#include "blink/vfs.h"
+#include "atomic.h"
+#include "errno.h"
+#include "log.h"
+#include "machine.h"
+#include "timespec.h"
+#include "vfs.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>

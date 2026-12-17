@@ -16,10 +16,10 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/x87.h"
+#include "x87.h"
 #include <string.h>
-#include "blink/bitscan.h"
-#include "blink/dubble.h"
+#include "bitscan.h"
+#include "dubble.h"
 
 /**
  * @fileoverview x87 80-bit extended precision software floating point.

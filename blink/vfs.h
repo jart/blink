@@ -12,13 +12,13 @@
 #include <sys/un.h>
 #include <termios.h>
 #include <unistd.h>
-#include "blink/dll.h"
-#include "blink/macros.h"
-#include "blink/overlays.h"
-#include "blink/preadv.h"
-#include "blink/thread.h"
-#include "blink/tsan.h"
-#include "blink/types.h"
+#include "dll.h"
+#include "macros.h"
+#include "overlays.h"
+#include "preadv.h"
+#include "thread.h"
+#include "tsan.h"
+#include "types.h"
 
 #define VFS_SYSTEM_ROOT_MOUNT "/SystemRoot"
 #define VFS_PATH_MAX          MAX(PATH_MAX, 4096)

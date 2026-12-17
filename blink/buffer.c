@@ -16,7 +16,7 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/buffer.h"
+#include "buffer.h"
 #include <errno.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -24,11 +24,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include "blink/macros.h"
-#include "blink/memcpy.h"
-#include "blink/stats.h"
-#include "blink/util.h"
-#include "blink/vfs.h"
+#include "macros.h"
+#include "memcpy.h"
+#include "stats.h"
+#include "util.h"
+#include "vfs.h"
 
 static bool GrowBuffer(struct Buffer *b, int need) {
   char *p;

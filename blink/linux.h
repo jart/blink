@@ -1,6 +1,6 @@
 #ifndef BLINK_LINUX_H_
 #define BLINK_LINUX_H_
-#include "blink/types.h"
+#include "types.h"
 
 #define EPERM_LINUX           1
 #define ENOENT_LINUX          2

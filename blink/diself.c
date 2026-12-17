@@ -18,12 +18,12 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdlib.h>
 #include <string.h>
-#include "blink/assert.h"
-#include "blink/dis.h"
-#include "blink/elf.h"
-#include "blink/endian.h"
-#include "blink/log.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "dis.h"
+#include "elf.h"
+#include "endian.h"
+#include "log.h"
+#include "util.h"
 
 static int DisSymCompare(const void *p1, const void *p2) {
   const struct DisSym *a = (const struct DisSym *)p1;

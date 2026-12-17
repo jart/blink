@@ -16,32 +16,32 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/jit.h"
+#include "jit.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/atomic.h"
-#include "blink/bitscan.h"
-#include "blink/builtin.h"
-#include "blink/checked.h"
-#include "blink/debug.h"
-#include "blink/dll.h"
-#include "blink/end.h"
-#include "blink/endian.h"
-#include "blink/errno.h"
-#include "blink/flag.h"
-#include "blink/log.h"
-#include "blink/macros.h"
-#include "blink/map.h"
-#include "blink/memcpy.h"
-#include "blink/stats.h"
-#include "blink/thread.h"
-#include "blink/tsan.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "atomic.h"
+#include "bitscan.h"
+#include "builtin.h"
+#include "checked.h"
+#include "debug.h"
+#include "dll.h"
+#include "end.h"
+#include "endian.h"
+#include "errno.h"
+#include "flag.h"
+#include "log.h"
+#include "macros.h"
+#include "map.h"
+#include "memcpy.h"
+#include "stats.h"
+#include "thread.h"
+#include "tsan.h"
+#include "util.h"
 
 /**
  * @fileoverview Just-In-Time Function Builder

@@ -1,6 +1,6 @@
 #ifndef BLINK_THOMPIKE_H_
 #define BLINK_THOMPIKE_H_
-#include "blink/bitscan.h"
+#include "bitscan.h"
 
 #define ThomPikeCont(x)     (((x) & 0300) == 0200)
 #define ThomPikeByte(x)     ((x) & (((1 << ThomPikeMsb(x)) - 1) | 3))

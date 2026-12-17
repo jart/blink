@@ -16,15 +16,15 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/time.h"
+#include "time.h"
 #include <time.h>
-#include "blink/assert.h"
-#include "blink/atomic.h"
-#include "blink/builtin.h"
-#include "blink/endian.h"
-#include "blink/jit.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
+#include "assert.h"
+#include "atomic.h"
+#include "builtin.h"
+#include "endian.h"
+#include "jit.h"
+#include "machine.h"
+#include "modrm.h"
 
 #ifdef HAVE_SCHED_H
 #include <sched.h>

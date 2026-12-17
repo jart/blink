@@ -1,7 +1,7 @@
 #ifndef BLINK_SWAP_H_
 #define BLINK_SWAP_H_
 #include <stdint.h>
-#include "blink/builtin.h"
+#include "builtin.h"
 
 #if __has_builtin(__builtin_bswap64) || defined(__GNUC__)
 #define SWAP16(x) __builtin_bswap16(x)

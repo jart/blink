@@ -17,15 +17,15 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <limits.h>
-#include "blink/alu.h"
-#include "blink/assert.h"
-#include "blink/builtin.h"
-#include "blink/bus.h"
-#include "blink/dubble.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
+#include "alu.h"
+#include "assert.h"
+#include "builtin.h"
+#include "bus.h"
+#include "dubble.h"
+#include "endian.h"
+#include "flags.h"
+#include "machine.h"
+#include "modrm.h"
 
 void OpDivAlAhAxEbSigned(P) {
   i8 y, r;

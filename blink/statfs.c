@@ -23,13 +23,13 @@
 #include <sys/mman.h>
 #include <sys/param.h>
 #include <sys/statvfs.h>
-#include "blink/endian.h"
-#include "blink/errno.h"
-#include "blink/linux.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/syscall.h"
-#include "blink/types.h"
+#include "endian.h"
+#include "errno.h"
+#include "linux.h"
+#include "machine.h"
+#include "macros.h"
+#include "syscall.h"
+#include "types.h"
 
 #ifdef __linux
 #include <sys/vfs.h>

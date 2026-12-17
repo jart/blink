@@ -20,17 +20,17 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/atomic.h"
-#include "blink/debug.h"
-#include "blink/dll.h"
-#include "blink/errno.h"
-#include "blink/fds.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/syscall.h"
-#include "blink/thread.h"
-#include "blink/vfs.h"
+#include "assert.h"
+#include "atomic.h"
+#include "debug.h"
+#include "dll.h"
+#include "errno.h"
+#include "fds.h"
+#include "log.h"
+#include "machine.h"
+#include "syscall.h"
+#include "thread.h"
+#include "vfs.h"
 
 static int CloseFd(struct Fd *fd) {
   int rc;

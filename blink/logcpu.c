@@ -18,9 +18,9 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <inttypes.h>
 #include <stdio.h>
-#include "blink/debug.h"
-#include "blink/endian.h"
-#include "blink/machine.h"
+#include "debug.h"
+#include "endian.h"
+#include "machine.h"
 
 // use cosmopolitan/tool/build/fastdiff.c
 void LogCpu(struct Machine *m) {

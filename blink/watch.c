@@ -16,15 +16,15 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/watch.h"
+#include "watch.h"
 #include <stdlib.h>
 #include <string.h>
-#include "blink/debug.h"
-#include "blink/endian.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
-#include "blink/x86.h"
+#include "debug.h"
+#include "endian.h"
+#include "machine.h"
+#include "modrm.h"
+#include "rde.h"
+#include "x86.h"
 
 void PopWatchpoint(struct Watchpoints *wps) {
   if (wps->i) {

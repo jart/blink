@@ -1,7 +1,7 @@
 #ifndef TSAN_H_
 #define TSAN_H_
 // Thread Safety Analysis, complements of Google
-#include "blink/builtin.h"
+#include "builtin.h"
 
 #if defined(__cplusplus) && defined(__clang__)
 #define THREAD_ANNOTATION_ATTRIBUTE__(x) __attribute__((x))

@@ -1,7 +1,7 @@
 #ifndef BLINK_MDA_H_
 #define BLINK_MDA_H_
-#include "blink/panel.h"
-#include "blink/types.h"
+#include "panel.h"
+#include "types.h"
 
 void DrawMda(struct Panel *, u8[25][80][2], int, int);
 

@@ -1,6 +1,6 @@
 #ifndef BLINK_STRACE_H_
 #define BLINK_STRACE_H_
-#include "blink/machine.h"
+#include "machine.h"
 
 #if !defined(DISABLE_STRACE) && !defined(TINY)
 #define STRACE 1

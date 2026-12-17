@@ -16,17 +16,17 @@
 │ See the License for the specific language governing permissions and          │
 │ limitations under the License.                                               │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/x86.h"
+#include "x86.h"
 #include <stdbool.h>
 #include <string.h>
-#include "blink/assert.h"
-#include "blink/bitscan.h"
-#include "blink/builtin.h"
-#include "blink/endian.h"
-#include "blink/macros.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
-#include "blink/types.h"
+#include "assert.h"
+#include "bitscan.h"
+#include "builtin.h"
+#include "endian.h"
+#include "macros.h"
+#include "modrm.h"
+#include "rde.h"
+#include "types.h"
 
 const char kXedCopyright[] = "\
 Xed (Apache 2.0)\n\

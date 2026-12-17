@@ -16,12 +16,12 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/devfs.h"
+#include "devfs.h"
 #include <stdlib.h>
 #include <string.h>
-#include "blink/errno.h"
-#include "blink/hostfs.h"
-#include "blink/log.h"
+#include "errno.h"
+#include "hostfs.h"
+#include "log.h"
 
 #ifndef DISABLE_VFS
 

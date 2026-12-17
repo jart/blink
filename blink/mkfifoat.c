@@ -18,9 +18,9 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <fcntl.h>
 #include <sys/stat.h>
-#include "blink/errno.h"
-#include "blink/log.h"
-#include "blink/syscall.h"
+#include "errno.h"
+#include "log.h"
+#include "syscall.h"
 
 int mkfifoat_(int dirfd, const char *path, mode_t mode) {
   if (dirfd == AT_FDCWD) {

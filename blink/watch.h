@@ -1,8 +1,8 @@
 #ifndef BLINK_WATCH_H_
 #define BLINK_WATCH_H_
 #include <sys/types.h>
-#include "blink/machine.h"
-#include "blink/types.h"
+#include "machine.h"
+#include "types.h"
 
 struct Watchpoint {
   i64 addr;

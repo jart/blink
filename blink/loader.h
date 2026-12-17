@@ -1,7 +1,7 @@
 #ifndef BLINK_LOADER_H_
 #define BLINK_LOADER_H_
-#include "blink/elf.h"
-#include "blink/machine.h"
+#include "elf.h"
+#include "machine.h"
 
 bool CanEmulateExecutable(struct Machine *, char **, char ***);
 void BootProgram(struct Machine *, struct Elf *, u8);

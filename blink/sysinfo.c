@@ -20,12 +20,12 @@
 #include <sys/param.h>
 #include <sys/time.h>
 #include <sys/types.h>
-#include "blink/builtin.h"
-#include "blink/endian.h"
-#include "blink/linux.h"
-#include "blink/macros.h"
-#include "blink/timespec.h"
-#include "blink/types.h"
+#include "builtin.h"
+#include "endian.h"
+#include "linux.h"
+#include "macros.h"
+#include "timespec.h"
+#include "types.h"
 
 #ifdef HAVE_SYSINFO
 #include <sys/sysinfo.h>

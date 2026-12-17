@@ -16,14 +16,14 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/cga.h"
+#include "cga.h"
 #include <stdio.h>
 #include <termios.h>
-#include "blink/bda.h"
-#include "blink/blinkenlights.h"
-#include "blink/buffer.h"
-#include "blink/macros.h"
-#include "blink/util.h"
+#include "bda.h"
+#include "blinkenlights.h"
+#include "buffer.h"
+#include "macros.h"
+#include "util.h"
 
 /*                                blk blu grn cyn red mag yel wht */
 static const u8 kCgaToAnsi[16] = {30, 34, 32, 36, 31, 35, 33, 37,

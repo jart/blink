@@ -16,12 +16,12 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/mda.h"
-#include "blink/bda.h"
-#include "blink/blinkenlights.h"
-#include "blink/buffer.h"
-#include "blink/macros.h"
-#include "blink/util.h"
+#include "mda.h"
+#include "bda.h"
+#include "blinkenlights.h"
+#include "buffer.h"
+#include "macros.h"
+#include "util.h"
 
 #define kBlink     1
 #define kVisible   2

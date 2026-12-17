@@ -19,11 +19,11 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include "blink/avx.h"
-#include "blink/builtin.h"
-#include "blink/case.h"
-#include "blink/rde.h"
-#include "blink/x86.h"
+#include "avx.h"
+#include "builtin.h"
+#include "case.h"
+#include "rde.h"
+#include "x86.h"
 
 #define UNKNOWN     "wut"
 #define RCASE(x, y) CASE(x, return y)

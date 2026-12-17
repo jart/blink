@@ -1,10 +1,10 @@
 #ifndef BLINK_ALU_H_
 #define BLINK_ALU_H_
 #include <stdbool.h>
-#include "blink/builtin.h"
-#include "blink/intrin.h"
-#include "blink/machine.h"
-#include "blink/types.h"
+#include "builtin.h"
+#include "intrin.h"
+#include "machine.h"
+#include "types.h"
 
 #define ALU_ADD 0
 #define ALU_OR  1

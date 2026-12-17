@@ -18,8 +18,8 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdio.h>
 #include <stdlib.h>
-#include "blink/assert.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "util.h"
 
 int vasprintf_(char **strp, const char *fmt, va_list va) {
   va_list vb;

@@ -1,7 +1,7 @@
 #ifndef BLINK_VGA_H_
 #define BLINK_VGA_H_
-#include "blink/panel.h"
-#include "blink/types.h"
+#include "panel.h"
+#include "types.h"
 
 #define kVgaMode13 0x13     // 320x200 with 256 colors
 #define kVgaBase   0xA0000  // linear address of mode 13h framebuffer

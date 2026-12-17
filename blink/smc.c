@@ -16,17 +16,17 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/assert.h"
-#include "blink/builtin.h"
-#include "blink/flag.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/map.h"
-#include "blink/stats.h"
-#include "blink/tunables.h"
-#include "blink/util.h"
-#include "blink/xlat.h"
+#include "assert.h"
+#include "builtin.h"
+#include "flag.h"
+#include "log.h"
+#include "machine.h"
+#include "macros.h"
+#include "map.h"
+#include "stats.h"
+#include "tunables.h"
+#include "util.h"
+#include "xlat.h"
 
 #ifdef HAVE_JIT
 

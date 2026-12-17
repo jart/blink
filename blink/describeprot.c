@@ -18,9 +18,9 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
 #include <sys/mman.h>
-#include "blink/debug.h"
-#include "blink/thread.h"
-#include "blink/util.h"
+#include "debug.h"
+#include "thread.h"
+#include "util.h"
 
 const char *DescribeProt(int prot) {
   char *p;

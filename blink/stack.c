@@ -16,16 +16,16 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/builtin.h"
-#include "blink/bus.h"
-#include "blink/endian.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
-#include "blink/tsan.h"
-#include "blink/x86.h"
+#include "builtin.h"
+#include "bus.h"
+#include "endian.h"
+#include "log.h"
+#include "machine.h"
+#include "macros.h"
+#include "modrm.h"
+#include "rde.h"
+#include "tsan.h"
+#include "x86.h"
 
 static const u8 kStackOsz[2][3] = {{4, 4, 8}, {2, 2, 2}};
 static const u8 kCallOsz[2][3] = {{4, 4, 8}, {2, 2, 8}};

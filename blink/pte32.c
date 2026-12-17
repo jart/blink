@@ -16,10 +16,10 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/builtin.h"
-#include "blink/bus.h"
-#include "blink/endian.h"
-#include "blink/thread.h"
+#include "builtin.h"
+#include "bus.h"
+#include "endian.h"
+#include "thread.h"
 
 /**
  * @fileoverview page table ops for 32-bit hosts

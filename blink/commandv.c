@@ -24,10 +24,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include "blink/builtin.h"
-#include "blink/overlays.h"
-#include "blink/util.h"
-#include "blink/vfs.h"
+#include "builtin.h"
+#include "overlays.h"
+#include "util.h"
+#include "vfs.h"
 
 struct PathSearcher {
   char *path;

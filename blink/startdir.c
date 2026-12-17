@@ -19,7 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include "blink/util.h"
+#include "util.h"
 
 static char *g_startdir;
 

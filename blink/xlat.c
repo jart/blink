@@ -16,7 +16,7 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/xlat.h"
+#include "xlat.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -35,17 +35,17 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
-#include "blink/builtin.h"
-#include "blink/case.h"
-#include "blink/endian.h"
-#include "blink/errno.h"
-#include "blink/linux.h"
-#include "blink/log.h"
-#include "blink/macros.h"
-#include "blink/map.h"
-#include "blink/ndelay.h"
-#include "blink/sigwinch.h"
-#include "blink/util.h"
+#include "builtin.h"
+#include "case.h"
+#include "endian.h"
+#include "errno.h"
+#include "linux.h"
+#include "log.h"
+#include "macros.h"
+#include "map.h"
+#include "ndelay.h"
+#include "sigwinch.h"
+#include "util.h"
 
 #if defined(__APPLE__) || defined(__NetBSD__)
 #define st_atim st_atimespec

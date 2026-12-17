@@ -1,6 +1,6 @@
 #ifndef BLINK_ASSERT_H_
 #define BLINK_ASSERT_H_
-#include "blink/builtin.h"
+#include "builtin.h"
 
 #ifndef NDEBUG
 #define unassert(x)                         \

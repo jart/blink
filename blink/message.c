@@ -22,13 +22,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
-#include "blink/buffer.h"
-#include "blink/lines.h"
-#include "blink/log.h"
-#include "blink/macros.h"
-#include "blink/panel.h"
-#include "blink/strwidth.h"
-#include "blink/util.h"
+#include "buffer.h"
+#include "lines.h"
+#include "log.h"
+#include "macros.h"
+#include "panel.h"
+#include "strwidth.h"
+#include "util.h"
 
 static int GetWidthOfLongestLine(struct Lines *lines) {
   int i, w, m;

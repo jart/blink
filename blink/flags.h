@@ -1,7 +1,7 @@
 #ifndef BLINK_FLAGS_H_
 #define BLINK_FLAGS_H_
-#include "blink/builtin.h"
-#include "blink/machine.h"
+#include "builtin.h"
+#include "machine.h"
 
 #define FLAGS_CF   0   // carry flag
 #define FLAGS_VF   1   // always 1

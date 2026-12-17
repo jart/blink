@@ -16,24 +16,24 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/signal.h"
+#include "signal.h"
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/atomic.h"
-#include "blink/bitscan.h"
-#include "blink/builtin.h"
-#include "blink/endian.h"
-#include "blink/fpu.h"
-#include "blink/linux.h"
-#include "blink/log.h"
-#include "blink/macros.h"
-#include "blink/syscall.h"
-#include "blink/thread.h"
-#include "blink/util.h"
-#include "blink/xlat.h"
+#include "assert.h"
+#include "atomic.h"
+#include "bitscan.h"
+#include "builtin.h"
+#include "endian.h"
+#include "fpu.h"
+#include "linux.h"
+#include "log.h"
+#include "macros.h"
+#include "syscall.h"
+#include "thread.h"
+#include "util.h"
+#include "xlat.h"
 
 bool IsSignalIgnoredByDefault(int sig) {
   return sig == SIGURG_LINUX ||   //

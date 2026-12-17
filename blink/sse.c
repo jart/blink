@@ -16,14 +16,14 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/sse.h"
+#include "sse.h"
 #include <string.h>
-#include "blink/case.h"
-#include "blink/endian.h"
-#include "blink/intrin.h"
-#include "blink/likely.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
+#include "case.h"
+#include "endian.h"
+#include "intrin.h"
+#include "likely.h"
+#include "machine.h"
+#include "macros.h"
 
 static void MmxPaddusb(u8 x[8], const u8 y[8]) {
   unsigned i;

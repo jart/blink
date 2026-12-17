@@ -16,11 +16,11 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/builtin.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/machine.h"
-#include "blink/x86.h"
+#include "builtin.h"
+#include "endian.h"
+#include "flags.h"
+#include "machine.h"
+#include "x86.h"
 
 static relegated dontinline void BcdFlags(struct Machine *m, bool af, bool cf) {
   m->flags = SetFlag(m->flags, FLAGS_CF, cf);

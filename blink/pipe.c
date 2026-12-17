@@ -22,17 +22,17 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/atomic.h"
-#include "blink/endian.h"
-#include "blink/errno.h"
-#include "blink/fds.h"
-#include "blink/log.h"
-#include "blink/ndelay.h"
-#include "blink/syscall.h"
-#include "blink/thread.h"
-#include "blink/vfs.h"
-#include "blink/xlat.h"
+#include "assert.h"
+#include "atomic.h"
+#include "endian.h"
+#include "errno.h"
+#include "fds.h"
+#include "log.h"
+#include "ndelay.h"
+#include "syscall.h"
+#include "thread.h"
+#include "vfs.h"
+#include "xlat.h"
 
 int SysPipe2(struct Machine *m, i64 pipefds_addr, i32 flags) {
   int rc;

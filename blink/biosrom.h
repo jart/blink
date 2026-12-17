@@ -10,10 +10,10 @@
               // BIOS image, including option ROMs
 
 #if !(__ASSEMBLER__ + __LINKER__ + 0)
-#include "blink/builtin.h"
-#include "blink/endian.h"
-#include "blink/likely.h"
-#include "blink/machine.h"
+#include "builtin.h"
+#include "endian.h"
+#include "likely.h"
+#include "machine.h"
 
 // Returns true if host address r is in the guest's read-only bios area.
 // If report is true, then the write attempt hook is called if it is.

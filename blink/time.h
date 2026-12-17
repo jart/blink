@@ -1,6 +1,6 @@
 #ifndef BLINK_TIME_H_
 #define BLINK_TIME_H_
-#include "blink/machine.h"
+#include "machine.h"
 
 void OpPause(P);
 void OpRdtsc(P);

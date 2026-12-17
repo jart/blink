@@ -16,7 +16,7 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/pty.h"
+#include "pty.h"
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
@@ -25,12 +25,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
-#include "blink/assert.h"
-#include "blink/builtin.h"
-#include "blink/endian.h"
-#include "blink/macros.h"
-#include "blink/thompike.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "builtin.h"
+#include "endian.h"
+#include "macros.h"
+#include "thompike.h"
+#include "util.h"
 
 #ifdef IUTF8
 #define CURSOR L'▂'

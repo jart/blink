@@ -17,14 +17,14 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-#include "blink/biosrom.h"
-#include "blink/builtin.h"
-#include "blink/endian.h"
-#include "blink/intrin.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/stats.h"
-#include "blink/tsan.h"
+#include "biosrom.h"
+#include "builtin.h"
+#include "endian.h"
+#include "intrin.h"
+#include "machine.h"
+#include "modrm.h"
+#include "stats.h"
+#include "tsan.h"
 
 static u32 pmovmskb(const u8 p[16]) {
 #if X86_INTRINSICS

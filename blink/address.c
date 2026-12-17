@@ -16,13 +16,13 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/assert.h"
-#include "blink/builtin.h"
-#include "blink/endian.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
-#include "blink/x86.h"
+#include "assert.h"
+#include "builtin.h"
+#include "endian.h"
+#include "machine.h"
+#include "modrm.h"
+#include "rde.h"
+#include "x86.h"
 
 i64 GetPc(struct Machine *m) {
   return m->cs.base + GetIp(m);

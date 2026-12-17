@@ -17,10 +17,10 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdlib.h>
-#include "blink/assert.h"
-#include "blink/macros.h"
-#include "blink/stats.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "macros.h"
+#include "stats.h"
+#include "util.h"
 
 static struct AbortHooks {
   int n;

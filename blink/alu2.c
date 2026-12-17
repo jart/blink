@@ -17,20 +17,20 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <limits.h>
-#include "blink/alu.h"
-#include "blink/assert.h"
-#include "blink/atomic.h"
-#include "blink/builtin.h"
-#include "blink/bus.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
-#include "blink/stats.h"
-#include "blink/swap.h"
-#include "blink/thread.h"
+#include "alu.h"
+#include "assert.h"
+#include "atomic.h"
+#include "builtin.h"
+#include "bus.h"
+#include "endian.h"
+#include "flags.h"
+#include "log.h"
+#include "machine.h"
+#include "modrm.h"
+#include "rde.h"
+#include "stats.h"
+#include "swap.h"
+#include "thread.h"
 
 void LoadAluArgs(P) {
   if (IsMakingPath(m)) {

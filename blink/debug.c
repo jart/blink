@@ -16,7 +16,7 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/debug.h"
+#include "debug.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <setjmp.h>
@@ -26,24 +26,24 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/builtin.h"
-#include "blink/bus.h"
-#include "blink/dis.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/loader.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/map.h"
-#include "blink/overlays.h"
-#include "blink/stats.h"
-#include "blink/thread.h"
-#include "blink/tsan.h"
-#include "blink/unwind.h"
-#include "blink/util.h"
-#include "blink/x86.h"
+#include "assert.h"
+#include "builtin.h"
+#include "bus.h"
+#include "dis.h"
+#include "endian.h"
+#include "flags.h"
+#include "loader.h"
+#include "log.h"
+#include "machine.h"
+#include "macros.h"
+#include "map.h"
+#include "overlays.h"
+#include "stats.h"
+#include "thread.h"
+#include "tsan.h"
+#include "unwind.h"
+#include "util.h"
+#include "x86.h"
 
 #ifdef HAVE_SCHED_H
 #include <sched.h>

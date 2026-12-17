@@ -16,13 +16,13 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/stats.h"
+#include "stats.h"
 #include <fenv.h>
-#include "blink/log.h"
+#include "log.h"
 
 #define DEFINE_AVERAGE(S) struct Average S;
 #define DEFINE_COUNTER(S) long S;
-#include "blink/stats.inc"
+#include "stats.inc"
 #undef DEFINE_AVERAGE
 #undef DEFINE_COUNTER
 
@@ -40,7 +40,7 @@ void PrintStats(void) {
 #define DEFINE_AVERAGE(S) \
   if (S.a)                \
     APPEND("%-32s = %.6g\n", #S, S.a);
-#include "blink/stats.inc"
+#include "stats.inc"
 #undef S
   WriteErrorString(b);
 #endif

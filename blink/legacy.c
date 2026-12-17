@@ -17,11 +17,11 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-#include "blink/alu.h"
-#include "blink/endian.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/x86.h"
+#include "alu.h"
+#include "endian.h"
+#include "machine.h"
+#include "modrm.h"
+#include "x86.h"
 
 #ifndef DISABLE_METAL
 

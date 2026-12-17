@@ -22,15 +22,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "blink/assert.h"
-#include "blink/debug.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/fpu.h"
-#include "blink/linux.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/signal.h"
+#include "assert.h"
+#include "debug.h"
+#include "endian.h"
+#include "flags.h"
+#include "fpu.h"
+#include "linux.h"
+#include "log.h"
+#include "machine.h"
+#include "signal.h"
 
 void RestoreIp(struct Machine *m) {
   if (m) {

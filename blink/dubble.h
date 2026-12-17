@@ -1,7 +1,7 @@
 #ifndef BLINK_DUBBLE_H_
 #define BLINK_DUBBLE_H_
-#include "blink/builtin.h"
-#include "blink/types.h"
+#include "builtin.h"
+#include "types.h"
 
 // double-word (128-bit) integer arithmetic
 //

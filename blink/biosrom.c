@@ -24,20 +24,20 @@
 │ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR        │
 │ OTHER DEALINGS IN THE SOFTWARE.                                              │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/biosrom.h"
+#include "biosrom.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
-#include "blink/assert.h"
-#include "blink/bda.h"
-#include "blink/builtin.h"
-#include "blink/endian.h"
-#include "blink/macros.h"
-#include "blink/map.h"
-#include "blink/overlays.h"
-#include "blink/util.h"
-#include "blink/vfs.h"
+#include "assert.h"
+#include "bda.h"
+#include "builtin.h"
+#include "endian.h"
+#include "macros.h"
+#include "map.h"
+#include "overlays.h"
+#include "util.h"
+#include "vfs.h"
 
 #define kBiosArrayBase \
   ROUNDDOWN(kBiosEntry - (0x10 + 0x1D * 4 + 12 + 8 * 4), 0x10)

@@ -17,14 +17,14 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-#include "blink/assert.h"
-#include "blink/bitscan.h"
-#include "blink/endian.h"
-#include "blink/linux.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/stats.h"
-#include "blink/x86.h"
+#include "assert.h"
+#include "bitscan.h"
+#include "endian.h"
+#include "linux.h"
+#include "machine.h"
+#include "macros.h"
+#include "stats.h"
+#include "x86.h"
 
 static bool IsOpcodeEqual(struct XedDecodedInst *xedd, u8 *a) {
   int n;

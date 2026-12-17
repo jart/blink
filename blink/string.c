@@ -16,23 +16,23 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/string.h"
+#include "string.h"
 #include <stdlib.h>
 #include <string.h>
-#include "blink/alu.h"
-#include "blink/atomic.h"
-#include "blink/biosrom.h"
-#include "blink/builtin.h"
-#include "blink/bus.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
-#include "blink/tsan.h"
-#include "blink/util.h"
-#include "blink/x86.h"
+#include "alu.h"
+#include "atomic.h"
+#include "biosrom.h"
+#include "builtin.h"
+#include "bus.h"
+#include "endian.h"
+#include "flags.h"
+#include "machine.h"
+#include "macros.h"
+#include "modrm.h"
+#include "rde.h"
+#include "tsan.h"
+#include "util.h"
+#include "x86.h"
 
 static u64 ReadInt(u8 p[8], unsigned long w) {
   switch (w) {

@@ -10,19 +10,19 @@
 #include <libc/dce.h>
 #endif
 
-#include "blink/atomic.h"
-#include "blink/builtin.h"
-#include "blink/dll.h"
-#include "blink/elf.h"
-#include "blink/fds.h"
-#include "blink/jit.h"
-#include "blink/linux.h"
-#include "blink/log.h"
-#include "blink/thread.h"
-#include "blink/tsan.h"
-#include "blink/tunables.h"
-#include "blink/x86.h"
-#include "blink/x87.h"
+#include "atomic.h"
+#include "builtin.h"
+#include "dll.h"
+#include "elf.h"
+#include "fds.h"
+#include "jit.h"
+#include "linux.h"
+#include "log.h"
+#include "thread.h"
+#include "tsan.h"
+#include "tunables.h"
+#include "x86.h"
+#include "x87.h"
 
 #define EXIT_FAILURE_EXEC_FAILED      127
 #define EXIT_FAILURE_WITH_SIGNAL(sig) 128 + sig

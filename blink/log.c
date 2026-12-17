@@ -16,7 +16,7 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/log.h"
+#include "log.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -26,14 +26,14 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/fspath.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/thread.h"
-#include "blink/tsan.h"
-#include "blink/types.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "fspath.h"
+#include "machine.h"
+#include "macros.h"
+#include "thread.h"
+#include "tsan.h"
+#include "types.h"
+#include "util.h"
 
 #define LOG_ERR  0
 #define LOG_INFO 1

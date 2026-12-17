@@ -1,6 +1,6 @@
 #ifndef BLINK_STRING_H_
 #define BLINK_STRING_H_
-#include "blink/machine.h"
+#include "machine.h"
 
 #define STRING_CMPS 0
 #define STRING_MOVS 1

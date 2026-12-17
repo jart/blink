@@ -2,15 +2,15 @@
 #define BLINK_MOP_H_
 #include <limits.h>
 #include <stdbool.h>
-#include "blink/assert.h"
-#include "blink/atomic.h"
-#include "blink/builtin.h"
-#include "blink/dll.h"
-#include "blink/endian.h"
-#include "blink/thread.h"
-#include "blink/tsan.h"
-#include "blink/tunables.h"
-#include "blink/types.h"
+#include "assert.h"
+#include "atomic.h"
+#include "builtin.h"
+#include "dll.h"
+#include "endian.h"
+#include "thread.h"
+#include "tsan.h"
+#include "tunables.h"
+#include "types.h"
 
 #define FUTEX_CONTAINER(e) DLL_CONTAINER(struct Futex, elem, e)
 

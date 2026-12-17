@@ -16,14 +16,14 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/flags.h"
-#include "blink/builtin.h"
-#include "blink/debug.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/rde.h"
-#include "blink/stats.h"
-#include "blink/x86.h"
+#include "flags.h"
+#include "builtin.h"
+#include "debug.h"
+#include "log.h"
+#include "machine.h"
+#include "rde.h"
+#include "stats.h"
+#include "x86.h"
 
 bool GetParity(u8 b) {
   b ^= b >> 4;

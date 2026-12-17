@@ -16,7 +16,7 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/vfs.h"
+#include "vfs.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -24,17 +24,17 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
-#include "blink/assert.h"
-#include "blink/atomic.h"
-#include "blink/devfs.h"
-#include "blink/errno.h"
-#include "blink/hostfs.h"
-#include "blink/linux.h"
-#include "blink/log.h"
-#include "blink/macros.h"
-#include "blink/procfs.h"
-#include "blink/thread.h"
-#include "blink/tunables.h"
+#include "assert.h"
+#include "atomic.h"
+#include "devfs.h"
+#include "errno.h"
+#include "hostfs.h"
+#include "linux.h"
+#include "log.h"
+#include "macros.h"
+#include "procfs.h"
+#include "thread.h"
+#include "tunables.h"
 
 #ifndef DISABLE_VFS
 

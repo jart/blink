@@ -21,10 +21,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/log.h"
-#include "blink/thread.h"
-#include "blink/tunables.h"
+#include "assert.h"
+#include "log.h"
+#include "thread.h"
+#include "tunables.h"
 
 #define EXIT_FAILURE_ERRFD_INIT 200
 

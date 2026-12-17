@@ -1,10 +1,10 @@
 #ifndef BLINK_MODRM_H_
 #define BLINK_MODRM_H_
-#include "blink/builtin.h"
-#include "blink/machine.h"
-#include "blink/rde.h"
-#include "blink/thread.h"
-#include "blink/x86.h"
+#include "builtin.h"
+#include "machine.h"
+#include "rde.h"
+#include "thread.h"
+#include "x86.h"
 
 #define RegRexbSrm(m, x)   m->weg[RexbSrm(x)]
 #define AddrByteReg(m, k)  (m->beg + kByteReg[k])

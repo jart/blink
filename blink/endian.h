@@ -1,8 +1,8 @@
 #ifndef BLINK_ENDIAN_H_
 #define BLINK_ENDIAN_H_
-#include "blink/builtin.h"
-#include "blink/swap.h"
-#include "blink/types.h"
+#include "builtin.h"
+#include "swap.h"
+#include "types.h"
 
 MICRO_OP_SAFE u8 Little8(u8 x) {
   return x;

@@ -1,6 +1,6 @@
 #ifndef BLINK_XMMTYPE_H_
 #define BLINK_XMMTYPE_H_
-#include "blink/machine.h"
+#include "machine.h"
 
 #define kXmmIntegral 0
 #define kXmmDouble   1

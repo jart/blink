@@ -20,7 +20,7 @@
 #ifdef __linux
 #include <sys/auxv.h>
 #endif
-#include "blink/util.h"
+#include "util.h"
 
 long IsProcessTainted(void) {
 #if (defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || \

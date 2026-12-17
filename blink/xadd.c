@@ -17,17 +17,17 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <limits.h>
-#include "blink/alu.h"
-#include "blink/assert.h"
-#include "blink/atomic.h"
-#include "blink/builtin.h"
-#include "blink/bus.h"
-#include "blink/endian.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/swap.h"
-#include "blink/thread.h"
+#include "alu.h"
+#include "assert.h"
+#include "atomic.h"
+#include "builtin.h"
+#include "bus.h"
+#include "endian.h"
+#include "log.h"
+#include "machine.h"
+#include "modrm.h"
+#include "swap.h"
+#include "thread.h"
 
 void OpXaddEbGb(P) {
   u8 x, y, z, *p, *q;

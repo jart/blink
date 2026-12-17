@@ -21,18 +21,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "blink/assert.h"
-#include "blink/bus.h"
-#include "blink/endian.h"
-#include "blink/flag.h"
-#include "blink/high.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/pml4t.h"
-#include "blink/rde.h"
-#include "blink/thread.h"
-#include "blink/util.h"
-#include "blink/x86.h"
+#include "assert.h"
+#include "bus.h"
+#include "endian.h"
+#include "flag.h"
+#include "high.h"
+#include "machine.h"
+#include "macros.h"
+#include "pml4t.h"
+#include "rde.h"
+#include "thread.h"
+#include "util.h"
+#include "x86.h"
 
 #define INTERESTING_FLAGS (PAGE_U | PAGE_RW | PAGE_XD | PAGE_FILE)
 

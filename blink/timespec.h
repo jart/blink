@@ -2,8 +2,8 @@
 #define BLINK_TIMESPEC_H_
 #include <errno.h>
 #include <time.h>
-#include "blink/assert.h"
-#include "blink/limits.h"
+#include "assert.h"
+#include "limits.h"
 
 static inline struct timespec GetTime(void) {
   struct timespec ts;

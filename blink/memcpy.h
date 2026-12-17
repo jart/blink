@@ -2,7 +2,7 @@
 #define BLINK_MEMCPY_H_
 #include <stddef.h>
 #include <stdint.h>
-#include "blink/builtin.h"
+#include "builtin.h"
 
 #if !defined(TINY) && defined(__x86_64__) && defined(__GNUC__) && \
     !defined(__COSMOPOLITAN__) && !defined(__GLIBC__) && !defined(__FILC__)

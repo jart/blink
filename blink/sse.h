@@ -1,9 +1,9 @@
 #ifndef BLINK_SSE_H_
 #define BLINK_SSE_H_
-#include "blink/builtin.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/tsan.h"
+#include "builtin.h"
+#include "machine.h"
+#include "modrm.h"
+#include "tsan.h"
 
 void OpSsePabsb(P);
 void OpSsePabsd(P);

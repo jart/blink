@@ -17,7 +17,7 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <errno.h>
-#include "blink/util.h"
+#include "util.h"
 
 #ifdef HAVE_GETCPU
 #define _GNU_SOURCE

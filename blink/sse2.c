@@ -17,10 +17,10 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-#include "blink/endian.h"
-#include "blink/intrin.h"
-#include "blink/macros.h"
-#include "blink/sse.h"
+#include "endian.h"
+#include "intrin.h"
+#include "macros.h"
+#include "sse.h"
 
 /**
  * @fileoverview SSE operations that compilers are good at vectoring.

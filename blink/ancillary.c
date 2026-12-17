@@ -16,23 +16,23 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/ancillary.h"
+#include "ancillary.h"
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/builtin.h"
-#include "blink/endian.h"
-#include "blink/errno.h"
-#include "blink/fds.h"
-#include "blink/linux.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/util.h"
-#include "blink/vfs.h"
+#include "assert.h"
+#include "builtin.h"
+#include "endian.h"
+#include "errno.h"
+#include "fds.h"
+#include "linux.h"
+#include "machine.h"
+#include "macros.h"
+#include "util.h"
+#include "vfs.h"
 
 #ifndef DISABLE_SOCKETS
 #ifndef DISABLE_ANCILLARY

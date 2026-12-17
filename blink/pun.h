@@ -1,7 +1,7 @@
 #ifndef BLINK_PUN_H_
 #define BLINK_PUN_H_
-#include "blink/builtin.h"
-#include "blink/types.h"
+#include "builtin.h"
+#include "types.h"
 
 union FloatPun {
   float f;

@@ -10,7 +10,7 @@
 #include <sys/time.h>
 #include <sys/types.h>
 #include <termios.h>
-#include "blink/linux.h"
+#include "linux.h"
 
 int UnXlatSiCode(int, int);
 int UnXlatOpenFlags(int);

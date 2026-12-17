@@ -18,16 +18,16 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <math.h>
 #include <string.h>
-#include "blink/builtin.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/fpu.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/modrm.h"
-#include "blink/pun.h"
-#include "blink/stats.h"
-#include "blink/tsan.h"
+#include "builtin.h"
+#include "endian.h"
+#include "flags.h"
+#include "fpu.h"
+#include "machine.h"
+#include "macros.h"
+#include "modrm.h"
+#include "pun.h"
+#include "stats.h"
+#include "tsan.h"
 
 static void pshufw(i16 b[4], const i16 a[4], int m) {
   i16 t[4];

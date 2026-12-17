@@ -16,12 +16,12 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/bus.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
+#include "bus.h"
+#include "endian.h"
+#include "flags.h"
+#include "machine.h"
+#include "modrm.h"
+#include "rde.h"
 #ifndef DISABLE_AVX
 
 // BMI1

@@ -16,20 +16,20 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/iovs.h"
+#include "iovs.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
-#include "blink/endian.h"
-#include "blink/errno.h"
-#include "blink/limits.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/stats.h"
-#include "blink/types.h"
-#include "blink/util.h"
+#include "endian.h"
+#include "errno.h"
+#include "limits.h"
+#include "log.h"
+#include "machine.h"
+#include "macros.h"
+#include "stats.h"
+#include "types.h"
+#include "util.h"
 
 void InitIovs(struct Iovs *ib) {
   ib->p = ib->init;

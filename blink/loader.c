@@ -16,7 +16,7 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/loader.h"
+#include "loader.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
@@ -27,23 +27,23 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/biosrom.h"
-#include "blink/builtin.h"
-#include "blink/end.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/map.h"
-#include "blink/overlays.h"
-#include "blink/procfs.h"
-#include "blink/random.h"
-#include "blink/tunables.h"
-#include "blink/util.h"
-#include "blink/vfs.h"
-#include "blink/x86.h"
+#include "assert.h"
+#include "biosrom.h"
+#include "builtin.h"
+#include "end.h"
+#include "endian.h"
+#include "flags.h"
+#include "log.h"
+#include "machine.h"
+#include "macros.h"
+#include "map.h"
+#include "overlays.h"
+#include "procfs.h"
+#include "random.h"
+#include "tunables.h"
+#include "util.h"
+#include "vfs.h"
+#include "x86.h"
 
 #define READ64(p) Read64((const u8 *)(p))
 #define READ32(p) Read32((const u8 *)(p))

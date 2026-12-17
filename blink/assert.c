@@ -16,15 +16,15 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/assert.h"
+#include "assert.h"
 #include <errno.h>
 #include <stdio.h>
-#include "blink/debug.h"
-#include "blink/flag.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/thread.h"
-#include "blink/util.h"
+#include "debug.h"
+#include "flag.h"
+#include "log.h"
+#include "machine.h"
+#include "thread.h"
+#include "util.h"
 
 void AssertFailed(const char *file, int line, const char *msg) {
   _Thread_local static bool noreentry;

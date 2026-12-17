@@ -2,7 +2,7 @@
 #define BLINK_BUFFER_H_
 #include <sys/types.h>
 #include <wchar.h>
-#include "blink/builtin.h"
+#include "builtin.h"
 
 struct Buffer {
   int i, n;

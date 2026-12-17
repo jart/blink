@@ -16,17 +16,17 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/fpu.h"
+#include "fpu.h"
 #include <string.h>
-#include "blink/builtin.h"
-#include "blink/case.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
-#include "blink/x87.h"
+#include "builtin.h"
+#include "case.h"
+#include "endian.h"
+#include "flags.h"
+#include "machine.h"
+#include "macros.h"
+#include "modrm.h"
+#include "rde.h"
+#include "x87.h"
 
 /**
  * @fileoverview x87 floating point unit.

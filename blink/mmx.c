@@ -17,9 +17,9 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-#include "blink/endian.h"
-#include "blink/macros.h"
-#include "blink/sse.h"
+#include "endian.h"
+#include "macros.h"
+#include "sse.h"
 
 #ifndef DISABLE_MMX
 

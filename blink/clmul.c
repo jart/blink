@@ -16,11 +16,11 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/bitscan.h"
-#include "blink/endian.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
+#include "bitscan.h"
+#include "endian.h"
+#include "machine.h"
+#include "modrm.h"
+#include "rde.h"
 
 struct clmul {
   u64 x, y;

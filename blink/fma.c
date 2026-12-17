@@ -29,8 +29,8 @@
 #include <float.h>
 #include <math.h>
 #include <stdint.h>
-#include "blink/builtin.h"
-#include "blink/util.h"
+#include "builtin.h"
+#include "util.h"
 
 // correctly rounded fused multiply add, for c libraries like newlib (which
 // cygwin uses) whose fma() just computes (x * y) + z with two roundings.

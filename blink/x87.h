@@ -1,7 +1,7 @@
 #ifndef BLINK_X87_H_
 #define BLINK_X87_H_
 #include <stdbool.h>
-#include "blink/types.h"
+#include "types.h"
 
 /*
  * x87 80-bit extended precision software floating point.

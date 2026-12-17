@@ -22,14 +22,14 @@
 #include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/bitscan.h"
-#include "blink/linux.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/timespec.h"
-#include "blink/types.h"
+#include "assert.h"
+#include "bitscan.h"
+#include "linux.h"
+#include "log.h"
+#include "machine.h"
+#include "macros.h"
+#include "timespec.h"
+#include "types.h"
 
 int main(int argc, char *argv[]) {
   return 0;

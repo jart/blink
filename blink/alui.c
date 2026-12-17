@@ -16,14 +16,14 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/alu.h"
-#include "blink/builtin.h"
-#include "blink/bus.h"
-#include "blink/flags.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
-#include "blink/stats.h"
+#include "alu.h"
+#include "builtin.h"
+#include "bus.h"
+#include "flags.h"
+#include "machine.h"
+#include "modrm.h"
+#include "rde.h"
+#include "stats.h"
 
 static void AluiRo(P, const aluop_f ops[4], const aluop_f fast[4]) {
   ops[RegLog2(rde)](m, ReadRegisterOrMemoryBW(rde, GetModrmReadBW(A)), uimm0);

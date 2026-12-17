@@ -16,23 +16,23 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/overlays.h"
+#include "overlays.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/builtin.h"
-#include "blink/debug.h"
-#include "blink/errno.h"
-#include "blink/fspath.h"
-#include "blink/likely.h"
-#include "blink/log.h"
-#include "blink/syscall.h"
-#include "blink/thompike.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "builtin.h"
+#include "debug.h"
+#include "errno.h"
+#include "fspath.h"
+#include "likely.h"
+#include "log.h"
+#include "syscall.h"
+#include "thompike.h"
+#include "util.h"
 
 #ifndef DISABLE_OVERLAYS
 

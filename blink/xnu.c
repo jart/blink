@@ -16,7 +16,7 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/machine.h"
+#include "machine.h"
 
 // @asyncsignalsafe
 int FixXnuSignal(struct Machine *m, int sig, siginfo_t *si) {

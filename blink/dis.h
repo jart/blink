@@ -2,10 +2,10 @@
 #define BLINK_DIS_H_
 #include <stdbool.h>
 #include <stddef.h>
-#include "blink/loader.h"
-#include "blink/types.h"
-#include "blink/unwind.h"
-#include "blink/x86.h"
+#include "loader.h"
+#include "types.h"
+#include "unwind.h"
+#include "x86.h"
 
 #define DIS_MAX_SYMBOL_LENGTH 128
 

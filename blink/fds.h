@@ -8,9 +8,9 @@
 #include <sys/socket.h>
 #include <sys/uio.h>
 #include <termios.h>
-#include "blink/dll.h"
-#include "blink/thread.h"
-#include "blink/types.h"
+#include "dll.h"
+#include "thread.h"
+#include "types.h"
 
 #define FD_CONTAINER(e) DLL_CONTAINER(struct Fd, elem, e)
 

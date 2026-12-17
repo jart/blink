@@ -16,24 +16,24 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/map.h"
+#include "map.h"
 #include <errno.h>
 #include <inttypes.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/bitscan.h"
-#include "blink/bus.h"
-#include "blink/debug.h"
-#include "blink/log.h"
-#include "blink/macros.h"
-#include "blink/random.h"
-#include "blink/tunables.h"
-#include "blink/types.h"
-#include "blink/util.h"
-#include "blink/vfs.h"
+#include "assert.h"
+#include "bitscan.h"
+#include "bus.h"
+#include "debug.h"
+#include "log.h"
+#include "macros.h"
+#include "random.h"
+#include "tunables.h"
+#include "types.h"
+#include "util.h"
+#include "vfs.h"
 
 static long GetSystemPageSize(void) {
 #ifdef __EMSCRIPTEN__

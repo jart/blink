@@ -16,11 +16,11 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/dll.h"
-#include "blink/flag.h"
-#include "blink/jit.h"
-#include "blink/macros.h"
-#include "blink/thread.h"
+#include "dll.h"
+#include "flag.h"
+#include "jit.h"
+#include "macros.h"
+#include "thread.h"
 
 /**
  * Forces activation of committed JIT chunks.

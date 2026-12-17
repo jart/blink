@@ -1,7 +1,7 @@
 #ifndef BLINK_DEVFS_H_
 #define BLINK_DEVFS_H_
 
-#include "blink/vfs.h"
+#include "vfs.h"
 
 extern struct VfsSystem g_devfs;
 

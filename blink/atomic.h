@@ -1,11 +1,11 @@
 #ifndef BLINK_ATOMIC_H_
 #define BLINK_ATOMIC_H_
-#include "blink/builtin.h"
-#include "blink/thread.h"
+#include "builtin.h"
+#include "thread.h"
 #if defined(HAVE_FORK) || defined(HAVE_THREADS)
 #include <stdatomic.h>
 #else
-#include "blink/types.h"
+#include "types.h"
 
 #define _Atomic(t) t
 

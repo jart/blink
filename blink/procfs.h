@@ -1,7 +1,7 @@
 #ifndef BLINK_PROCFS_H_
 #define BLINK_PROCFS_H_
 
-#include "blink/vfs.h"
+#include "vfs.h"
 
 extern struct VfsSystem g_procfs;
 

@@ -16,14 +16,14 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/unwind.h"
+#include "unwind.h"
 #include <stdlib.h>
 #include <string.h>
-#include "blink/dis.h"
-#include "blink/elf.h"
-#include "blink/endian.h"
-#include "blink/machine.h"
-#include "blink/signal.h"
+#include "dis.h"
+#include "elf.h"
+#include "endian.h"
+#include "machine.h"
+#include "signal.h"
 
 /**
  * @fileoverview x86-64 stack unwinder for the blinkenlights debugger.

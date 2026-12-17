@@ -16,7 +16,7 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/strace.h"
+#include "strace.h"
 #include <arpa/inet.h>
 #include <errno.h>
 #include <inttypes.h>
@@ -25,17 +25,17 @@
 #include <string.h>
 #include <sys/wait.h>
 #include <wchar.h>
-#include "blink/assert.h"
-#include "blink/bitscan.h"
-#include "blink/describeflags.h"
-#include "blink/endian.h"
-#include "blink/fds.h"
-#include "blink/flag.h"
-#include "blink/linux.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/thread.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "bitscan.h"
+#include "describeflags.h"
+#include "endian.h"
+#include "fds.h"
+#include "flag.h"
+#include "linux.h"
+#include "machine.h"
+#include "macros.h"
+#include "thread.h"
+#include "util.h"
 
 #define APPEND(...) bi += snprintf(bp + bi, bi > bn ? 0 : bn - bi, __VA_ARGS__)
 

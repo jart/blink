@@ -19,9 +19,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "blink/assert.h"
-#include "blink/endian.h"
-#include "blink/machine.h"
+#include "assert.h"
+#include "endian.h"
+#include "machine.h"
 
 #define INTEL    "GenuineIntel"
 #define BLINK    "GenuineBlink"

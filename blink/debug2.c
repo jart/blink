@@ -21,19 +21,19 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include "blink/assert.h"
-#include "blink/builtin.h"
-#include "blink/dis.h"
-#include "blink/dll.h"
-#include "blink/elf.h"
-#include "blink/endian.h"
-#include "blink/fspath.h"
-#include "blink/loader.h"
-#include "blink/machine.h"
-#include "blink/map.h"
-#include "blink/overlays.h"
-#include "blink/util.h"
-#include "blink/vfs.h"
+#include "assert.h"
+#include "builtin.h"
+#include "dis.h"
+#include "dll.h"
+#include "elf.h"
+#include "endian.h"
+#include "fspath.h"
+#include "loader.h"
+#include "machine.h"
+#include "map.h"
+#include "overlays.h"
+#include "util.h"
+#include "vfs.h"
 
 #define READ32(p) Read32((const u8 *)(p))
 

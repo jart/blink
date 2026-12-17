@@ -17,14 +17,14 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdio.h>
-#include "blink/builtin.h"
-#include "blink/bus.h"
-#include "blink/endian.h"
-#include "blink/jit.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/time.h"
-#include "blink/x86.h"
+#include "builtin.h"
+#include "bus.h"
+#include "endian.h"
+#include "jit.h"
+#include "machine.h"
+#include "modrm.h"
+#include "time.h"
+#include "x86.h"
 
 // these go through LookupAddress() so they work when paging is enabled
 // e.g. a bare metal kernel running in long mode loading its gdt pointer

@@ -2,8 +2,8 @@
 #define BLINK_UNWIND_H_
 #include <stdbool.h>
 #include <stddef.h>
-#include "blink/elf.h"
-#include "blink/types.h"
+#include "elf.h"
+#include "types.h"
 
 // DWARF register numbers for x86-64 per the System V psABI
 #define UNWIND_RAX  0

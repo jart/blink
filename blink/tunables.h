@@ -1,7 +1,7 @@
 #ifndef BLINK_TUNABLES_H_
 #define BLINK_TUNABLES_H_
 #include <stdint.h>
-#include "blink/builtin.h"
+#include "builtin.h"
 
 #define BLINK_MAJOR 1
 #define BLINK_MINOR 1

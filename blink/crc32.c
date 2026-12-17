@@ -16,14 +16,14 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/alu.h"
-#include "blink/bus.h"
-#include "blink/endian.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
-#include "blink/swap.h"
-#include "blink/types.h"
+#include "alu.h"
+#include "bus.h"
+#include "endian.h"
+#include "machine.h"
+#include "modrm.h"
+#include "rde.h"
+#include "swap.h"
+#include "types.h"
 
 static u32 kCastagnoli[256];
 

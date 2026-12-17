@@ -25,17 +25,17 @@
 #if defined(__aarch64__) && defined(__ARM_NEON)
 #include <arm_neon.h>
 #endif
-#include "blink/avx.h"
-#include "blink/builtin.h"
-#include "blink/endian.h"
-#include "blink/intrin.h"
-#include "blink/jit.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/pun.h"
-#include "blink/rde.h"
-#include "blink/x86.h"
-#include "blink/util.h"
+#include "avx.h"
+#include "builtin.h"
+#include "endian.h"
+#include "intrin.h"
+#include "jit.h"
+#include "machine.h"
+#include "modrm.h"
+#include "pun.h"
+#include "rde.h"
+#include "x86.h"
+#include "util.h"
 
 // use our own fma() and fmaf() if ./configure found that the c library's
 // aren't fused, e.g. newlib's just compute (x * y) + z and round twice

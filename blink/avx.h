@@ -1,7 +1,7 @@
 #ifndef BLINK_AVX_H_
 #define BLINK_AVX_H_
 #include <stdbool.h>
-#include "blink/types.h"
+#include "types.h"
 
 #define kVexNds    1   // dest = vvvv op rm
 #define kVexNdsGpr 2   // dest = vvvv op rm, where rm is a gpr or memory

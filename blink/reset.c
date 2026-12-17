@@ -18,9 +18,9 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <math.h>
 #include <string.h>
-#include "blink/flags.h"
-#include "blink/machine.h"
-#include "blink/stats.h"
+#include "flags.h"
+#include "machine.h"
+#include "stats.h"
 
 #define LDBL 3
 #define RINT 0

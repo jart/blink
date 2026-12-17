@@ -18,8 +18,8 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <fcntl.h>
 #include <sys/stat.h>
-#include "blink/errno.h"
-#include "blink/log.h"
+#include "errno.h"
+#include "log.h"
 
 int mkfifo_(const char *ph, mode_t mode) {
 #ifdef HAVE_MKFIFO

@@ -3,8 +3,8 @@
 #include <limits.h>
 #include <stddef.h>
 #include <sys/uio.h>
-#include "blink/machine.h"
-#include "blink/types.h"
+#include "machine.h"
+#include "types.h"
 
 struct Iovs {
   unsigned i, n;

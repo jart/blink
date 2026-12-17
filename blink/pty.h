@@ -1,7 +1,7 @@
 #ifndef BLINK_PTY_H_
 #define BLINK_PTY_H_
-#include "blink/buffer.h"
-#include "blink/types.h"
+#include "buffer.h"
+#include "types.h"
 
 #define kPtyFg      0x0001
 #define kPtyBg      0x0002

@@ -1,6 +1,6 @@
 #ifndef BLINK_WEB_H_
 #define BLINK_WEB_H_
-#include "blink/builtin.h"
+#include "builtin.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 

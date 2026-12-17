@@ -16,20 +16,20 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/avx.h"
+#include "avx.h"
 #include <fenv.h>
 #include <math.h>
 #include <string.h>
-#include "blink/bitscan.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/fpu.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/modrm.h"
-#include "blink/pun.h"
-#include "blink/rde.h"
-#include "blink/x86.h"
+#include "bitscan.h"
+#include "endian.h"
+#include "flags.h"
+#include "fpu.h"
+#include "machine.h"
+#include "macros.h"
+#include "modrm.h"
+#include "pun.h"
+#include "rde.h"
+#include "x86.h"
 #ifndef DISABLE_AVX
 
 // AVX, AVX2, and FMA3 instruction set support

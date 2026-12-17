@@ -20,18 +20,18 @@
 #include <string.h>
 #include <sys/uio.h>
 #include <time.h>
-#include "blink/biosrom.h"
-#include "blink/debug.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/rde.h"
-#include "blink/syscall.h"
-#include "blink/thread.h"
-#include "blink/timespec.h"
-#include "blink/uart.h"
-#include "blink/vga.h"
+#include "biosrom.h"
+#include "debug.h"
+#include "endian.h"
+#include "flags.h"
+#include "log.h"
+#include "machine.h"
+#include "rde.h"
+#include "syscall.h"
+#include "thread.h"
+#include "timespec.h"
+#include "uart.h"
+#include "vga.h"
 
 #ifndef DISABLE_METAL
 

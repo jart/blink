@@ -17,8 +17,8 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <fenv.h>
-#include "blink/fpu.h"
-#include "blink/machine.h"
+#include "fpu.h"
+#include "machine.h"
 
 // Changes the MXCSR register.
 //

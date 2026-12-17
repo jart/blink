@@ -16,20 +16,20 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/bus.h"
+#include "bus.h"
 #include <limits.h>
-#include "blink/assert.h"
-#include "blink/atomic.h"
-#include "blink/builtin.h"
-#include "blink/dll.h"
-#include "blink/endian.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/map.h"
-#include "blink/rde.h"
-#include "blink/swap.h"
-#include "blink/thread.h"
-#include "blink/tsan.h"
+#include "assert.h"
+#include "atomic.h"
+#include "builtin.h"
+#include "dll.h"
+#include "endian.h"
+#include "machine.h"
+#include "macros.h"
+#include "map.h"
+#include "rde.h"
+#include "swap.h"
+#include "thread.h"
+#include "tsan.h"
 
 #ifdef HAVE_PTHREAD_PROCESS_SHARED
 #define BUS_MEMORY MAP_SHARED

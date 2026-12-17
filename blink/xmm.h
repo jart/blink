@@ -1,7 +1,7 @@
 #ifndef BLINK_XMM_H_
 #define BLINK_XMM_H_
-#include "blink/builtin.h"
-#include "blink/types.h"
+#include "builtin.h"
+#include "types.h"
 
 #ifdef __CYGWIN__
 #define XMM_TYPE           void

@@ -19,9 +19,9 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "blink/debug.h"
-#include "blink/log.h"
-#include "blink/tsan.h"
+#include "debug.h"
+#include "log.h"
+#include "tsan.h"
 
 #define APPEND(...) oi += snprintf(ob + oi, oi > on ? 0 : on - oi, __VA_ARGS__)
 

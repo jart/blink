@@ -3,11 +3,11 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/types.h>
-#include "blink/builtin.h"
-#include "blink/fds.h"
-#include "blink/machine.h"
-#include "blink/ndelay.h"
-#include "blink/types.h"
+#include "builtin.h"
+#include "fds.h"
+#include "machine.h"
+#include "ndelay.h"
+#include "types.h"
 
 #ifdef O_ASYNC
 #define O_ASYNC_SETFL O_ASYNC

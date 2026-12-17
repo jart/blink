@@ -16,15 +16,15 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/assert.h"
-#include "blink/bus.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/random.h"
-#include "blink/thread.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "bus.h"
+#include "endian.h"
+#include "flags.h"
+#include "machine.h"
+#include "modrm.h"
+#include "random.h"
+#include "thread.h"
+#include "util.h"
 
 #define RESEED_INTERVAL 16
 

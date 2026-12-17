@@ -16,17 +16,17 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/panel.h"
+#include "panel.h"
 #include <stdlib.h>
 #include <string.h>
-#include "blink/assert.h"
-#include "blink/bitscan.h"
-#include "blink/buffer.h"
-#include "blink/builtin.h"
-#include "blink/log.h"
-#include "blink/macros.h"
-#include "blink/types.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "bitscan.h"
+#include "buffer.h"
+#include "builtin.h"
+#include "log.h"
+#include "macros.h"
+#include "types.h"
+#include "util.h"
 
 static int tpdecode(const char *s, wint_t *out) {
   u32 wc, cb, need, msb, j, i = 0;

@@ -18,9 +18,9 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdlib.h>
 #include <string.h>
-#include "blink/macros.h"
-#include "blink/types.h"
-#include "blink/util.h"
+#include "macros.h"
+#include "types.h"
+#include "util.h"
 
 /**
  * Decimates array using John Costella's Magic Kernel Sharp.

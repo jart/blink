@@ -2,9 +2,9 @@
 #define BLINK_MAP_H_
 #include <errno.h>
 #include <sys/mman.h>
-#include "blink/builtin.h"
-#include "blink/thread.h"
-#include "blink/types.h"
+#include "builtin.h"
+#include "thread.h"
+#include "types.h"
 
 #ifndef MAP_NORESERVE
 #define MAP_NORESERVE 0

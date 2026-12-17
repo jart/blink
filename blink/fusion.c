@@ -16,14 +16,14 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/assert.h"
-#include "blink/builtin.h"
-#include "blink/debug.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/machine.h"
-#include "blink/rde.h"
-#include "blink/stats.h"
+#include "assert.h"
+#include "builtin.h"
+#include "debug.h"
+#include "endian.h"
+#include "flags.h"
+#include "machine.h"
+#include "rde.h"
+#include "stats.h"
 
 /**
  * @fileoverview Branch Micro-Op Fusion.

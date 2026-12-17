@@ -1,11 +1,11 @@
 #ifndef BLINK_LOCK_H_
 #define BLINK_LOCK_H_
-#include "blink/builtin.h"
+#include "builtin.h"
 #ifndef DISABLE_THREADS
 #define HAVE_THREADS
 #include <pthread.h>
-#include "blink/assert.h"
-#include "blink/log.h"
+#include "assert.h"
+#include "log.h"
 
 #define LOCK(x)   unassert(!pthread_mutex_lock(x))
 #define UNLOCK(x) unassert(!pthread_mutex_unlock(x))

@@ -16,11 +16,11 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/alu.h"
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/log.h"
-#include "blink/machine.h"
+#include "alu.h"
+#include "endian.h"
+#include "flags.h"
+#include "log.h"
+#include "machine.h"
 
 const aluop_f kAlu[12][4] = {
     {Add8, Add16, Add32, Add64},  //

@@ -19,15 +19,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/endian.h"
-#include "blink/flag.h"
-#include "blink/linux.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/map.h"
-#include "blink/syscall.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "endian.h"
+#include "flag.h"
+#include "linux.h"
+#include "log.h"
+#include "machine.h"
+#include "map.h"
+#include "syscall.h"
+#include "util.h"
 
 #define STACKALIGN 16
 

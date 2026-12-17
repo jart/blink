@@ -16,7 +16,7 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/fds.h"
+#include "fds.h"
 #include <fcntl.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -25,14 +25,14 @@
 #include <sys/time.h>
 #include <sys/types.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/atomic.h"
-#include "blink/builtin.h"
-#include "blink/errno.h"
-#include "blink/log.h"
-#include "blink/macros.h"
-#include "blink/thread.h"
-#include "blink/vfs.h"
+#include "assert.h"
+#include "atomic.h"
+#include "builtin.h"
+#include "errno.h"
+#include "log.h"
+#include "macros.h"
+#include "thread.h"
+#include "vfs.h"
 
 void InitFds(struct Fds *fds) {
   fds->list = 0;

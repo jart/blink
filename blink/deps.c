@@ -16,9 +16,9 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/flags.h"
-#include "blink/rde.h"
-#include "blink/x86.h"
+#include "flags.h"
+#include "rde.h"
+#include "x86.h"
 
 static bool IsJump(u64 rde) {
   int op = Mopcode(rde);

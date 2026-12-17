@@ -18,15 +18,15 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <math.h>
 #include <string.h>
-#include "blink/builtin.h"
-#include "blink/bus.h"
-#include "blink/endian.h"
-#include "blink/fpu.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/modrm.h"
-#include "blink/pun.h"
-#include "blink/stats.h"
+#include "builtin.h"
+#include "bus.h"
+#include "endian.h"
+#include "fpu.h"
+#include "machine.h"
+#include "macros.h"
+#include "modrm.h"
+#include "pun.h"
+#include "stats.h"
 
 #define kOpCvt0f2a  0
 #define kOpCvtt0f2c 4

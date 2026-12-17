@@ -1,6 +1,6 @@
 #ifndef BLINK_PML4T_H_
 #define BLINK_PML4T_H_
-#include "blink/machine.h"
+#include "machine.h"
 
 struct ContiguousMemoryRange {
   i64 a;

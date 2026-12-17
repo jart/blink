@@ -19,10 +19,10 @@
 #include <sys/param.h>
 #include <sys/types.h>
 #include <unistd.h>
-#include "blink/atomic.h"
-#include "blink/builtin.h"
-#include "blink/macros.h"
-#include "blink/util.h"
+#include "atomic.h"
+#include "builtin.h"
+#include "macros.h"
+#include "util.h"
 
 #ifdef HAVE_SCHED_H
 #include <sched.h>

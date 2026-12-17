@@ -16,14 +16,14 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/vga.h"
+#include "vga.h"
 #include <math.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
-#include "blink/buffer.h"
-#include "blink/macros.h"
-#include "blink/timespec.h"
+#include "buffer.h"
+#include "macros.h"
+#include "timespec.h"
 
 // vga digital-to-analog converter, i.e. the 256 color palette, where
 // each color component is six bits wide, i.e. 0..63

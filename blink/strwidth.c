@@ -16,12 +16,12 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/strwidth.h"
+#include "strwidth.h"
 #include <wchar.h>
-#include "blink/builtin.h"
-#include "blink/macros.h"
-#include "blink/thompike.h"
-#include "blink/util.h"
+#include "builtin.h"
+#include "macros.h"
+#include "thompike.h"
+#include "util.h"
 
 /**
  * Returns monospace display width of UTF-8 string.

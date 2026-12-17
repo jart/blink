@@ -17,9 +17,9 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-#include "blink/linux.h"
-#include "blink/thread.h"
-#include "blink/util.h"
+#include "linux.h"
+#include "thread.h"
+#include "util.h"
 
 // @asyncsignalsafe
 const char *DescribeSignal(int sig) {

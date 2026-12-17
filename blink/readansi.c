@@ -25,12 +25,12 @@
 #include <emscripten.h>
 #endif
 
-#include "blink/builtin.h"
-#include "blink/log.h"
-#include "blink/macros.h"
-#include "blink/thompike.h"
-#include "blink/util.h"
-#include "blink/vfs.h"
+#include "builtin.h"
+#include "log.h"
+#include "macros.h"
+#include "thompike.h"
+#include "util.h"
+#include "vfs.h"
 
 ssize_t readansi(int fd, char *buf, size_t size) {
   u8 c;

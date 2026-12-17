@@ -19,16 +19,16 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
-#include "blink/assert.h"
-#include "blink/builtin.h"
-#include "blink/demangler.h"
-#include "blink/dis.h"
-#include "blink/endian.h"
-#include "blink/high.h"
-#include "blink/macros.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "builtin.h"
+#include "demangler.h"
+#include "dis.h"
+#include "endian.h"
+#include "high.h"
+#include "macros.h"
+#include "modrm.h"
+#include "rde.h"
+#include "util.h"
 
 static const char kRiz[2][4] = {"eiz", "riz"};
 static const char kRip[2][4] = {"eip", "rip"};

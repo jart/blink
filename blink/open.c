@@ -24,20 +24,20 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/atomic.h"
-#include "blink/debug.h"
-#include "blink/errno.h"
-#include "blink/fds.h"
-#include "blink/fspath.h"
-#include "blink/log.h"
-#include "blink/overlays.h"
-#include "blink/random.h"
-#include "blink/syscall.h"
-#include "blink/thread.h"
-#include "blink/util.h"
-#include "blink/vfs.h"
-#include "blink/xlat.h"
+#include "assert.h"
+#include "atomic.h"
+#include "debug.h"
+#include "errno.h"
+#include "fds.h"
+#include "fspath.h"
+#include "log.h"
+#include "overlays.h"
+#include "random.h"
+#include "syscall.h"
+#include "thread.h"
+#include "util.h"
+#include "vfs.h"
+#include "xlat.h"
 
 static void GenerateTmpName(char name[13]) {
   int i;

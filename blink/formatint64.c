@@ -16,8 +16,8 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/builtin.h"
-#include "blink/util.h"
+#include "builtin.h"
+#include "util.h"
 
 /**
  * Converts unsigned 64-bit integer to string.

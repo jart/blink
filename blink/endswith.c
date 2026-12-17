@@ -17,7 +17,7 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <string.h>
-#include "blink/util.h"
+#include "util.h"
 
 bool EndsWith(const char *s, const char *suffix) {
   size_t n, m;

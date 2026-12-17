@@ -18,12 +18,12 @@
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <stdbool.h>
 #include <string.h>
-#include "blink/endian.h"
-#include "blink/flags.h"
-#include "blink/machine.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
-#include "blink/sse.h"
+#include "endian.h"
+#include "flags.h"
+#include "machine.h"
+#include "modrm.h"
+#include "rde.h"
+#include "sse.h"
 
 // SSE4.2 packed string comparison instructions
 //

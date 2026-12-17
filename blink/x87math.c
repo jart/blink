@@ -16,9 +16,9 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/bitscan.h"
-#include "blink/dubble.h"
-#include "blink/x87.h"
+#include "bitscan.h"
+#include "dubble.h"
+#include "x87.h"
 
 /**
  * @fileoverview x87 transcendental instructions in software.

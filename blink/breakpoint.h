@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <sys/types.h>
-#include "blink/types.h"
+#include "types.h"
 
 struct Breakpoint {
   i64 addr;

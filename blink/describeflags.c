@@ -16,7 +16,7 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/describeflags.h"
+#include "describeflags.h"
 #include <stdbool.h>
 
 const char *DescribeFlagz(char *p, size_t n, const struct DescribeFlagz *d,

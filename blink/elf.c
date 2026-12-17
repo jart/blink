@@ -16,19 +16,19 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/elf.h"
+#include "elf.h"
 #include <inttypes.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "blink/builtin.h"
-#include "blink/checked.h"
-#include "blink/endian.h"
-#include "blink/log.h"
-#include "blink/macros.h"
-#include "blink/map.h"
-#include "blink/util.h"
+#include "builtin.h"
+#include "checked.h"
+#include "endian.h"
+#include "log.h"
+#include "macros.h"
+#include "map.h"
+#include "util.h"
 
 i64 GetElfMemorySize(const Elf64_Ehdr_ *ehdr, size_t size, i64 *base) {
   size_t off;

@@ -19,12 +19,12 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
-#include "blink/assert.h"
-#include "blink/dis.h"
-#include "blink/high.h"
-#include "blink/modrm.h"
-#include "blink/rde.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "dis.h"
+#include "high.h"
+#include "modrm.h"
+#include "rde.h"
+#include "util.h"
 
 static const char kJcxz[3][6] = {"jcxz", "jecxz", "jrcxz"};
 static const char kAluOp[8][4] = {"add", "or",  "adc", "sbb",

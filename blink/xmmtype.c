@@ -16,8 +16,8 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/xmmtype.h"
-#include "blink/rde.h"
+#include "xmmtype.h"
+#include "rde.h"
 
 static void UpdateXmmTypes(u64 rde, struct XmmType *xt, int regtype,
                            int rmtype) {

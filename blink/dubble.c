@@ -16,8 +16,8 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/dubble.h"
-#include "blink/bitscan.h"
+#include "dubble.h"
+#include "bitscan.h"
 
 // computes 128-bit product using 32-bit limbs
 struct Dubble DubbleMulPortable(u64 a, u64 b) {

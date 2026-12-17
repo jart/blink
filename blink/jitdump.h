@@ -1,7 +1,7 @@
 #ifndef BLINK_JITDUMP_H_
 #define BLINK_JITDUMP_H_
-#include "blink/builtin.h"
-#include "blink/types.h"
+#include "builtin.h"
+#include "types.h"
 
 struct Machine;
 

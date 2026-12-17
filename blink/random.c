@@ -16,20 +16,20 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/random.h"
+#include "random.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <stdbool.h>
 #include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
-#include "blink/assert.h"
-#include "blink/errno.h"
-#include "blink/linux.h"
-#include "blink/log.h"
-#include "blink/macros.h"
-#include "blink/types.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "errno.h"
+#include "linux.h"
+#include "log.h"
+#include "macros.h"
+#include "types.h"
+#include "util.h"
 
 #ifdef HAVE_KERN_ARND
 #include <sys/sysctl.h>

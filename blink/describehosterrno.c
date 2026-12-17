@@ -17,8 +17,8 @@
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
 #include <errno.h>
-#include "blink/thread.h"
-#include "blink/util.h"
+#include "thread.h"
+#include "util.h"
 
 const char *DescribeHostErrno(int x) {
   _Thread_local static char buf[21];

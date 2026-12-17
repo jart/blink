@@ -1,7 +1,7 @@
 #ifndef BLINK_SIGNAL_H_
 #define BLINK_SIGNAL_H_
-#include "blink/linux.h"
-#include "blink/machine.h"
+#include "linux.h"
+#include "machine.h"
 
 // stack frame pushed by DeliverSignalToUser(). the restorer address is
 // popped by the handler's ret, so __restore_rt runs with rsp at &si.

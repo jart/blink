@@ -16,21 +16,21 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/dis.h"
+#include "dis.h"
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "blink/assert.h"
-#include "blink/debug.h"
-#include "blink/demangler.h"
-#include "blink/endian.h"
-#include "blink/high.h"
-#include "blink/log.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/types.h"
-#include "blink/util.h"
+#include "assert.h"
+#include "debug.h"
+#include "demangler.h"
+#include "endian.h"
+#include "high.h"
+#include "log.h"
+#include "machine.h"
+#include "macros.h"
+#include "types.h"
+#include "util.h"
 
 #define ADDRLEN 8
 #define BYTELEN 11

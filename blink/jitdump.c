@@ -16,8 +16,8 @@
 │ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR             │
 │ PERFORMANCE OF THIS SOFTWARE.                                                │
 ╚─────────────────────────────────────────────────────────────────────────────*/
-#include "blink/jitdump.h"
-#include "blink/builtin.h"
+#include "jitdump.h"
+#include "builtin.h"
 
 #if defined(HAVE_JIT) && defined(__linux__)
 #include <fcntl.h>
@@ -31,12 +31,12 @@
 #include <sys/uio.h>
 #include <time.h>
 #include <unistd.h>
-#include "blink/dis.h"
-#include "blink/loader.h"
-#include "blink/machine.h"
-#include "blink/macros.h"
-#include "blink/map.h"
-#include "blink/tunables.h"
+#include "dis.h"
+#include "loader.h"
+#include "machine.h"
+#include "macros.h"
+#include "map.h"
+#include "tunables.h"
 
 // Linux Perf JIT Integration
 //

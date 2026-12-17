@@ -1,7 +1,7 @@
 #ifndef BLINK_HIGH_H_
 #define BLINK_HIGH_H_
 #include <stdbool.h>
-#include "blink/types.h"
+#include "types.h"
 
 #define DISABLE_HIGHLIGHT_BEGIN \
   {                             \

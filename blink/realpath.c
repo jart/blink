@@ -30,8 +30,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include "blink/limits.h"
-#include "blink/util.h"
+#include "limits.h"
+#include "util.h"
 
 // clang-format off
 

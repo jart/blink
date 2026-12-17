@@ -1,6 +1,6 @@
 #ifndef BLINK_FPU_H_
 #define BLINK_FPU_H_
-#include "blink/machine.h"
+#include "machine.h"
 
 #define kFpuTagValid   0
 #define kFpuTagZero    1

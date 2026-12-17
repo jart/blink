@@ -1,8 +1,8 @@
 #ifndef BLINK_BDA_H_
 #define BLINK_BDA_H_
-#include "blink/blinkenlights.h"
-#include "blink/endian.h"
-#include "blink/machine.h"
+#include "blinkenlights.h"
+#include "endian.h"
+#include "machine.h"
 
 #define GetBda8(o)     Read8(m->system->real + 0x400 + (o))
 #define SetBda8(o, v)  Write8(m->system->real + 0x400 + (o), (v))

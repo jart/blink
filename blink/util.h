@@ -6,8 +6,8 @@
 #include <stdint.h>
 #include <sys/types.h>
 #include <wchar.h>
-#include "blink/builtin.h"
-#include "blink/types.h"
+#include "builtin.h"
+#include "types.h"
 
 typedef void aborthook_f(void);
 
