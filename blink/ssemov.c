@@ -82,11 +82,15 @@ void OpLddquVdqMdq(P) {
 void OpMovntiMdqpGdqp(P) {
   IGNORE_RACES_START();
   if (Rexw(rde)) {
-    memcpy(ComputeReserveAddressWrite8(A), XmmRexrReg(m, rde), 8);
+    memcpy(ComputeReserveAddressWrite8(A), RegRexrReg(m, rde), 8);
   } else {
-    memcpy(ComputeReserveAddressWrite4(A), XmmRexrReg(m, rde), 4);
+    memcpy(ComputeReserveAddressWrite4(A), RegRexrReg(m, rde), 4);
   }
   IGNORE_RACES_END();
+  if (IsMakingPath(m) && !Osz(rde)) {
+    Jitter(A, "A"      // res0 = GetReg(RexrReg)
+              "r0D");  // PutRegOrMem(RexbRm, res0)
+  }
 }
 
 static void MovdqaVdqWdq(P) {
