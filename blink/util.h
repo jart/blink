@@ -47,6 +47,7 @@ void *Deflate(const void *, unsigned, unsigned *);
 void *memccpy_(void *, const void *, int, size_t);
 void AtAbort(aborthook_f *);
 void Inflate(void *, unsigned, const void *, unsigned);
+bool TryInflate(void *, unsigned, const void *, unsigned);
 
 #ifndef HAVE_STRCHRNUL
 #ifdef strchrnul

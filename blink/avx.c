@@ -1067,8 +1067,10 @@ static u32 HalfToSingle(u32 h) {
   if (e == 31) {
     if (!m)
       return s | 0x7f800000;  // infinity
+#ifdef FE_INVALID
     if (!(m & 0x200))
       feraiseexcept(FE_INVALID);  // signaling nan
+#endif
     return s | 0x7fc00000 | m << 13;
   }
   if (!e) {
@@ -1121,8 +1123,10 @@ static u32 SingleToHalf(u32 f, int rc, u32 mxcsr) {
   if (e == 255) {
     if (!m)
       return s | 0x7c00;  // infinity
+#ifdef FE_INVALID
     if (!(m & 0x400000))
       feraiseexcept(FE_INVALID);  // signaling nan
+#endif
     return s | 0x7e00 | m >> 13;
   }
   if (!e) {
@@ -1145,7 +1149,9 @@ static u32 SingleToHalf(u32 f, int rc, u32 mxcsr) {
   // works for denormals, and carries from rounding into the exponent
   bits = ((q + 24) << 10) + RoundHalf(sig, q - exp, neg, rc, &inexact);
   if (bits >= 0x7c00) {
+#if defined(FE_OVERFLOW) && defined(FE_INEXACT)
     feraiseexcept(FE_OVERFLOW | FE_INEXACT);
+#endif
     if (rc == 0 || (rc == 1 && neg) || (rc == 2 && !neg)) {
       return s | 0x7c00;  // infinity
     } else {
@@ -1153,16 +1159,20 @@ static u32 SingleToHalf(u32 f, int rc, u32 mxcsr) {
     }
   }
   if (inexact) {
+#ifdef FE_INEXACT
     feraiseexcept(FE_INEXACT);
+#endif
     // tiny means below 2^-14 after rounding with unbounded exponent
     tiny = top < -15;
     if (top == -15) {
       bool ignored = false;
       tiny = RoundHalf(sig, top - 10 - exp, neg, rc, &ignored) < 2048;
     }
+#ifdef FE_UNDERFLOW
     if (tiny) {
       feraiseexcept(FE_UNDERFLOW);
     }
+#endif
   }
   return s | bits;
 }

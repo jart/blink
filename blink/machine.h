@@ -338,6 +338,7 @@ struct System {
 #endif
   void (*onfilemap)(struct System *, struct FileMap *);
   void (*onsymbols)(struct System *);
+  u8 *(*readzipsymtab)(const u8 *, size_t, size_t *);
   void (*onbinbase)(struct Machine *);
   void (*onlongbranch)(struct Machine *);
   void (*onromwriteattempt)(struct Machine *, u8 *);

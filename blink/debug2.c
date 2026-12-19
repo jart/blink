@@ -36,6 +36,7 @@
 #include "vfs.h"
 
 #define READ32(p) Read32((const u8 *)(p))
+#define READ64(p) Read64((const u8 *)(p))
 
 // figures out the difference between runtime and link addresses for a
 // file mapping. we can't assume the mapping is of the first segment,
@@ -139,11 +140,91 @@ static void LoadFileMapSymbols(struct System *s, struct FileMap *fm) {
   }
 }
 
+// returns true if file map is what the loader created for the first load
+// segment of a non-pie executable. we can't just check for file offset
+// zero, because apelink puts the segments of fat binaries further in.
+static bool IsFirstSegment(const Elf64_Ehdr_ *ehdr, size_t size,
+                           const struct FileMap *fm) {
+  int i;
+  i64 vaddr;
+  const Elf64_Phdr_ *ph;
+  // LoadProgram() only maps the boot sector of ape binaries in real mode
+  if (!fm->offset && fm->size == 512)
+    return true;
+  for (i = 0; i < Read16(ehdr->phnum); ++i) {
+    if (!(ph = GetElfProgramHeaderAddress(ehdr, size, i)))
+      continue;
+    if ((u8 *)ph + sizeof(*ph) > (u8 *)ehdr + size)
+      continue;
+    if (Read32(ph->type) != PT_LOAD_)
+      continue;
+    vaddr = Read64(ph->vaddr);
+    return fm->virt <= vaddr && vaddr < fm->virt + fm->size &&
+           vaddr - fm->virt == (i64)Read64(ph->offset) - fm->offset;
+  }
+  return false;
+}
+
+// loads symbols for actually portable executables, which hide their elf
+// header in a printf statement and have no section headers. the symbols
+// come from the .dbg file if there is one, otherwise we use the symbol
+// table apelink embeds in the zip. returns false if file isn't an ape.
+static bool LoadApeSymbols(struct System *s, struct FileMap *fm) {
+  int fd;
+  u8 *tab;
+  void *map;
+  char tmp[64];
+  struct stat st;
+  size_t tabsize = 0;
+  Elf64_Ehdr_ *ehdr;
+  bool isape = false;
+  char pathdbg[PATH_MAX];
+  if (fm->offset < 0)
+    return false;  // not a real file, e.g. [stack]
+  if ((fd = VfsOpen(AT_FDCWD, fm->path, O_RDONLY | O_CLOEXEC | O_NOCTTY, 0)) ==
+      -1) {
+    return false;
+  }
+  if (VfsFstat(fd, &st) != -1 && st.st_size >= 4096 &&
+      (map = Mmap(0, st.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0,
+                  "debug")) != MAP_FAILED) {
+    ehdr = (Elf64_Ehdr_ *)map;
+    if (READ64(map) == READ64("MZqFpD='") ||
+        READ64(map) == READ64("jartsr='")) {
+      if (GetElfHeader(tmp, fm->path, (const char *)map) != -1) {
+        memcpy(map, tmp, 64);
+        isape = true;
+      }
+    } else if (READ32(map) == READ32("\177ELF")) {
+      // ape binaries become elf when they're assimilated
+      isape = Read16(ehdr->type) == ET_EXEC_ && !Read16(ehdr->shnum);
+    }
+    if (isape && (isape = IsFirstSegment(ehdr, st.st_size, fm))) {
+      snprintf(pathdbg, sizeof(pathdbg), "%s.dbg", fm->path);
+      if (!LoadElfFile(s, fm, pathdbg, false)) {
+        tab = s->readzipsymtab
+                  ? s->readzipsymtab((const u8 *)map, st.st_size, &tabsize)
+                  : 0;
+        DisLoadApe(s->dis, ehdr, st.st_size, tab, tabsize);
+        free(tab);
+        if (s->onsymbols) {
+          s->onsymbols(s);
+        }
+      }
+    }
+    unassert(!Munmap(map, st.st_size));
+  }
+  unassert(!VfsClose(fd));
+  return isape;
+}
+
 void LoadDebugSymbols(struct System *s) {
   struct Dll *e;
   unassert(s->dis);
   s->onfilemap = LoadFileMapSymbols;
   for (e = dll_first(s->filemaps); e; e = dll_next(s->filemaps, e)) {
-    LoadFileMapSymbols(s, FILEMAP_CONTAINER(e));
+    if (!LoadApeSymbols(s, FILEMAP_CONTAINER(e))) {
+      LoadFileMapSymbols(s, FILEMAP_CONTAINER(e));
+    }
   }
 }

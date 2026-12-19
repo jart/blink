@@ -40,6 +40,22 @@ void *Deflate(const void *data, unsigned size, unsigned *out_size) {
   return res;
 }
 
+// Decompresses raw deflate data, returning false if it's corrupt or
+// doesn't decompress to exactly outsize bytes.
+bool TryInflate(void *out, unsigned outsize, const void *in, unsigned insize) {
+  int rc;
+  z_stream zs = {0};
+  zs.next_in = (z_const Bytef *)in;
+  zs.avail_in = insize;
+  zs.next_out = (Bytef *)out;
+  zs.avail_out = outsize;
+  if (inflateInit2(&zs, -MAX_WBITS) != Z_OK)
+    return false;
+  rc = inflate(&zs, Z_FINISH);
+  inflateEnd(&zs);
+  return rc == Z_STREAM_END && !zs.avail_out;
+}
+
 void Inflate(void *out, unsigned outsize, const void *in, unsigned insize) {
   z_stream zs;
   zs.next_in = (z_const Bytef *)in;

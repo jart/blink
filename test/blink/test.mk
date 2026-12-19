@@ -276,3 +276,12 @@ o/$(MODE)/test/blink/emulates:						\
 		o/$(MODE)/s390x/test/blink/disinst_test.com.runs	\
 		o/$(MODE)/powerpc/test/blink/disinst_test.com.runs	\
 		o/$(MODE)/powerpc64le/test/blink/disinst_test.com.runs
+
+o/$(MODE)/test/blink/emulates/s390x:					\
+		o/$(MODE)/s390x/blink/blink				\
+		o/$(MODE)/s390x/blink/blink				\
+		o/$(MODE)/s390x/test/blink/divmul_test.com.runs		\
+		o/$(MODE)/s390x/test/blink/avxjit_test.com.runs		\
+		o/$(MODE)/s390x/test/blink/modrm_test.com.runs		\
+		o/$(MODE)/s390x/test/blink/x86_test.com.runs		\
+		o/$(MODE)/s390x/test/blink/disinst_test.com.runs	\

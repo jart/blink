@@ -275,7 +275,8 @@ The following `FLAG` arguments are provided:
 
 - `-b ADDR` pushes a breakpoint, which may be specified as a raw
   hexadecimal address, or a symbolic name that's defined by your ELF
-  binary (or its associated `.dbg` file). When pressing `c` (continue)
+  binary (or its associated `.dbg` file, or the symbol table embedded in
+  your Actually Portable Executable). When pressing `c` (continue)
   or `C` (continue harder) in the TUI, Blink will immediately stop upon
   reaching an instruction that's listed as a breakpoint, after which a
   modal dialog is displayed. The modal dialog may be cleared by `ENTER`
@@ -283,7 +284,8 @@ The following `FLAG` arguments are provided:
 
 - `-w ADDR` pushes a watchpoint, which may be specified as a raw
   hexadecimal address, or a symbolic name that's defined by your ELF
-  binary (or its associated `.dbg` file). When pressing `c` (continue)
+  binary (or its associated `.dbg` file, or the symbol table embedded in
+  your Actually Portable Executable). When pressing `c` (continue)
   or `C` (continue harder) in the TUI, Blink will immediately stop upon
   reaching an instruction that either (a) has a ModR/M encoding that
   references an address that's listed as a watchpoint, or (b) manages to

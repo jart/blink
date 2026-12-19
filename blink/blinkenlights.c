@@ -972,6 +972,7 @@ void CommonSetup(void) {
     if (tuimode || breakpoints.i || watchpoints.i) {
       m->system->dis = dis;
       m->system->onsymbols = OnSymbols;
+      m->system->readzipsymtab = ReadZipSymtab;
       LoadDebugSymbols(m->system);
     }
     once = true;
@@ -987,7 +988,7 @@ void TuiSetup(void) {
   struct sigaction sa;
   report = false;
   if (!once) {
-    LOGF("loaded program %s\n%s", codepath, FormatPml4t(m));
+    LOGF("loaded program %s", codepath);
     CommonSetup();
     VfsTcgetattr(ttyout, &oldterm);
     atexit(TtyRestore);

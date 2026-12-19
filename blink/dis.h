@@ -77,6 +77,8 @@ void DisFree(struct Dis *);
 void DisFreeOp(struct DisOp *);
 void DisFreeOps(struct DisOps *);
 void DisLoadElf(struct Dis *, Elf64_Ehdr_ *, size_t, i64);
+void DisLoadApe(struct Dis *, Elf64_Ehdr_ *, size_t, const u8 *, size_t);
+u8 *ReadZipSymtab(const u8 *, size_t, size_t *);
 long DisFindSym(struct Dis *, i64);
 long DisFindSymByName(struct Dis *, const char *);
 bool DisIsText(struct Dis *, i64);

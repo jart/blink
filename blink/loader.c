@@ -512,7 +512,7 @@ void BootProgram(struct Machine *m,  //
   SetWriteAddr(m, 0x7c00, 512);
 }
 
-static int GetElfHeader(char ehdr[64], const char *prog, const char *image) {
+int GetElfHeader(char ehdr[64], const char *prog, const char *image) {
   int c, i;
   const char *p;
   for (p = image; p < image + 4096; ++p) {

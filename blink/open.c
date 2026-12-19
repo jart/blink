@@ -97,11 +97,11 @@ static int SysTmpfile(struct Machine *m, i32 dirfildes, i64 pathaddr,
           unassert(!VfsFcntl(fildes, F_SETFD, FD_CLOEXEC));
         }
         LOCK(&m->system->fds.lock);
-        unassert(fd = AddFd(
-                     &m->system->fds, fildes,
-                     ((oflags & O_ACCMODE_LINUX) == O_RDWR_LINUX ? O_RDWR
-                                                                 : O_WRONLY) |
-                         (oflags & O_CLOEXEC_LINUX ? O_CLOEXEC : 0)));
+        unassert(
+            fd = AddFd(&m->system->fds, fildes,
+                       ((oflags & O_ACCMODE_LINUX) == O_RDWR_LINUX ? O_RDWR
+                                                                   : O_WRONLY) |
+                           (oflags & O_CLOEXEC_LINUX ? O_CLOEXEC : 0)));
         // linux says O_EXCL means it can't be given a name later on
         fd->linkable = !(oflags & O_EXCL_LINUX);
         UNLOCK(&m->system->fds.lock);
@@ -145,18 +145,26 @@ bool IsTmpfilePath(struct Machine *m, const char *path, int *out_fildes) {
 }
 
 static int CopyFile(int in, int out) {
+  char *buf;
   ssize_t rc;
   off_t off = 0;
   size_t i, got;
-  char buf[16384];
+  if (!(buf = malloc(16384)))
+    abort();
   for (;;) {
-    if ((rc = VfsPread(in, buf, sizeof(buf), off)) == -1)
+    if ((rc = VfsPread(in, buf, sizeof(buf), off)) == -1) {
+      free(buf);
       return -1;
-    if (!(got = rc))
+    }
+    if (!(got = rc)) {
+      free(buf);
       return 0;
+    }
     for (i = 0; i < got; i += rc) {
-      if ((rc = VfsWrite(out, buf + i, got - i)) == -1)
+      if ((rc = VfsWrite(out, buf + i, got - i)) == -1) {
+        free(buf);
         return -1;
+      }
     }
     off += got;
   }
@@ -198,10 +206,10 @@ int LinkTmpfile(struct Machine *m, int fildes, int newdirfd,
                      0600)) != -1) {
     // the final name is created using link() so that it'll atomically
     // appear with its full content, or fail if the name already exists
-    if (!CopyFile(fildes, tmp) &&                             //
-        !VfsFchmod(tmp, st.st_mode & 07777) &&                //
-        (pos = VfsSeek(fildes, 0, SEEK_CUR)) != -1 &&         //
-        VfsSeek(tmp, pos, SEEK_SET) != -1 &&                  //
+    if (!CopyFile(fildes, tmp) &&                      //
+        !VfsFchmod(tmp, st.st_mode & 07777) &&         //
+        (pos = VfsSeek(fildes, 0, SEEK_CUR)) != -1 &&  //
+        VfsSeek(tmp, pos, SEEK_SET) != -1 &&           //
         VfsFcntl(tmp, F_SETFL, VfsFcntl(fildes, F_GETFL)) != -1 &&
         !VfsLink(newdirfd, tmppath, newdirfd, newpath, 0)) {
       rc = 0;
