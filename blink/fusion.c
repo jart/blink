@@ -41,8 +41,8 @@ bool FuseBranchTest(P) {
     LogCodOp(m, "can't fuse test: too close to the edge");
     return false;
   }
-  if (RexrReg(rde) != RexbRm(rde)) {
-    LogCodOp(m, "can't fuse test: different operands unimplemented");
+  if (!IsModrmRegister(rde) || RexrReg(rde) != RexbRm(rde)) {
+    LogCodOp(m, "can't fuse test: expected two identical registers");
     return false;
   }
   if (!(p = GetAddress(m, m->ip))) {
